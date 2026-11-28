@@ -5190,8 +5190,10 @@ class EspaceEnseignantTests(TestCase):
             self.assertContains(self.client.get(reverse(nom)), texte, msg_prefix=nom)
         self.assertEqual(self.client.get(reverse('enseignant_emploi'), {'imprimer': 'pdf', 'periode': 'impair'})
                          .content[:4], b'%PDF')
+        Etudiant.objects.filter(matricule='M0').update(telephone='620 00 00 07')
         r = self.client.get(reverse('enseignant_etudiants', args=[self.algo.pk]))
         self.assertContains(r, 'N0')
+        self.assertContains(r, 'href="tel:620000007"')
         self.assertNotContains(r, 'N2')                                # Génie civil : autre classe
         self.assertEqual(self.client.get(reverse('enseignant_etudiants', args=[self.algo.pk]), {'imprimer': 'pdf'})
                          .content[:4], b'%PDF')
