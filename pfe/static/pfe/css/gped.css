@@ -1060,7 +1060,9 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 .contenu-plan.attente .small, .contenu-plan.attente i { color: var(--attention); }
 
 /* Heures : barres « prévu » (jaune foncé, emploi du temps) et « fait » (vert, réellement enseigné) */
-:root { --heures-prevu: #c08a00; --heures-prevu-doux: #fbf1d6; --heures-fait: #15803d; --heures-fait-doux: #e8f5ec; }
+:root { --heures-prevu: #D9A400; --heures-prevu-doux: #fdf4d9; --heures-prevu-encre: #7a5c00;
+        --heures-fait: #2E8B57; --heures-fait-doux: #e6f4ec; --heures-fait-encre: #1f6b40;
+        --heures-contour: rgba(47, 63, 78, .12); }
 .barres-heures { display: flex; flex-direction: column; gap: 1.1rem; }
 .barres-heures .ligne { display: grid; grid-template-columns: minmax(130px, 30%) 1fr; gap: .35rem 1rem; align-items: center; }
 .barres-heures .nom { font-size: .9rem; font-weight: 600; color: var(--encre); overflow: hidden; text-overflow: ellipsis; }
@@ -1071,15 +1073,15 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 .barres-heures .piste { position: relative; height: 18px; border-radius: 4px; background: var(--fond); }
 .barres-heures .barre { position: absolute; inset: 0 auto 0 0; border-radius: 0 4px 4px 0; min-width: 3px;
   display: flex; align-items: center; justify-content: flex-end; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.barres-heures .barre.prevu { background: var(--heures-prevu); }
-.barres-heures .barre.fait { background: var(--heures-fait); }
+.barres-heures .barre.prevu { background: var(--heures-prevu); box-shadow: inset 0 0 0 1px var(--heures-contour); }
+.barres-heures .barre.fait { background: var(--heures-fait); box-shadow: inset 0 0 0 1px var(--heures-contour); }
 .barres-heures .valeur { position: absolute; top: 50%; transform: translateY(-50%); font-size: .78rem; font-weight: 600;
   white-space: nowrap; color: var(--encre); }
 .barres-heures .repere { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px dashed var(--encre); opacity: .55; }
 .barres-heures .resume { grid-column: 2; font-size: .78rem; color: var(--muet); }
 .barres-heures .resume strong { color: var(--encre); }
 .legende-heures { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; font-size: .8rem; color: var(--muet); }
-.legende-heures span::before { content: ""; display: inline-block; width: 14px; height: 12px; border-radius: 3px; margin-right: .4rem; vertical-align: -1px; background: var(--heures-prevu); }
+.legende-heures span::before { content: ""; display: inline-block; width: 14px; height: 12px; border-radius: 3px; margin-right: .4rem; vertical-align: -1px; background: var(--heures-prevu); box-shadow: inset 0 0 0 1px var(--heures-contour); }
 .legende-heures span.fait::before { background: var(--heures-fait); }
 .legende-heures span.repere::before { width: 0; height: 14px; border-radius: 0; background: none; border-left: 2px dashed var(--encre); opacity: .6; }
 .chiffre-heures { border-radius: var(--rayon); padding: .8rem 1rem; height: 100%; }
@@ -1087,6 +1089,6 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 .chiffre-heures.fait { background: var(--heures-fait-doux); }
 .chiffre-heures .lib { font-size: .8rem; color: var(--muet); }
 .chiffre-heures .val { font-size: 1.35rem; font-weight: 700; color: var(--encre); }
-.chiffre-heures.prevu .val { color: #7a5800; }
-.chiffre-heures.fait .val { color: var(--heures-fait); }
+.chiffre-heures.prevu .val { color: var(--heures-prevu-encre); }
+.chiffre-heures.fait .val { color: var(--heures-fait-encre); }
 @media (max-width: 575px) { .barres-heures .ligne { grid-template-columns: 1fr; } .barres-heures .resume { grid-column: 1; } }
