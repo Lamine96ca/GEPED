@@ -95,7 +95,7 @@ def disposition(analyses):
             places.append((s, m, k))
         for s, m, k in places:
             n = max([k + 1] + [k2 + 1 for o, _, k2 in places if o is not s and o.debut < s.fin and s.debut < o.fin])
-            blocs.append({'s': s, 'conflits': [x for _, x in m], 'jour': jour, 'couleur': s.matiere_id % 10,
+            blocs.append({'s': s, 'conflits': [x for _, x in m], 'jour': jour, 'couleur': couleur(s.matiere_id),
                           'haut': (s.debut - Seance.DEBUT_JOURNEE) / Seance.PAS,
                           'hauteur': (s.fin - s.debut) / Seance.PAS, 'gauche': 100 * k / n, 'largeur': 100 / n,
                           'type': Seance.COURTS.get(s.type, s.type),
@@ -105,9 +105,20 @@ def disposition(analyses):
     return blocs
 
 
+# Couleur d'une matière (fonds .edt-c0 … .edt-c9 de emploi_du_temps.css) : la MÊME partout, à l'écran (toutes les
+# grilles), sur le PDF et dans l'Excel ; rouge clair pour un cours en conflit.
+COULEURS = ['DBEAFE', 'DCFCE7', 'FEF3C7', 'EDE9FE', 'CFFAFE', 'FCE7F3', 'E0E7FF', 'ECFCCB', 'FFEDD5', 'F1F5F9']
+COULEUR_CONFLIT = 'FEE2E2'
+
+
+def couleur(matiere_id):
+    """Numéro de couleur (0 à 9) d'une matière : stable d'une page et d'une impression à l'autre."""
+    return (matiere_id or 0) % len(COULEURS)
+
+
 def en_json(s, messages=()):
     return {
-        'id': s.pk, 'matiere': s.matiere_id, 'nom': s.matiere.nom, 'code': s.matiere.code or '',
+        'id': s.pk, 'matiere': s.matiere_id, 'couleur': couleur(s.matiere_id), 'nom': s.matiere.nom, 'code': s.matiere.code or '',
         'classe': libelle_classe(s.matiere), 'type': s.type, 'type_court': Seance.COURTS.get(s.type, s.type), 'jour': s.jour, 'debut': s.debut, 'fin': s.fin,
         'salle': ({'id': s.salle_id, 'nom': s.salle.nom, 'batiment': s.salle.batiment.code or s.salle.batiment.nom,
                    'capacite': s.salle.capacite} if s.salle_id else None),

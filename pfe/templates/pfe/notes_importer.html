@@ -33,9 +33,10 @@
             {% for err in form.pdf_enseignant.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
           </div>
           <div class="mb-3">
-            <label class="form-label small mb-1" for="{{ form.code_fiche.id_for_label }}"><i class="bi bi-shield-check"></i> {{ form.code_fiche.label }}</label>
+            <label class="form-label small mb-1" for="{{ form.code_fiche.id_for_label }}"><i class="bi bi-shield-check"></i> {{ form.code_fiche.label }}{% if form.code_fiche.field.required %} <span class="text-danger">*</span>{% endif %}</label>
             {{ form.code_fiche }}
             <div class="small text-secondary mt-1">{{ form.code_fiche.help_text }} Si le fichier ne correspond plus à la fiche signée, l'import est annulé.</div>
+            {% for err in form.code_fiche.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
           </div>
           <label class="option-import mb-3" for="{{ form.simulation.id_for_label }}">
             {{ form.simulation }}

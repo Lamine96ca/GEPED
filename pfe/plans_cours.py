@@ -3,7 +3,8 @@ Plans de cours, cours dispensés et délégués de classe (espace enseignant).
 
 1. L'enseignant dépose le plan de cours de sa matière (document Word .docx). GePed le découpe en CHAPITRES (titres
    « Titre 1 », lignes « Chapitre 1 », « I. »… ou lignes d'un tableau « Semaine | Contenu | Heures ») et, dans chaque
-   chapitre, en CONTENUS (sous-titres « Titre 2 », « 1.1 », puces, lignes). L'enseignant corrige, puis soumet.
+   chapitre, en CONTENUS : tout son texte, quel que soit le nombre de niveaux (sous-titres, « 1.1 », puces…).
+   L'enseignant corrige, puis soumet.
 2. Le chef de département ou le directeur du programme approuve le plan (ou le renvoie avec ce qu'il faut corriger).
 3. Après chaque cours, l'enseignant ouvre le chapitre, coche les contenus dispensés, choisit le type (CM, TD, TP,
    contrôle, tout), la date, et signe : c'est un « cours dispensé » (SeanceCours). Les délégués de la classe (deux
@@ -23,7 +24,7 @@ SEL_LIEN = 'gped-seance-cours'
 DELAI_DELEGUE_HEURES = 72                  # le délégué valide dans les 72 h (expire_le) ; le jeton dure plus longtemps
 VALIDITE_JETON_JOURS = 60
 MAX_CHAPITRES = 80
-MAX_ELEMENTS = 80
+MAX_ELEMENTS = 200
 NS_W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
 
 # Début de ligne qui ouvre un chapitre (après nettoyage des espaces)
@@ -35,7 +36,7 @@ RE_CHAPITRE_FORT = re.compile(r'^(chapitre|chap\.?|partie|module|th[èe]me|unit[
                               r'|^[IVXLC]{1,6}\s*[\.\)\-–:]\s*\S', re.IGNORECASE)
 RE_SOUS_PARTIE = re.compile(r'^\d{1,2}\s*\.\s*\d')                  # « 1.1 », « 2.3 » : contenu du chapitre
 RE_HEURES = re.compile(r'(\d{1,3}(?:[.,]\d)?)\s*(?:h\b|heures?\b|hrs?\b)', re.IGNORECASE)
-RE_STYLE_TITRE = re.compile(r'(heading|titre|title)\s*([1-4])', re.IGNORECASE)
+RE_STYLE_TITRE = re.compile(r'(heading|titre|title)\s*([1-9])', re.IGNORECASE)
 RE_PUCE = re.compile(r'^[•▪●◦‣⁃∙\-–—*•·o]\s+')
 RE_LIGNE_HEURES = re.compile(r'volume|dur[ée]e|heure', re.IGNORECASE)
 
@@ -169,8 +170,8 @@ def decouper_docx(fichier):
 
     Chapitres : les titres du plus haut niveau utilisé (« Titre 1 », ou « Titre 2 » si un seul « Titre 1 » sert de
     titre au document), et les lignes « Chapitre 2 », « Partie II », « III. » ; sans titres Word, aussi « 2) »,
-    « Séance 3 »… Contenus : les sous-titres et lignes « 1.1 » du chapitre ; s'il n'y en a pas, ses lignes
-    (paragraphes, puces).
+    « Séance 3 »… Contenus : TOUT ce qui suit le chapitre jusqu'au suivant, quel que soit le nombre de niveaux
+    (sous-titres, lignes « 1.1 », paragraphes, puces), dans l'ordre du document.
     """
     import xml.etree.ElementTree as ET
     try:
@@ -193,14 +194,14 @@ def decouper_docx(fichier):
     chapitres, courant = [], None
 
     def ouvrir(titre):
-        c = {'titre': titre[:255], 'heures': heures_de(titre), 'elements': [], '_sous': [], '_lignes': []}
+        c = {'titre': titre[:255], 'heures': heures_de(titre), 'elements': []}
         chapitres.append(c)
         return c
 
     for b in blocs:
         genre = b[0]
         if genre == 'tableau':
-            chapitres.extend({**c, '_sous': [], '_lignes': c['elements']} for c in b[1])
+            chapitres.extend(b[1])
             courant = None
         elif (genre == 'titre' and b[1] == niveau or genre == 'chapitre'
               or genre == 'numero' and niveau is None):
@@ -210,16 +211,17 @@ def decouper_docx(fichier):
         elif genre == 'titre' and b[1] < niveau:
             courant = None                                     # titre du document entre deux chapitres
         elif genre in ('titre', 'sous', 'numero'):
-            courant['_sous'].append(nettoyer_element(b[-1]))
+            # Tout le contenu du chapitre, quel que soit le nombre de niveaux : sous-titres (Titre 2, 3, 4…),
+            # lignes « 1.1 », « 1.1.1 », et le texte placé sous chacun, dans l'ordre du document
+            courant['elements'].append(nettoyer_element(b[-1]))
         else:
             texte = b[1]
             if courant['heures'] is None and len(texte) <= 60 and RE_LIGNE_HEURES.search(texte) and heures_de(texte):
                 courant['heures'] = heures_de(texte)           # « Volume horaire : 6 h » : pas un contenu
                 continue
-            courant['_lignes'].append(texte)
+            courant['elements'].append(texte)
     for c in chapitres:
-        c['elements'] = [e for e in (c.pop('_sous') or c.pop('_lignes', None) or c['elements']) if e][:MAX_ELEMENTS]
-        c.pop('_lignes', None)
+        c['elements'] = [e for e in c['elements'] if e][:MAX_ELEMENTS]
     # Un document dont un seul chapitre a été reconnu, avec beaucoup de contenus : pas un vrai découpage
     if len(chapitres) == 1 and len(chapitres[0]['elements']) > 40:
         return []

@@ -98,7 +98,7 @@
         <input type="hidden" name="action" value="declarer">
         <div class="card-body">
           <div class="entete-carte"><span class="icone-carte"><i class="bi bi-journal-check"></i></span>
-            <div><h3>Déclarer un cours dispensé</h3><p>Ouvrez le chapitre, cochez ce que vous avez fait. Les contenus déjà validés sont grisés ; vous pouvez les cocher de nouveau (suite, TD après le CM…).</p></div></div>
+            <div><h3>Déclarer un cours dispensé</h3><p>Ouvrez le chapitre, cochez ce que vous avez fait. Un contenu signé par vous et validé par un délégué reste coché et verrouillé <i class="bi bi-lock"></i> ; il ne se rouvre que si la Direction des Études réajuste ce cours.</p></div></div>
           <div class="chapitres-plan mb-3">
             {% for c in chapitres %}
               <details class="chapitre-plan"{% if c.ouvert %} open{% endif %}>
@@ -111,9 +111,9 @@
                   <label class="form-check small text-secondary mb-1"><input type="checkbox" class="form-check-input" data-tout-cocher> <span class="form-check-label">Tout le chapitre</span></label>
                   {% for x in c.contenus %}
                     <label class="form-check contenu-plan{% if x.etat == 'fait' %} fait{% elif x.etat == 'attente' %} attente{% endif %}">
-                      <input type="checkbox" class="form-check-input" name="elements" value="{{ x.e.pk }}"{% if x.coche %} checked{% endif %}>
+                      {% if x.etat == 'fait' %}<input type="checkbox" class="form-check-input" checked disabled aria-label="Contenu validé, verrouillé">{% else %}<input type="checkbox" class="form-check-input" name="elements" value="{{ x.e.pk }}"{% if x.coche %} checked{% endif %}>{% endif %}
                       <span class="form-check-label">{{ x.e.texte }}
-                        {% if x.etat == 'fait' %}<span class="small"> · <i class="bi bi-check2-circle"></i> {{ x.seance.date|date:"d/m" }} ({{ x.seance.validee_par.prenom }} {{ x.seance.validee_par.nom }})</span>
+                        {% if x.etat == 'fait' %}<span class="small"> · <i class="bi bi-lock"></i> validé le {{ x.seance.date|date:"d/m" }} ({{ x.seance.validee_par.prenom }} {{ x.seance.validee_par.nom }})</span>
                         {% elif x.etat == 'attente' %}<span class="small"> · <i class="bi bi-hourglass-split"></i> {{ x.seance.date|date:"d/m" }}, en attente du délégué</span>{% endif %}</span>
                     </label>
                   {% endfor %}
@@ -147,11 +147,13 @@
       <div class="card-header"><h3 class="titre-stat mb-0">Cours dispensés ({{ seances|length }})</h3></div>
       {% include 'pfe/_seances_cours.html' with enseignant_actions=True %}
     </div>
-  {% endif %}
+  {% else %}
+  {# Plan soumis (en attente d'approbation) : les chapitres en lecture. Approuvé : ils sont déjà dans « Déclarer un cours » #}
   <div class="card carte-gped liste mb-3">
     <div class="card-header"><h3 class="titre-stat mb-0">Chapitres du plan</h3></div>
     {% include 'pfe/_plan_parties.html' %}
   </div>
+  {% endif %}
 {% endif %}
 {% endblock %}
 {% block scripts %}
@@ -159,7 +161,7 @@
 <script>
 document.querySelectorAll('[data-tout-cocher]').forEach(function (c) {
   c.addEventListener('change', function () {
-    c.closest('.contenus').querySelectorAll('input[name="elements"]').forEach(function (x) { x.checked = c.checked; });
+    c.closest('.contenus').querySelectorAll('input[name="elements"]:not(:disabled)').forEach(function (x) { x.checked = c.checked; });
   });
 });
 </script>{% endif %}

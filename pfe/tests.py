@@ -5190,6 +5190,14 @@ class EspaceEnseignantTests(TestCase):
             self.assertContains(self.client.get(reverse(nom)), texte, msg_prefix=nom)
         self.assertEqual(self.client.get(reverse('enseignant_emploi'), {'imprimer': 'pdf', 'periode': 'impair'})
                          .content[:4], b'%PDF')
+        # Impression comme l'écran : jamais de cours « en conflit » dans l'espace enseignant
+        from unittest import mock
+        from . import views_emplois
+        vus, grille = [], views_emplois._grille_pdf
+        with mock.patch.object(views_emplois, '_grille_pdf', lambda mode, a: (vus.extend(a), grille(mode, a))[1]):
+            self.client.get(reverse('enseignant_emploi'), {'imprimer': 'pdf', 'periode': 'impair'})
+        self.assertTrue(vus)
+        self.assertFalse(any(m for _, m in vus))
         Etudiant.objects.filter(matricule='M0').update(telephone='620 00 00 07')
         r = self.client.get(reverse('enseignant_etudiants', args=[self.algo.pk]))
         self.assertContains(r, 'N0')
@@ -5209,6 +5217,26 @@ class EspaceEnseignantTests(TestCase):
         # Pas d'accès aux pages du personnel
         self.assertRedirects(self.client.get(reverse('etudiants_liste')), reverse('espace_enseignant'),
                              fetch_redirect_response=False)
+
+    def test_import_enseignant_fiche_geped_et_code_obligatoires(self):
+        from .import_notes import importer_notes
+        from .roles import get_profil
+        self.connecter('prof')
+        r = self.client.get(reverse('notes_importer') + '?espace=enseignant')
+        self.assertTrue(r.context['form'].fields['code_fiche'].required)
+        prof = get_profil(r.wsgi_request)
+        self.assertTrue(prof.importe_comme_enseignant)
+        csv_ = SimpleUploadedFile('notes.csv', 'matricule;matiere;moyenne\nM0;Algorithmique;7\n'.encode('utf-8'))
+        with self.assertRaisesMessage(ValueError, 'importez la fiche de notes GePed'):
+            importer_notes(csv_, prof, simulation=True, pdf_enseignant=SimpleUploadedFile('f.pdf', b'%PDF-1.4 f'))
+        # Sans code : refusé par le formulaire
+        r = self.client.post(reverse('notes_importer') + '?espace=enseignant',
+                             {'fichier': SimpleUploadedFile('notes.csv', b'matricule;matiere;moyenne\n'),
+                              'pdf_enseignant': SimpleUploadedFile('f.pdf', b'%PDF-1.4 f'), 'simulation': 'on'})
+        self.assertContains(r, 'Saisissez le code de contrôle')
+        # Le directeur de programme garde la règle commune (code exigé pour une fiche GePed)
+        self.connecter('info')
+        self.assertFalse(self.client.get(reverse('notes_importer')).context['form'].fields['code_fiche'].required)
 
     def test_personnel_qui_enseigne_ouvre_son_espace_dans_un_onglet(self):
         from .models import Enseignant, Seance
@@ -5253,13 +5281,14 @@ class EspaceEnseignantTests(TestCase):
             ('Titre', 'Plan de cours : Algorithmique'), ('', 'Objectifs : apprendre.'),
             ('Titre1', 'Chapitre 1 : Introduction (4 h)'), ('', 'Notions de base'), ('', '• Historique'),
             ('', 'II. Les boucles'), ('', 'Pour, tant que'), ('', 'Volume horaire : 6 h'),
-            ('Titre1', 'Chapitre 3 : Les tableaux'), ('Titre2', '3.1 Déclaration'), ('', 'Détail ignoré'),
-            ('Titre2', '3.2 Parcours'),
+            ('Titre1', 'Chapitre 3 : Les tableaux'), ('Titre2', '3.1 Déclaration'), ('', 'Détail'),
+            ('Titre3', '3.1.1 Tableau à une dimension'), ('Titre2', '3.2 Parcours'),
         ]))
         self.assertEqual([(c['titre'], c['elements']) for c in chapitres], [
             ('Chapitre 1 : Introduction (4 h)', ['Notions de base', 'Historique']),
             ('II. Les boucles', ['Pour, tant que']),
-            ('Chapitre 3 : Les tableaux', ['3.1 Déclaration', '3.2 Parcours'])])
+            ('Chapitre 3 : Les tableaux', ['3.1 Déclaration', 'Détail', '3.1.1 Tableau à une dimension',
+                                           '3.2 Parcours'])])
         self.assertEqual([str(c['heures']) for c in chapitres], ['4', '6', 'None'])
         # Sans titres Word : les lignes numérotées ; « 1.1 » est un contenu
         chapitres = decouper_docx(docx_plan([('', '1) Introduction'), ('', '1.1 Variables'), ('', '1.2 Types'),
@@ -5349,6 +5378,16 @@ class EspaceEnseignantTests(TestCase):
         self.assertEqual((s.statut, s.validee_par.matricule, s.heure_arrivee, s.duree),
                          ('validee', matricule, time(8, 15), 1.75))
         self.assertEqual(plan.avancement()['confirmees'], 2)
+        # Contenus validés : cochés et verrouillés ; les redéclarer est refusé
+        self.connecter('prof')
+        r = self.client.get(url)
+        self.assertContains(r, 'checked disabled aria-label="Contenu validé, verrouillé"', count=2)
+        self.assertNotContains(r, 'Chapitres du plan</h3>')            # plus de section en double une fois approuvé
+        self.assertNotContains(r, f'name="elements" value="{elements[0].pk}"')
+        self.assertContains(self.client.post(url, {**cours, 'elements': [elements[0].pk, elements[2].pk]}),
+                            'verrouillé')
+        self.assertEqual(SeanceCours.objects.count(), 1)
+        self.client.logout()
         self.assertContains(self.client.get(reverse('plan_confirmer', args=['faux'])), 'Lien invalide')
         # L'enseignant voit les heures validées et qui a validé ; « Mes heures » : prévu / fait
         self.connecter('prof')
@@ -5553,6 +5592,11 @@ class SuiviCoursTests(TestCase):
         self.client.post(url, {'arrivee': '08:30', 'depart': '10:00', 'motif': 'Réclamation du délégué, PV du 6/10'})
         s.refresh_from_db()
         self.assertEqual((s.statut, s.heure_arrivee, s.validee_par), ('resigner', time(8, 30), None))
+        # Conflit (réajustement en cours) : les contenus de ce cours ne sont plus verrouillés
+        self.connecter('prof')
+        self.assertContains(self.client.get(reverse('plan_cours', args=[self.algo.pk])),
+                            f'name="elements" value="{self.el.pk}"')
+        self.connecter('dge')
         self.assertEqual(mail.outbox[n].to, ['prof@t.local'])
         self.connecter('prof')
         self.assertContains(self.client.get(reverse('espace_enseignant')), 'réajusté')

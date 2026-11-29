@@ -171,7 +171,9 @@ def enseignant_emploi(request):
         parite = 1 if periode == 'impair' else 0
         choisies = [s for s in seances if emplois.periode(s.matiere.semestre) in (parite, None)]
         sel = {'mode': 'enseignant', 'enseignant': profil.enseignant, 'session': session, 'periode': periode}
-        return _imprimer(request, sel, emplois.avec_conflits(choisies, session.pk))
+        # Comme à l'écran : pas d'alerte de conflit dans l'espace enseignant, chaque cours garde la couleur de sa
+        # matière (les conflits se règlent dans l'emploi du temps de la Direction des Études)
+        return _imprimer(request, sel, [(x, []) for x in choisies])
     blocs = _blocs(seances)
     for b in blocs:
         # Grille de la semaine : sur chaque cours, la classe (et non les enseignants) ; pas d'alerte de conflit ici
@@ -459,6 +461,13 @@ def _declarer(request, plan, erreurs):
         raise PermissionDenied("Le plan doit d'abord être approuvé par le chef de département.")
     ids = {int(x) for x in request.POST.getlist('elements') if x.isdigit()}
     elements = list(ElementPlan.objects.filter(pk__in=ids, partie__plan=plan))
+    # Contenu déjà signé par l'enseignant et validé par un délégué : verrouillé (il ne se rouvre que si la Direction
+    # des Études réajuste ce cours : le cours n'est alors plus « validé »)
+    valides = set(plan.seances.filter(statut=SeanceCours.VALIDEE).values_list('elements__pk', flat=True))
+    verrouilles = [e for e in elements if e.pk in valides]
+    if verrouilles:
+        erreurs.append("Déjà validé(s) par un délégué, donc verrouillé(s) : "
+                       + ' ; '.join(e.texte[:60] for e in verrouilles) + '.')
     type_cours = request.POST.get('type') if request.POST.get('type') in dict(SeanceCours.TYPES) else None
     from datetime import date as _date
     try:

@@ -180,6 +180,10 @@ def importer_notes(fichier, profil, utilisateur=None, simulation=False, pdf_ense
             candidats = [colonne_import(normaliser_entete(c)) for c in suivante]
             if 'matricule' in candidats:
                 entetes = candidats
+    if profil.importe_comme_enseignant and fiche_notes.COLONNE_MARQUEUR not in entetes:
+        raise ValueError("Enseignant : importez la fiche de notes GePed de votre matière (bouton « Fiche Excel » de "
+                         "la saisie des notes), remplie et signée, avec son code de contrôle. Un autre fichier n'est "
+                         "pas accepté.")
     rapport.colonnes_ignorees = [e for e in entetes if e and e not in COLONNES and e not in COLONNES_INFO]
     manquantes = [c for c in OBLIGATOIRES if c not in entetes]
     if manquantes:

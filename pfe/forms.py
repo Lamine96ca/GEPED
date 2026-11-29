@@ -1097,6 +1097,11 @@ class ImportNotesForm(ImportMatieresForm):
         self.profil = profil
         if profil is not None and not profil.est_scolarite and not profil.superuser:
             self.fields['pdf_enseignant'].required = True
+        if profil is not None and profil.importe_comme_enseignant:
+            f = self.fields['code_fiche']
+            f.required = True
+            f.help_text = "Obligatoire : le code imprimé sous le tableau de votre fiche de notes signée."
+            f.error_messages['required'] = "Saisissez le code de contrôle imprimé sur votre fiche de notes signée."
 
     def clean_pdf_enseignant(self):
         from .notes import verifier_pdf

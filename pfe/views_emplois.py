@@ -179,8 +179,8 @@ def emploi_du_temps(request):
                'jours': [lib for _, lib in Seance.JOURS], 'types': dict(Seance.TYPES)}
     if sel['mode'] == 'classe':
         matieres = _matieres_classe(profil, sel)
-        donnees['matieres'] = [{'id': m.pk, 'nom': m.nom, 'code': m.code or '', 'couleur': k % 10}
-                               for k, m in enumerate(matieres)]
+        donnees['matieres'] = [{'id': m.pk, 'nom': m.nom, 'code': m.code or '', 'couleur': emplois.couleur(m.pk)}
+                               for m in matieres]
         if peut_modifier:
             prog = sel['programme']
             donnees['departement'] = prog.departement_id or prog.pk
@@ -333,7 +333,8 @@ def _blocs(mode, analyses):
             b['textes'].append(lignes)
             b['conflit'] = b['conflit'] or bool(m)
         else:
-            blocs.append({'debut': s.debut, 'fin': s.fin, 'textes': [lignes], 'conflit': bool(m)})
+            blocs.append({'debut': s.debut, 'fin': s.fin, 'textes': [lignes], 'conflit': bool(m),
+                          'couleur': emplois.COULEURS[emplois.couleur(s.matiere_id)]})
     return par_jour
 
 
@@ -359,7 +360,8 @@ def _grille_pdf(mode, analyses):
                                                     for k, l in enumerate(t)) for t in b['textes'])
             donnees[r0][col] = Paragraph(texte, style)
             regles += [('SPAN', (col, r0), (col, r1)),
-                       ('BACKGROUND', (col, r0), (col, r1), colors.HexColor('#fecaca' if b['conflit'] else '#e0ecf7'))]
+                       ('BACKGROUND', (col, r0), (col, r1),
+                        colors.HexColor('#' + (emplois.COULEUR_CONFLIT if b['conflit'] else b['couleur'])))]
     largeur_jour = (842 - 60 - 45) / len(jours)
     grille = Table(donnees, colWidths=[45] + [largeur_jour] * len(jours), rowHeights=[14] + [13.4] * len(creneaux))
     grille.setStyle(TableStyle(regles))
@@ -395,7 +397,7 @@ def _feuille(ws, titre, mode, analyses):
             r1 = 2 + (b['fin'] - Seance.DEBUT_JOURNEE) // Seance.PAS
             c = ws.cell(row=r0, column=col, value='\n\n'.join('\n'.join(t) for t in b['textes']))
             c.alignment = Alignment(wrap_text=True, vertical='top')
-            c.fill = PatternFill('solid', fgColor='FECACA' if b['conflit'] else 'E0ECF7')
+            c.fill = PatternFill('solid', fgColor=emplois.COULEUR_CONFLIT if b['conflit'] else b['couleur'])
             c.border = Border(fin_trait, fin_trait, fin_trait, fin_trait)
             if r1 > r0:
                 ws.merge_cells(start_row=r0, start_column=col, end_row=r1, end_column=col)

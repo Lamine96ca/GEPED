@@ -140,6 +140,12 @@ class Profil:
         return self.gere_matieres or bool(self.matieres_enseignees_ids)
 
     @property
+    def importe_comme_enseignant(self):
+        """Import des notes au seul titre d'enseignant (ni scolarité, ni département, ni programme) : seule la fiche
+        de notes GePed est acceptée, avec son code de contrôle, toujours obligatoire."""
+        return not self.gere_matieres and not self.superuser and bool(self.matieres_enseignees_ids)
+
+    @property
     def designe_delegues(self):
         """Délégués de classe : le directeur du programme et le chef de département (et le super utilisateur)."""
         return self.superuser or self.role in (CHEF_DEPARTEMENT, PROGRAMME)

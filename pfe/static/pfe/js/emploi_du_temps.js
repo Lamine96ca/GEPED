@@ -48,7 +48,8 @@
   }
 
   function bloc(s) {
-    var b = el('div', 'edt-cours edt-c' + (couleurs[s.matiere] != null ? couleurs[s.matiere] : 9));
+    var b = el('div', 'edt-cours edt-c' + (couleurs[s.matiere] != null ? couleurs[s.matiere]
+                                                   : (s.couleur != null ? s.couleur : 9)));
     if (s.conflits.length) b.classList.add('conflit');
     if (D.modifiable) b.classList.add('modifiable');
     b.style.top = ((s.debut - D.debut) / D.pas * PAS_PX) + 'px';
