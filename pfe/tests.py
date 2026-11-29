@@ -4470,6 +4470,28 @@ class GpedTests(TestCase):
         self.connecter('dep')
         self.assertRedirects(self.client.get(reverse('guide_ouvrir')), reverse('tableau_de_bord'))
         self.assertNotContains(self.client.get(reverse('tableau_de_bord')), reverse('guide_ouvrir'))
+        # Guide de l'enseignant : dans l'espace enseignant (compte seulement enseignant, ou personnel qui enseigne)
+        from .models import Enseignant, Seance
+        u = User.objects.create_user('prof_g', password='x', email='prof_g@t.local')
+        prof = Enseignant.objects.create(utilisateur=u, prenom='Awa', nom='PROF', email='prof_g@t.local',
+                                         departement=self.info)
+        info = User.objects.get(username='info')
+        Enseignant.objects.create(utilisateur=info, prenom='Info', nom='T', email='info.ens@t.local',
+                                  departement=self.info)
+        self.connecter('admin_g')
+        self.client.post(reverse('guides_gestion'), {'public': 'enseignant', 'fichier': pdf('e.pdf'),
+                                                     'nouveautes': 'Premier guide enseignant'})
+        self.client.force_login(u)
+        r = self.client.get(reverse('espace_enseignant'))
+        self.assertContains(r, "Guide d'utilisation · Enseignant")
+        self.assertContains(r, 'Premier guide enseignant')
+        r = self.client.get(reverse('guide_ouvrir'))
+        self.assertEqual((r.status_code, r['Content-Type']), (200, 'application/pdf'))
+        self.connecter('info')
+        self.assertContains(self.client.get(reverse('tableau_de_bord')), "Guide d'utilisation · Directeur de programme")
+        r = self.client.get(reverse('espace_enseignant'))
+        self.assertContains(r, "Guide d'utilisation · Enseignant")
+        self.assertContains(r, reverse('guide_ouvrir') + '?espace=enseignant')
 
 
 class SoutenancesSelonDroitsTests(TestCase):

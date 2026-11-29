@@ -17,6 +17,8 @@
   </div>
 </div>
 
+{% include 'pfe/_carte_guide.html' %}
+
 <div class="row g-3 mb-3">
   {% with c=chiffres %}
   <div class="col-6 col-xl-3"><a class="card carte-gped stat-carte text-decoration-none" href="{% url 'enseignant_matieres' %}?session={{ session.pk }}"><div class="libelle"><i class="bi bi-journal-bookmark"></i> Mes matières</div><div class="valeur">{{ c.matieres }}</div><div class="pied">Voir mes matières</div></a></div>

@@ -46,7 +46,7 @@
     <ul class="dropdown-menu dropdown-menu-end">
       <li class="px-2 py-1 small text-secondary d-md-none">{{ profil.libelle }}</li>
       <li><a class="dropdown-item" href="{% url 'mon_compte' %}"><i class="bi bi-person-gear"></i> Mon compte</a></li>
-      {% if guide %}<li><a class="dropdown-item" href="{% url 'guide_ouvrir' %}" target="_blank" rel="noopener"><i class="bi bi-book"></i> Guide d'utilisation (PDF){% if guide_nouveau %} <span class="pill pill-attention ms-1">Nouveau</span>{% endif %}</a></li>{% endif %}
+      {% if guide %}<li><a class="dropdown-item" href="{{ guide_url }}" target="_blank" rel="noopener"><i class="bi bi-book"></i> Guide d'utilisation (PDF){% if guide_nouveau %} <span class="pill pill-attention ms-1">Nouveau</span>{% endif %}</a></li>{% endif %}
       <li><hr class="dropdown-divider"></li>
       <li>
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}
@@ -285,7 +285,7 @@
         <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 py-2">
           <i class="bi bi-book"></i>
           <div class="me-auto"><strong>Votre guide d'utilisation a été mis à jour</strong> le {{ guide.date|date:"d/m/Y" }}{% if guide.nouveautes %} : {{ guide.nouveautes|linebreaksbr|truncatechars_html:220 }}{% endif %}</div>
-          <a class="btn btn-sm btn-or-plein" href="{% url 'guide_ouvrir' %}" target="_blank" rel="noopener" onclick="setTimeout(function(){ location.reload(); }, 1500)"><i class="bi bi-file-earmark-pdf"></i> Ouvrir le guide</a>
+          <a class="btn btn-sm btn-or-plein" href="{{ guide_url }}" target="_blank" rel="noopener" onclick="setTimeout(function(){ location.reload(); }, 1500)"><i class="bi bi-file-earmark-pdf"></i> Ouvrir le guide</a>
         </div>
       {% endif %}
       {% for m in messages %}

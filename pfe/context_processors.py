@@ -37,9 +37,12 @@ def gped(request):
             from .views_demandes import nb_demandes_en_attente
             contexte['nb_demandes'] = nb_demandes_en_attente()
         # Guide d'utilisation du compte (PDF) : lien du menu et bandeau « Nouveautés » tant qu'il n'est pas ouvert
-        from .guides import etat_pour
-        etat = etat_pour(request.user, profil)
+        from django.urls import reverse
+        from .guides import dans_espace_enseignant, etat_pour
+        espace = dans_espace_enseignant(request, profil)
+        etat = etat_pour(request.user, profil, espace)
         contexte['guide'], contexte['guide_nouveau'] = etat['guide'], etat['nouveau']
+        contexte['guide_url'] = reverse('guide_ouvrir') + ('?espace=enseignant' if espace else '')
         # Recherche des fonctionnalités du bandeau : seulement celles que cet utilisateur peut ouvrir
         from .fonctionnalites import fonctionnalites
         contexte['fonctionnalites'] = fonctionnalites(profil, request.user)

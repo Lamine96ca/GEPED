@@ -8,7 +8,7 @@ from django.utils.text import slugify
 
 from . import guides
 from .models import GuideUtilisation
-from .roles import acces_requis, get_profil
+from .roles import get_profil
 from .views_personnel import superuser_requis
 
 
@@ -22,13 +22,18 @@ def _reponse_pdf(guide):
 
 
 @login_required
-@acces_requis
 def guide_ouvrir(request):
-    """Le guide du compte (dernière version) ; l'ouverture fait disparaître le bandeau « Nouveautés »."""
-    guide = guides.guide_courant(guides.public_du_profil(get_profil(request)))
+    """Le guide du compte (dernière version) ; l'ouverture fait disparaître le bandeau « Nouveautés ». Ouvert au
+    personnel et aux enseignants (même un compte seulement enseignant)."""
+    profil = get_profil(request)
+    if not (profil.a_acces or profil.est_enseignant):
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied("Votre compte n'est rattaché à aucun service.")
+    espace = guides.dans_espace_enseignant(request, profil)
+    guide = guides.guide_courant(guides.public_du_profil(profil, espace))
     if guide is None:
         messages.info(request, "Aucun guide d'utilisation n'est encore disponible pour votre compte.")
-        return redirect('tableau_de_bord')
+        return redirect('espace_enseignant' if espace else 'tableau_de_bord')
     guides.noter_lecture(request.user, guide)
     return _reponse_pdf(guide)
 

@@ -1315,8 +1315,10 @@ class GuideUtilisation(models.Model):
     nouveautés ; c'est la plus récente qui s'ouvre. Voir pfe/guides.py.
     """
     SCOLARITE, CHEF_DEPARTEMENT, DIRECTEUR, DGE = 'scolarite', 'chef_departement', 'directeur', 'dge'
+    ENSEIGNANT = 'enseignant'
     PUBLICS = [(SCOLARITE, 'Scolarité'), (CHEF_DEPARTEMENT, 'Chef de département'),
-               (DIRECTEUR, 'Directeur de programme'), (DGE, 'Direction Générale des Études')]
+               (DIRECTEUR, 'Directeur de programme'), (DGE, 'Direction Générale des Études'),
+               (ENSEIGNANT, 'Enseignant')]
     public = models.CharField('Comptes concernés', max_length=20, choices=PUBLICS)
     fichier = models.FileField('Guide (PDF)', upload_to='guides/%Y', storage=stockage_prive)
     nouveautes = models.TextField('Nouveautés de cette version', blank=True,
