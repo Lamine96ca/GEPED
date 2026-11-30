@@ -22,28 +22,38 @@
   </div>
 </div>
 {% endif %}
-<div class="card carte-gped liste">
-  <div class="table-responsive">
-    <table class="table table-etudiants mb-0">
-      <thead><tr><th>Année</th><th>Programme</th><th>Niveau</th><th>Promotion</th><th>État</th></tr></thead>
-      <tbody>
-      {% for i in inscriptions %}
-        <tr style="cursor:default">
-          <td class="fw-semibold" style="color:var(--encre)">{{ i.session.annee }}</td>
-          <td>{{ i.filiere.nom|default:"—" }}<div class="small text-secondary">{{ i.get_cycle_display|default:"" }}</div></td>
-          <td>{{ i.licence.nom }}</td>
-          <td>{{ i.promotion|default:"—" }}</td>
-          <td class="small">
-            {% if i.conge_ %}<span class="pill pill-attention"><i class="bi bi-pause-circle"></i> Congé académique</span><div class="text-secondary">{{ i.conge_.date_debut|date:"d/m/Y" }}{% if i.conge_.levee_le %} · levé le {{ i.conge_.levee_le|date:"d/m/Y" }}{% elif i.conge_.date_fin %} → {{ i.conge_.date_fin|date:"d/m/Y" }}{% endif %}</div>
-            {% else %}<span class="pill pill-succes">Inscrit(e)</span>{% endif %}
-            {% if i.redouble %} <span class="pill pill-attention">Redoublant(e)</span>{% endif %}
-          </td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="5"><div class="etat-vide py-4"><i class="bi bi-person-vcard"></i>Aucune inscription.</div></td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
+<div class="row g-3">
+{% for i in inscriptions %}
+  <div class="col-md-6 col-xl-4">
+    <a class="carte-inscription{% if forloop.first %} actuelle{% endif %}{% if i.conge_ %} en-conge{% endif %}" href="{% url 'etu_notes' %}?inscription={{ i.pk }}"{% if not i.filiere %} aria-disabled="true"{% endif %}>
+      <div class="haut">
+        <div>
+          <div class="annee">{{ i.session.annee }}</div>
+          <div class="niveau">{{ i.licence.nom }}</div>
+        </div>
+        {% if forloop.first %}<span class="pill pill-or">Année la plus récente</span>{% endif %}
+      </div>
+      <div class="corps">
+        <div class="programme">{{ i.filiere.nom|default:"Programme non précisé" }}</div>
+        <div class="details">{% if i.get_cycle_display %}{{ i.get_cycle_display }}{% endif %}{% if i.promotion %} · {{ i.promotion }}{% endif %}</div>
+        <div class="etats">
+          {% if i.conge_ %}<span class="pill pill-attention"><i class="bi bi-pause-circle"></i> Congé académique{% if i.conge_.levee_le %} (levé){% endif %}</span>
+          {% else %}<span class="pill pill-succes"><i class="bi bi-check2"></i> Inscrit(e)</span>{% endif %}
+          {% if i.redouble %}<span class="pill pill-attention">Redoublant(e)</span>{% endif %}
+          {% if i.nb_matieres %}{% if i.definitif %}<span class="pill pill-succes">Notes définitives</span>{% elif i.nb_notees %}<span class="pill pill-attention">Notes provisoires</span>{% endif %}{% endif %}
+        </div>
+        <div class="chiffres">
+          <div><span>Moyenne</span><strong>{% if i.resultat.moyenne is not None %}{{ i.resultat.moyenne|floatformat:2 }}{% else %}—{% endif %}</strong></div>
+          <div><span>Crédits</span><strong>{% if i.resultat %}{{ i.resultat.credits_valides }}/{{ i.resultat.credits_total }}{% else %}—{% endif %}</strong></div>
+          <div><span>Matières</span><strong>{{ i.nb_notees }}/{{ i.nb_matieres }}</strong></div>
+        </div>
+        {% if i.conge_ %}<div class="small text-secondary mt-2">Congé du {{ i.conge_.date_debut|date:"d/m/Y" }}{% if i.conge_.levee_le %}, levé le {{ i.conge_.levee_le|date:"d/m/Y" }}{% elif i.conge_.date_fin %} au {{ i.conge_.date_fin|date:"d/m/Y" }}{% endif %}</div>{% endif %}
+      </div>
+      <div class="pied">Voir les matières et les notes <i class="bi bi-arrow-right"></i></div>
+    </a>
   </div>
+{% empty %}
+  <div class="col-12"><div class="card carte-gped"><div class="card-body"><div class="etat-vide py-4"><i class="bi bi-person-vcard"></i>Aucune inscription.</div></div></div></div>
+{% endfor %}
 </div>
 {% endblock %}

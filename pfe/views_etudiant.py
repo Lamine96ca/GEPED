@@ -226,8 +226,17 @@ def etu_inscriptions(request):
     e = get_profil(request).etudiant
     inscriptions = _inscriptions(e)
     conges = _conges(e)
+    resultats = {(r.session_id, r.licence_id, r.filiere_id): r for r in
+                 Resultat.objects.filter(etudiant=e, niveau=Resultat.ANNEE)}
+    from .releves import _definitif
     for i in inscriptions:
         i.conge_ = conges.get(i.pk)
+        i.resultat = resultats.get((i.session_id, i.licence_id, i.filiere_id))
+        mats = Matiere.objects.filter(filiere_id=i.filiere_id, session_id=i.session_id, licence_id=i.licence_id)
+        i.nb_matieres = mats.count()
+        i.nb_notees = Note.objects.filter(etudiant=e, matiere__in=mats, moyenne_finale__isnull=False).count()
+        i.definitif = bool(i.filiere_id) and i.nb_matieres and _definitif(
+            i.filiere_id, i.session, list(mats.values_list('semestre_id', flat=True).distinct()))
     session = espace.session_cible()
     ouvertes = _ouvertures(session) if session else {}
     demande = {'session': session, 'possible': False, 'raison': ''}

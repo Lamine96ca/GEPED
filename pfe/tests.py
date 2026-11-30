@@ -5757,6 +5757,9 @@ class EspaceEtudiantTests(TestCase):
         # Mes inscriptions, emploi du temps de la classe
         r = self.client.get(reverse('etu_inscriptions'))
         self.assertContains(r, self.session.annee)
+        self.assertContains(r, 'carte-inscription')
+        self.assertContains(r, f"{reverse('etu_notes')}?inscription={insc.pk}")
+        self.assertContains(r, 'Notes définitives')
         r = self.client.get(reverse('etu_emploi'))
         self.assertContains(r, 'Algorithmique')
         # Pas délégué : pas de cours à valider

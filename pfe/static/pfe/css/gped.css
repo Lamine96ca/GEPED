@@ -1107,3 +1107,28 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 .chiffre-heures.prevu .val { color: var(--heures-prevu-encre); }
 .chiffre-heures.fait .val { color: var(--heures-fait-encre); }
 @media (max-width: 575px) { .barres-heures .ligne { grid-template-columns: 1fr; } .barres-heures .resume { grid-column: 1; } }
+
+/* Espace étudiant : une carte par inscription (clic : ses matières et ses notes) */
+.carte-inscription { display: flex; flex-direction: column; height: 100%; background: var(--surface); border-radius: 14px;
+  border: 1px solid var(--bord); box-shadow: 0 1px 3px rgba(47, 63, 78, .06); overflow: hidden; text-decoration: none;
+  color: var(--texte); transition: transform .15s, box-shadow .15s, border-color .15s; }
+.carte-inscription:hover, .carte-inscription:focus-visible { transform: translateY(-2px); border-color: var(--accent-bord);
+  box-shadow: 0 8px 20px rgba(47, 63, 78, .12); color: var(--texte); }
+.carte-inscription .haut { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem;
+  padding: 1rem 1.1rem; background: var(--accent); color: #fff; }
+.carte-inscription.actuelle .haut { background: linear-gradient(135deg, var(--accent) 0%, var(--accent-fonce) 100%); }
+.carte-inscription.en-conge .haut { background: #8a6d3b; }
+.carte-inscription .annee { font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; color: rgba(255, 255, 255, .75); }
+.carte-inscription .niveau { font-size: 1.35rem; font-weight: 700; line-height: 1.2; }
+.carte-inscription .pill-or { background: var(--or); color: var(--encre); border: 0; }
+.carte-inscription .corps { padding: 1rem 1.1rem .6rem; flex: 1; }
+.carte-inscription .programme { font-weight: 600; color: var(--encre); }
+.carte-inscription .details { font-size: .85rem; color: var(--muet); min-height: 1.2em; }
+.carte-inscription .etats { display: flex; flex-wrap: wrap; gap: .35rem; margin: .6rem 0 .8rem; }
+.carte-inscription .chiffres { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.carte-inscription .chiffres div { background: var(--fond); border-radius: var(--rayon-sm); padding: .45rem .6rem; }
+.carte-inscription .chiffres span { display: block; font-size: .72rem; color: var(--muet); }
+.carte-inscription .chiffres strong { color: var(--encre); font-size: 1.05rem; }
+.carte-inscription .pied { padding: .7rem 1.1rem; border-top: 1px solid var(--bord); font-size: .875rem; font-weight: 600;
+  color: var(--accent); display: flex; justify-content: space-between; align-items: center; }
+.carte-inscription[aria-disabled="true"] { pointer-events: none; opacity: .75; }
