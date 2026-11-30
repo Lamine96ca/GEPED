@@ -76,12 +76,13 @@
               </div>
             {% else %}
               {% include 'pfe/_champ.html' with champ=form.licence %}
+              {% include 'pfe/_champ.html' with champ=form.session %}
               <div class="col-12">
                 <div class="note-verrou mt-0"><i class="bi bi-info-circle"></i>
                   {% if type_url == 'niveau' %}
-                    <span>La <strong>session</strong>, le <strong>programme</strong> et les <strong>semestres</strong> suivis sont repris de l'inscription de l'étudiant à cette licence (en Master : l'année seule, M1 ou M2, sans les semestres). Une attestation de niveau par licence et par année.</span>
+                    <span>Le <strong>programme</strong> et les <strong>semestres</strong> suivis sont repris de l'inscription de l'étudiant à cette licence (en Master : l'année seule, M1 ou M2, sans les semestres). <strong>Session</strong> : la dernière par défaut ; choisissez-en une autre pour un redoublant. Une attestation de niveau par licence et par année.</span>
                   {% else %}
-                    <span>La <strong>session</strong> et le <strong>programme</strong> sont repris de l'inscription de l'étudiant à cette licence. Titre : <strong>ATTESTATION D'INSCRIPTION</strong> pour Licence 1, 1ère Année et M1 ; <strong>DE REINSCRIPTION</strong> pour les autres niveaux.</span>
+                    <span>Le <strong>programme</strong> est repris de l'inscription de l'étudiant à cette licence. <strong>Session</strong> : la dernière par défaut ; choisissez-en une autre pour un redoublant (une attestation par année). Titre : <strong>ATTESTATION D'INSCRIPTION</strong> pour Licence 1, 1ère Année et M1 ; <strong>DE REINSCRIPTION</strong> pour les autres niveaux.</span>
                   {% endif %}
                 </div>
               </div>
@@ -124,7 +125,7 @@
                 {% if c.attestation %}
                   <a class="btn btn-sm btn-light" target="_blank" href="{% url 'attestation_pdf' c.attestation.pk %}" title="Déjà enregistrée"><i class="bi bi-printer"></i> {{ c.attestation.num_ref }}</a>
                 {% elif c.etudiant.matricule %}
-                  <a class="btn btn-sm btn-or" href="?matricule={{ c.etudiant.matricule|urlencode }}&licence={{ c.licence_id|default:'' }}&cycle={{ c.cycle|default:'' }}"><i class="bi bi-arrow-up-circle"></i> Choisir</a>
+                  <a class="btn btn-sm btn-or" href="?matricule={{ c.etudiant.matricule|urlencode }}&licence={{ c.licence_id|default:'' }}&cycle={{ c.cycle|default:'' }}{% if type_url == 'inscription' or type_url == 'niveau' %}&annee={{ c.session_id }}{% endif %}"><i class="bi bi-arrow-up-circle"></i> Choisir</a>
                 {% endif %}
               </div>
             {% empty %}

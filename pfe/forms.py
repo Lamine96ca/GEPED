@@ -616,8 +616,10 @@ class NouveauMotDePasseForm(BootstrapMixin, SetPasswordForm):
 
 class AttestationInscriptionForm(BootstrapMixin, forms.ModelForm):
     """
-    Attestation d'inscription (modèle Attestation) : on saisit le matricule et la licence ;
-    la session et le programme viennent de l'inscription de l'étudiant à cette licence.
+    Attestation d'inscription (modèle Attestation) : on saisit le matricule, la licence et, au besoin, la session ;
+    le programme vient de l'inscription de l'étudiant à cette licence et dans cette session.
+    Session laissée vide : la DERNIÈRE inscription de l'étudiant à cette licence. Choisir une session sert pour
+    un redoublant (une attestation pour chacune de ses années dans le même niveau).
     Le n° de référence, la date, le type et la session en cours sont fixés par GePed.
     Sert aussi à l'attestation de niveau (même saisie) : voir AttestationNiveauForm.
     """
@@ -627,13 +629,16 @@ class AttestationInscriptionForm(BootstrapMixin, forms.ModelForm):
 
     class Meta:
         model = Attestation
-        fields = ['licence']
-        labels = {'licence': 'Licence (niveau)'}
+        fields = ['licence', 'session']
+        labels = {'licence': 'Licence (niveau)', 'session': 'Session'}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['licence'].required = True
         self.fields['licence'].queryset = Licence.objects.order_by('id')
+        self.fields['session'].required = False
+        self.fields['session'].queryset = Session.objects.order_by('-annee')
+        self.fields['session'].empty_label = 'La dernière'
         self.fields['matricule'].widget.attrs.update({'placeholder': 'Ex. 2407045829', 'autocomplete': 'off'})
         if self.instance.pk and self.instance.etudiant:
             self.initial['matricule'] = self.instance.etudiant.matricule
@@ -649,10 +654,17 @@ class AttestationInscriptionForm(BootstrapMixin, forms.ModelForm):
         if etudiant is None:
             self.add_error('matricule', "Aucun étudiant trouvé avec ce matricule.")
             return donnees
-        self.inscription = (Inscription.objects.filter(etudiant=etudiant, licence=licence)
-                            .select_related('session', 'filiere').order_by('-session__annee').first())
+        session = donnees.get('session')
+        inscriptions = (Inscription.objects.filter(etudiant=etudiant, licence=licence)
+                        .select_related('session', 'filiere').order_by('-session__annee'))
+        self.inscription = (inscriptions.filter(session=session) if session else inscriptions).first()
         if self.inscription is None:
-            self.add_error('licence', f"{etudiant.prenom} {etudiant.nom} n'a aucune inscription en {licence}.")
+            if session and inscriptions:
+                annees = ', '.join(str(i.session) for i in inscriptions)
+                self.add_error('session', f"{etudiant.prenom} {etudiant.nom} n'est pas inscrit(e) en {licence} "
+                                          f"pour {session} ; inscription(s) en {licence} : {annees}.")
+            else:
+                self.add_error('licence', f"{etudiant.prenom} {etudiant.nom} n'a aucune inscription en {licence}.")
             return donnees
         doublon = Attestation.objects.filter(type=self.TYPE, etudiant=etudiant, licence=licence,
                                              session=self.inscription.session)

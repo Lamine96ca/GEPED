@@ -1058,7 +1058,7 @@ def attestations(request, type_url='inscription'):
         else:
             form = FORMULAIRES_ATTESTATION[code](instance=instance, initial={
                 'matricule': request.GET.get('matricule', ''), 'licence': request.GET.get('licence') or None,
-                'cycle': request.GET.get('cycle', '')})
+                'session': request.GET.get('annee') or None, 'cycle': request.GET.get('cycle', '')})
 
     # Aide : recherche d'un étudiant pour remplir le formulaire
     q_etudiant = (request.GET.get('etudiant') or '').strip()

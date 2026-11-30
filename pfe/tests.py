@@ -248,6 +248,31 @@ class GpedTests(TestCase):
         self.assertEqual(self.client.get(reverse('attestations')).status_code, 403)
         self.assertEqual(self.client.get(reverse('attestation_pdf', args=[a1.pk])).status_code, 403)
 
+    def test_attestation_inscription_session_du_redoublant(self):
+        """Session vide : la dernière inscription au niveau ; une autre session au choix pour un redoublant."""
+        from .models import Attestation
+        e = Etudiant.objects.get(matricule='M0')
+        Inscription.objects.create(etudiant=e, session=self.s2425, licence=self.l2, filiere=self.info)
+        Inscription.objects.create(etudiant=e, session=self.session, licence=self.l2, filiere=self.info)
+        self.connecter('scol')
+        url = reverse('attestations_type', args=['inscription'])
+        self.assertContains(self.client.get(url), '>La dernière<')
+        # « Choisir » dans la recherche reprend la session de la ligne ; le formulaire la présélectionne
+        self.assertContains(self.client.get(url, {'etudiant': 'M0'}), f'&annee={self.s2425.pk}')
+        r = self.client.get(url, {'matricule': 'M0', 'licence': self.l2.pk, 'annee': self.s2425.pk})
+        self.assertContains(r, f'<option value="{self.s2425.pk}" selected>')
+        # Par défaut : la dernière session
+        self.client.post(url, {'matricule': 'M0', 'licence': self.l2.pk, 'session': ''})
+        self.assertEqual(Attestation.objects.get().session, self.session)
+        # Redoublant : l'attestation de l'année précédente dans le même niveau
+        self.client.post(url, {'matricule': 'M0', 'licence': self.l2.pk, 'session': self.s2425.pk})
+        self.assertEqual(sorted(a.session.annee for a in Attestation.objects.all()), ['2024-2025', '2025-2026'])
+        # Session sans inscription à ce niveau : refus, avec les années où il est inscrit
+        r = self.client.post(url, {'matricule': 'M0', 'licence': self.l2.pk, 'session': self.s2324.pk})
+        self.assertContains(r, "pas inscrit(e) en Licence 2 pour 2023-2024")
+        self.assertContains(r, '2025-2026, 2024-2025')
+        self.assertEqual(Attestation.objects.count(), 2)
+
     def test_attestation_orientation(self):
         from pfe.attestations import contenu_orientation
         from .models import Attestation
