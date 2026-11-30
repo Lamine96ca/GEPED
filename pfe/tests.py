@@ -385,8 +385,8 @@ class GpedTests(TestCase):
                             'Aucune matière n&#x27;est enregistrée pour')
         from .models import Matiere, Note, Semestre
         notes = []
-        for insc in Inscription.objects.filter(etudiant=e).select_related('licence'):
-            sem = Semestre.objects.create(nom=f'Semestre {insc.licence.nom}', abrege=f'S-{insc.pk}', licence=insc.licence)
+        for k, insc in enumerate(Inscription.objects.filter(etudiant=e).select_related('licence'), start=1):
+            sem = Semestre.objects.create(nom=f'Semestre {insc.licence.nom}', abrege=f'SX{k}', licence=insc.licence)
             m = Matiere.objects.create(nom=f'Matière {insc.licence.nom}', filiere=insc.filiere, semestre=sem,
                                        licence=insc.licence, session=insc.session, credit=6)
             n = Note.objects.create(etudiant=e, matiere=m, moyenne=3 if insc.licence == self.l2 else 8,
@@ -5864,18 +5864,22 @@ class EspaceEtudiantTests(TestCase):
         self.assertContains(self.client.get(reverse('attestations_type', args=['inscription'])), "Par l'étudiant")
         self.assertEqual(self.client.get(reverse('attestation_pdf', args=[a.pk])).content[:4], b'%PDF')
 
-    def test_attestation_deja_faite_par_la_scolarite_reprise(self):
-        """L'étudiant télécharge celle que la scolarité a déjà enregistrée (même n°), une fois."""
+    def test_attestation_deja_delivree_par_la_scolarite_pas_de_telechargement(self):
+        """L'attestation de l'année déjà délivrée par la scolarité : pas d'option de téléchargement."""
         from .models import Attestation
         insc = Inscription.objects.get(etudiant=self.e0, session=self.session)
         faite = Attestation.objects.create(type=Attestation.INSCRIPTION, etudiant=self.e0, licence=insc.licence,
                                            session=insc.session, filiere=insc.filiere)
         self.creer_compte()
         self.client.post(reverse('login'), {'username': 'M0', 'password': 'Mamou-2026!'})
-        self.assertEqual(self.client.post(reverse('etu_attestation_inscription')).content[:4], b'%PDF')
+        r = self.client.get(reverse('etu_inscriptions'))
+        self.assertContains(r, f'Déjà délivrée par la scolarité le {faite.date_delivrance:%d/%m/%Y} (n° {faite.num_ref})')
+        self.assertNotContains(r, 'Télécharger mon attestation')
+        r = self.client.post(reverse('etu_attestation_inscription'))
+        self.assertRedirects(r, reverse('etu_inscriptions'), fetch_redirect_response=False)
         self.assertEqual(Attestation.objects.count(), 1)
         faite.refresh_from_db()
-        self.assertIsNotNone(faite.telechargee_par_etudiant_le)
+        self.assertIsNone(faite.telechargee_par_etudiant_le)
 
     def test_notes_provisoires_puis_definitives_et_releve_brouillon(self):
         import re as _re

@@ -288,6 +288,10 @@ def _attestation_inscription(e, inscriptions):
     if a and a.telechargee_par_etudiant_le:
         etat['raison'] = (f"Déjà téléchargée le {timezone.localtime(a.telechargee_par_etudiant_le):%d/%m/%Y} "
                           f"(n° {a.num_ref}). Pour un autre exemplaire, adressez-vous au Service de la Scolarité.")
+    elif a:
+        # Déjà délivrée par la scolarité : pas de téléchargement en plus
+        etat['raison'] = (f"Déjà délivrée par la scolarité le {a.date_delivrance:%d/%m/%Y} (n° {a.num_ref}). "
+                          f"Pour un autre exemplaire, adressez-vous au Service de la Scolarité.")
     elif e.preinscrit:
         etat['raison'] = "Vous êtes préinscrit(e) : l'attestation sera disponible une fois votre inscription validée."
     elif not i.filiere_id:
@@ -304,8 +308,8 @@ def _attestation_inscription(e, inscriptions):
 @espace_etudiant_requis
 @require_POST
 def etu_attestation_inscription(request):
-    """Télécharge l'attestation d'inscription de l'année en cours, UNE seule fois (créée si la scolarité ne l'a pas
-    encore faite, avec le n° suivant). Le téléchargement est enregistré : il ne peut pas être refait."""
+    """Télécharge l'attestation d'inscription de l'année en cours, UNE seule fois, si la scolarité ne l'a pas déjà
+    délivrée (elle est alors créée avec le n° suivant). Le téléchargement est enregistré : il ne peut pas être refait."""
     from .attestations import pdf_attestation
     from .liste import session_par_defaut
     from .models import Attestation
@@ -316,11 +320,10 @@ def etu_attestation_inscription(request):
         if not etat['possible']:
             messages.error(request, etat['raison'] or "Aucune inscription pour l'année en cours.")
             return redirect('etu_inscriptions')
-        i, a = etat['inscription'], etat['attestation']
-        if a is None:
-            a = Attestation(type=Attestation.INSCRIPTION, etudiant=e, licence_id=i.licence_id, session_id=i.session_id,
-                            filiere_id=i.filiere_id, session_actuelle=session_par_defaut())
-            a.save()
+        i = etat['inscription']                       # possible : aucune attestation n'existe pour cette année
+        a = Attestation(type=Attestation.INSCRIPTION, etudiant=e, licence_id=i.licence_id, session_id=i.session_id,
+                        filiere_id=i.filiere_id, session_actuelle=session_par_defaut())
+        a.save()
         a.telechargee_par_etudiant_le = timezone.now()
         a.save(update_fields=['telechargee_par_etudiant_le'])
     a = Attestation.objects.select_related('etudiant', 'licence', 'session', 'filiere').get(pk=a.pk)
