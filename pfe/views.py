@@ -70,8 +70,9 @@ def _repartition_par_sexe(qs, champ, defaut, trier_par_effectif=False, limite=No
 @acces_requis
 def tableau_de_bord(request):
     profil = get_profil(request)
-    if profil.ciaq_seule:                      # la CIAQ ne suit pas les étudiants : son tableau de bord, l'avancement
-        return redirect('ciaq_avancement')
+    if profil.ciaq_seule:                      # la CIAQ ne suit pas les étudiants : son propre tableau de bord
+        from .views_ciaq import ciaq_tableau_de_bord
+        return ciaq_tableau_de_bord(request)
     session = liste.session_par_defaut()
     qs = inscriptions_visibles(profil).filter(conge__isnull=True)      # congés académiques : hors des effectifs
     if session:

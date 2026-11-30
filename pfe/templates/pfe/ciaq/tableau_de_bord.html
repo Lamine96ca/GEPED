@@ -1,0 +1,110 @@
+{% extends 'pfe/base.html' %}
+{% block titre %}Tableau de bord{% endblock %}
+{% block titre_page %}Tableau de bord{% endblock %}
+{% block actions %}
+<form method="get" class="d-flex flex-wrap gap-2">
+  <select name="session" class="form-select" style="width:auto" onchange="this.form.submit()" aria-label="Année universitaire">
+    {% for s in sessions %}<option value="{{ s.pk }}"{% if s.pk == session.pk %} selected{% endif %}>{{ s.annee }}{% if s.en_cours %} (en cours){% endif %}</option>{% endfor %}
+  </select>
+  <select name="periode" class="form-select" style="width:auto" onchange="this.form.submit()" aria-label="Semestres">
+    {% for code, lib in periodes %}<option value="{{ code }}"{% if code == periode %} selected{% endif %}>{{ lib }}</option>{% endfor %}
+  </select>
+</form>
+{% endblock %}
+{% block contenu %}
+{% if not session %}
+  <div class="alert alert-warning">Aucune session académique n'est définie.</div>
+{% endif %}
+
+<!-- Bandeau d'accueil -->
+<div class="bandeau-accueil">
+  <div class="me-auto" style="min-width:0">
+    <div class="surtitre">{{ profil.libelle }}{% if profil.structure and profil.structure != profil.libelle %} · {{ profil.structure }}{% endif %}</div>
+    <h2>Bonjour {% if profil.personnel %}{{ profil.personnel.prenom }}{% else %}{{ user.first_name|default:user.username }}{% endif %}</h2>
+    <p>Suivi de la qualité des enseignements : heures, plans de cours et contenus dispensés.</p>
+    {% if session %}<span class="puce"><i class="bi bi-calendar3"></i> Session {{ session }}</span>{% endif %}
+    <span class="puce"><i class="bi bi-layers"></i> {{ libelle_periode }}</span>
+    <span class="puce"><i class="bi bi-hourglass-split"></i> {% if semaines is not None %}{{ semaines }} semaine{{ semaines|pluralize }} écoulée{{ semaines|pluralize }}{% else %}Dates du semestre non saisies{% endif %}</span>
+  </div>
+  <div class="actions d-flex flex-wrap gap-2">
+    <a href="{% url 'ciaq_avancement' %}?session={{ session.pk }}&amp;periode={{ periode }}" class="btn btn-verre"><i class="bi bi-bar-chart-line"></i> Avancement</a>
+    <a href="{% url 'ciaq_situation' %}?session={{ session.pk }}" class="btn btn-or-plein"><i class="bi bi-person-video3"></i> Situation des enseignants</a>
+  </div>
+</div>
+
+{% include 'pfe/_carte_guide.html' %}
+
+<!-- Le semestre en chiffres -->
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><a class="hs-carte hs-vert d-block text-decoration-none" href="{% url 'ciaq_avancement' %}?session={{ session.pk }}&amp;periode={{ periode }}">
+    <span class="hs-icone"><i class="bi bi-clock-history"></i></span>
+    <div class="hs-lib">Heures enseignées</div>
+    <div class="hs-val">{% if c.pct_heures is not None %}{{ c.pct_heures }} %{% else %}—{% endif %}</div>
+    <div class="hs-pied">{{ c.fait_txt }} sur {{ c.prevu_txt }} prévues {% if semaines is not None %}à ce jour{% else %}au semestre{% endif %}</div>
+    {% if c.pct_heures is not None %}<div class="hs-jauge mt-2"><span class="vert" style="width:{% if c.pct_heures > 100 %}100{% else %}{{ c.pct_heures }}{% endif %}%"></span></div>{% endif %}
+  </a></div>
+  <div class="col-6 col-xl-3"><a class="hs-carte hs-ardoise d-block text-decoration-none" href="{% url 'plans_liste' %}">
+    <span class="hs-icone"><i class="bi bi-list-check"></i></span>
+    <div class="hs-lib">Plans de cours approuvés</div>
+    <div class="hs-val">{{ c.approuves }}<small class="text-secondary fs-6 fw-semibold"> / {{ c.couples }}</small></div>
+    <div class="hs-pied">{% if c.soumis %}{{ c.soumis }} à approuver · {% endif %}{{ c.sans_plan }} cours sans plan</div>
+    {% if c.pct_plans is not None %}<div class="hs-jauge mt-2"><span class="ardoise" style="width:{{ c.pct_plans }}%"></span></div>{% endif %}
+  </a></div>
+  <div class="col-6 col-xl-3"><a class="hs-carte hs-or d-block text-decoration-none" href="{% url 'ciaq_avancement' %}?session={{ session.pk }}&amp;periode={{ periode }}&amp;vue=matiere">
+    <span class="hs-icone"><i class="bi bi-journal-check"></i></span>
+    <div class="hs-lib">Contenus dispensés</div>
+    <div class="hs-val">{% if c.pct_contenus is not None %}{{ c.pct_contenus }} %{% else %}—{% endif %}</div>
+    <div class="hs-pied">{% if c.contenus %}{{ c.faits }} sur {{ c.contenus }} contenus des plans approuvés{% else %}Aucun plan approuvé{% endif %}</div>
+    {% if c.pct_contenus is not None %}<div class="hs-jauge mt-2"><span class="or" style="width:{{ c.pct_contenus }}%"></span></div>{% endif %}
+  </a></div>
+  <div class="col-6 col-xl-3"><a class="hs-carte {% if c.retard %}hs-rouge{% else %}hs-ardoise{% endif %} d-block text-decoration-none" href="{% url 'cours_dispenses' %}">
+    <span class="hs-icone"><i class="bi bi-hourglass-split"></i></span>
+    <div class="hs-lib">Cours en attente du délégué</div>
+    <div class="hs-val">{{ c.attente|default:0 }}</div>
+    <div class="hs-pied">{% if c.retard %}<strong>{{ c.retard }} au-delà de 72 h</strong> · {% endif %}{{ c.valides|default:0 }} cours validés</div>
+  </a></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <!-- Programmes les plus en retard -->
+  <div class="col-xl-7">
+    <div class="card carte-gped h-100"><div class="card-body">
+      <div class="entete-carte"><span class="icone-carte"><i class="bi bi-bar-chart-line"></i></span>
+        <div class="me-auto"><h3>Programmes les plus en retard</h3><p>Prévu {% if semaines is not None %}à ce jour{% else %}sur le semestre{% endif %} et réellement enseigné · {{ libelle_periode|lower }}{% if nb_programmes > lignes|length %} · {{ lignes|length }} sur {{ nb_programmes }}{% endif %}</p></div>
+        <a class="btn btn-sm btn-light text-nowrap" href="{% url 'ciaq_avancement' %}?session={{ session.pk }}&amp;periode={{ periode }}">Tout voir</a></div>
+      {% include 'pfe/_barres_heures.html' %}
+    </div></div>
+  </div>
+  <!-- L'année : heures supplémentaires et vacations -->
+  <div class="col-xl-5">
+    <div class="card carte-gped h-100"><div class="card-body">
+      <div class="entete-carte"><span class="icone-carte"><i class="bi bi-cash-coin"></i></span>
+        <div class="me-auto"><h3>L'année {{ session.annee }}</h3><p>Arrêté A/2024/108 et décret D/2024/0027</p></div>
+        <a class="btn btn-sm btn-light text-nowrap" href="{% url 'ciaq_situation' %}?session={{ session.pk }}">Détail</a></div>
+      {% if annee %}
+      <div class="ciaq-annee">
+        <div><span class="lib">Heures supplémentaires</span><strong>{{ annee.hs_txt }}</strong><small>{{ annee.avec_hs }} permanent{{ annee.avec_hs|pluralize }} sur {{ annee.permanents }}</small></div>
+        <div><span class="lib">Montant des heures sup.</span><strong>{{ annee.montant_hs }}</strong><small>Permanents</small></div>
+        <div><span class="lib">Heures des vacataires</span><strong>{{ annee.heures_vac }}</strong><small>{{ annee.vacataires }} vacataire{{ annee.vacataires|pluralize }}</small></div>
+        <div><span class="lib">Vacations</span><strong>{{ annee.montant_vac }}</strong><small>Heures validées × taux</small></div>
+      </div>
+      {% if annee.alertes %}
+      <a class="alert alert-warning d-flex gap-2 align-items-center mt-3 mb-0 text-decoration-none" href="{% url 'ciaq_situation' %}?session={{ session.pk }}"><i class="bi bi-exclamation-triangle"></i>
+        <div><strong>{{ annee.alertes }} enseignant{{ annee.alertes|pluralize }}</strong> avec une observation (grade hors des textes, plafond de 6 h par semaine…) : à vérifier.</div></a>
+      {% endif %}
+      {% endif %}
+    </div></div>
+  </div>
+</div>
+
+<!-- Accès rapides -->
+<h3 class="titre-stat mb-2">Accès rapides</h3>
+<nav class="tuiles-menu mb-3" aria-label="Accès rapides de la CIAQ">
+  <a class="tuile" href="{% url 'ciaq_avancement' %}"><span class="tuile-icone"><i class="bi bi-bar-chart-line"></i></span><span class="tuile-texte"><span class="tuile-titre">Avancement</span><span class="tuile-detail">Par programme, matière ou enseignant</span></span><i class="bi bi-chevron-right tuile-fleche"></i></a>
+  <a class="tuile t-vert" href="{% url 'ciaq_situation' %}"><span class="tuile-icone"><i class="bi bi-person-video3"></i></span><span class="tuile-texte"><span class="tuile-titre">Situation des enseignants</span><span class="tuile-detail">Charge, heures sup., vacations</span></span><i class="bi bi-chevron-right tuile-fleche"></i></a>
+  <a class="tuile t-rouge" href="{% url 'cours_dispenses' %}"><span class="tuile-icone"><i class="bi bi-journal-check"></i>{% if c.retard %}<span class="tuile-compteur">{{ c.retard }}</span>{% endif %}</span><span class="tuile-texte"><span class="tuile-titre">Cours dispensés</span><span class="tuile-detail">Validations des délégués</span></span><i class="bi bi-chevron-right tuile-fleche"></i></a>
+  <a class="tuile t-or" href="{% url 'plans_liste' %}"><span class="tuile-icone"><i class="bi bi-list-check"></i></span><span class="tuile-texte"><span class="tuile-titre">Plans de cours</span><span class="tuile-detail">Statut et avancement des plans</span></span><i class="bi bi-chevron-right tuile-fleche"></i></a>
+  <a class="tuile t-ardoise" href="{% url 'enseignants_liste' %}"><span class="tuile-icone"><i class="bi bi-people"></i></span><span class="tuile-texte"><span class="tuile-titre">Enseignants</span><span class="tuile-detail">Grades, statuts, départements</span></span><i class="bi bi-chevron-right tuile-fleche"></i></a>
+  <a class="tuile t-ardoise" href="{% url 'ciaq_parametres' %}"><span class="tuile-icone"><i class="bi bi-sliders"></i></span><span class="tuile-texte"><span class="tuile-titre">Paramètres des heures</span><span class="tuile-detail">Valeurs de l'arrêté et du décret</span></span><i class="bi bi-chevron-right tuile-fleche"></i></a>
+</nav>
+{% endblock %}

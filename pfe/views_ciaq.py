@@ -59,14 +59,8 @@ def _cours_lecture(profil):
 VUES = [('programme', 'Par programme'), ('matiere', 'Par matière'), ('enseignant', 'Par enseignant')]
 
 
-@login_required
-@heures_lecture_requise
-def ciaq_avancement(request):
-    session, sessions = _session(request)
-    periode = _periode(request)
-    vue = request.GET.get('vue') if request.GET.get('vue') in dict(VUES) else 'programme'
-    programme_id = _entier(request.GET.get('programme'))
-    programmes = list(Service.objects.filter(programme=True).order_by('nom'))
+def avancement_groupes(session, periode, vue='programme', programme_id=None):
+    """Avancement (prévu / fait, plans, contenus) regroupé par programme, matière ou enseignant."""
     lignes, semaines = ([], None)
     if session:
         matieres = Matiere.objects.filter(session=session).select_related('filiere', 'licence', 'semestre')
@@ -110,6 +104,18 @@ def ciaq_avancement(request):
             g['nb_enseignants'], g['nb_matieres'] = len(g.pop('enseignants')), len(g.pop('matieres'))
             if vue == 'programme':
                 g['detail'] = f"{g['nb_matieres']} matière(s) · {g['nb_enseignants']} enseignant(s)"
+    return lignes, semaines
+
+
+@login_required
+@heures_lecture_requise
+def ciaq_avancement(request):
+    session, sessions = _session(request)
+    periode = _periode(request)
+    vue = request.GET.get('vue') if request.GET.get('vue') in dict(VUES) else 'programme'
+    programme_id = _entier(request.GET.get('programme'))
+    programmes = list(Service.objects.filter(programme=True).order_by('nom'))
+    lignes, semaines = avancement_groupes(session, periode, vue, programme_id)
     if request.GET.get('imprimer') == 'pdf':
         from .pdf_listes import imprimer_tableau
         colonnes = [('N°', 18), (dict(VUES)[vue].replace('Par ', '').capitalize(), 190), ('Détail', 150),
@@ -127,6 +133,55 @@ def ciaq_avancement(request):
         'lignes': lignes, 'semaines': semaines, 'session': session, 'sessions': sessions, 'periode': periode,
         'periodes': heures.PERIODES, 'vue': vue, 'vues': VUES, 'programmes': programmes,
         'programme_id': programme_id, 'params': ParametresHeures.actuels(), 'actif': 'suivi_avancement'})
+
+
+# ------------------------------------------------------------------ tableau de bord de la CIAQ
+
+def ciaq_tableau_de_bord(request):
+    """
+    Tableau de bord de la CIAQ (appelé par tableau_de_bord pour un compte CIAQ) : semestre en cours (heures prévues
+    à ce jour et faites, plans de cours, contenus dispensés, cours en attente du délégué), programmes les plus en
+    retard, et l'année (heures supplémentaires, vacations, alertes). Mêmes calculs que les pages du suivi.
+    """
+    session, sessions = _session(request)
+    periode = _periode(request)
+    params = ParametresHeures.actuels()
+    lignes, semaines = avancement_groupes(session, periode, 'programme')
+    somme = lambda k: sum(l[k] or 0 for l in lignes)          # noqa: E731
+    prevu, fait = somme('reference'), somme('fait')
+    contenus, faits = somme('contenus'), somme('faits')
+    couples, approuves, sans_plan = somme('plans') + somme('sans_plan'), somme('approuves'), somme('sans_plan')
+    chiffres = {
+        'prevu_txt': heures.fmt(prevu), 'fait_txt': heures.fmt(fait),
+        'pct_heures': round(100 * fait / prevu) if prevu else None,
+        'couples': couples, 'approuves': approuves, 'sans_plan': sans_plan,
+        'pct_plans': round(100 * approuves / couples) if couples else None,
+        'contenus': contenus, 'faits': faits, 'pct_contenus': round(100 * faits / contenus) if contenus else None,
+    }
+    if session:
+        chiffres['soumis'] = PlanCours.objects.filter(matiere__session=session, statut=PlanCours.SOUMIS).count()
+        en_cours = SeanceCours.objects.filter(matiere__session=session, statut__in=SeanceCours.EN_COURS)
+        chiffres['attente'] = en_cours.count()
+        chiffres['retard'] = en_cours.filter(statut__in=(SeanceCours.ATTENTE, SeanceCours.ATTENTE_DELEGUE_REAJ),
+                                             expire_le__lt=timezone.now()).count()
+        chiffres['valides'] = SeanceCours.objects.filter(matiere__session=session, statut=SeanceCours.VALIDEE).count()
+        permanents, vacataires = heures.situation(session, list(Enseignant.objects.filter(actif=True)), params)
+        hs = sum(l.get('hs') or 0 for l in permanents)
+        annee = {'permanents': len(permanents), 'vacataires': len(vacataires),
+                 'hs_txt': heures.fmt(hs), 'avec_hs': sum(1 for l in permanents if l.get('hs')),
+                 'montant_hs': heures.gnf(sum(l.get('montant') or 0 for l in permanents)),
+                 'heures_vac': heures.fmt(sum(l['reel'] for l in vacataires)),
+                 'montant_vac': heures.gnf(sum(l.get('montant') or 0 for l in vacataires)),
+                 'alertes': sum(1 for l in permanents + vacataires if l['alertes'])}
+    else:
+        annee = None
+    # Programmes les plus en retard d'abord (part du prévu réellement enseignée)
+    en_retard = sorted(lignes, key=lambda l: (l['pct'] is None, l['pct'] if l['pct'] is not None else 0))[:6]
+    return render(request, 'pfe/ciaq/tableau_de_bord.html', {
+        'session': session, 'sessions': sessions, 'periode': periode, 'periodes': heures.PERIODES,
+        'libelle_periode': dict(heures.PERIODES)[periode], 'semaines': semaines, 'params': params,
+        'c': chiffres, 'annee': annee, 'lignes': heures.avec_barres(en_retard) if en_retard else [],
+        'nb_programmes': len(lignes), 'actif': 'tableau'})
 
 
 # ------------------------------------------------------------------ situation des enseignants

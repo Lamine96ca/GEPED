@@ -5651,11 +5651,20 @@ class SuiviCoursTests(TestCase):
                     reverse('etudiant_fiche', args=[insc.pk]), reverse('exclusions_liste'), reverse('matieres_liste'),
                     reverse('soutenances'), reverse('projets_liste'), reverse('soutenances_calendrier')):
             self.assertEqual(self.client.get(url).status_code, 403, url)
-        self.assertRedirects(self.client.get(reverse('tableau_de_bord')), reverse('ciaq_avancement'))
-        r = self.client.get(reverse('ciaq_avancement'))
-        for url in (reverse('etudiants_liste'), reverse('matieres_liste'), reverse('soutenances'),
-                    reverse('statistiques')):
-            self.assertNotContains(r, f'href="{url}"')
+        # Son tableau de bord : heures, plans, contenus, cours en attente, programmes en retard, l'année
+        r = self.client.get(reverse('tableau_de_bord'))
+        for texte in ('Heures enseignées', 'Plans de cours approuvés', 'Contenus dispensés',
+                      'Cours en attente du délégué', 'Programmes les plus en retard', 'Heures supplémentaires',
+                      'Accès rapides'):
+            self.assertContains(r, texte, msg_prefix=texte)
+        for page in (r, self.client.get(reverse('ciaq_avancement'))):
+            for url in (reverse('etudiants_liste'), reverse('matieres_liste'), reverse('soutenances'),
+                        reverse('statistiques')):
+                self.assertNotContains(page, f'href="{url}"')
+        for lien in ('ciaq_avancement', 'ciaq_situation', 'cours_dispenses', 'plans_liste', 'enseignants_liste',
+                     'ciaq_parametres'):
+            self.assertContains(r, f'href="{reverse(lien)}"')
+            self.assertEqual(self.client.get(reverse(lien)).status_code, 200, lien)
         self.assertEqual(self.client.get(reverse('emploi_du_temps')).status_code, 200)    # emploi du temps : lecture
         self.assertEqual(self.client.get(reverse('plans_liste')).status_code, 200)
         self.assertEqual(self.client.get(reverse('cours_dispenses')).status_code, 200)

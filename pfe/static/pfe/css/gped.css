@@ -1134,7 +1134,7 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 .carte-inscription[aria-disabled="true"] { pointer-events: none; opacity: .75; }
 
 /* Espace étudiant : menu en tuiles sur le tableau de bord (comme une application sur téléphone) */
-.tuiles-etudiant { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .75rem; }
+.tuiles-etudiant, .tuiles-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .75rem; }
 .tuile { display: flex; align-items: center; gap: .85rem; padding: .95rem 1rem; background: var(--surface);
   border: 1px solid var(--bord); border-radius: 14px; box-shadow: 0 1px 3px rgba(47, 63, 78, .06); color: var(--texte);
   text-decoration: none; transition: transform .15s, box-shadow .15s, border-color .15s; min-width: 0; }
@@ -1156,7 +1156,7 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 .tuile.t-ardoise .tuile-icone { background: var(--survol); color: var(--encre); }
 /* Téléphone : deux tuiles par ligne, icône au-dessus du titre */
 @media (max-width: 575.98px) {
-  .tuiles-etudiant { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+  .tuiles-etudiant, .tuiles-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
   .tuile { flex-direction: column; align-items: flex-start; gap: .6rem; padding: .9rem; }
   .tuile-detail, .tuile-fleche { display: none; }
   .tuile-titre { font-size: .95rem; }
@@ -1232,3 +1232,14 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 .table-notes-compacte th, .table-notes-compacte td { padding: .35rem .3rem; white-space: nowrap; }
 .table-notes-compacte th:first-child, .table-notes-compacte td:first-child { white-space: normal; padding-left: 0; }
 .table-notes-compacte td:first-child .small { font-size: .75rem; }
+
+/* Tableau de bord de la CIAQ */
+a.hs-carte { color: var(--texte); transition: transform .15s, box-shadow .15s; }
+a.hs-carte:hover, a.hs-carte:focus-visible { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(47, 63, 78, .12); color: var(--texte); }
+.hs-rouge { --hs-c: var(--danger); --hs-doux: var(--danger-doux); --hs-encre: var(--danger); }
+.hs-jauge span.ardoise { background: var(--accent); }
+.ciaq-annee { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.ciaq-annee > div { background: var(--fond); border-radius: var(--rayon-sm); padding: .7rem .85rem; display: flex; flex-direction: column; }
+.ciaq-annee .lib { font-size: .78rem; color: var(--muet); }
+.ciaq-annee strong { font-size: 1.25rem; color: var(--encre); font-variant-numeric: tabular-nums; }
+.ciaq-annee small { font-size: .75rem; color: var(--muet); }
