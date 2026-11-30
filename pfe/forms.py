@@ -690,9 +690,33 @@ class AttestationInscriptionForm(BootstrapMixin, forms.ModelForm):
 
 
 class AttestationNiveauForm(AttestationInscriptionForm):
-    """Attestation de niveau : matricule + licence, comme l'inscription ; une par étudiant, licence et session."""
+    """
+    Attestation de niveau : matricule + licence, comme l'inscription ; une par étudiant, licence et session.
+    Refusée tant que TOUTES les matières de ce niveau (programme, session) ne sont pas validées par l'étudiant.
+    """
     TYPE = Attestation.NIVEAU
     LIBELLE = "attestation de niveau"
+
+    def clean(self):
+        donnees = super().clean()
+        if self.errors or self.inscription is None:
+            return donnees
+        from .notes import matieres_du_niveau
+        i, e = self.inscription, self.etudiant
+        lignes = matieres_du_niveau(i)
+        if not lignes:
+            self.add_error(None, f"Aucune matière n'est enregistrée pour {i.licence} ({i.session}) dans le programme "
+                                 f"de {e.prenom} {e.nom} : impossible de vérifier que le niveau est validé.")
+            return donnees
+        manquantes = [(m, note) for m, note, validee in lignes if not validee]
+        if manquantes:
+            def detail(m, note):
+                return f"{m.nom} ({'pas de note' if note is None else ('%g' % note).replace('.', ',')})"
+            liste = ', '.join(detail(m, n) for m, n in manquantes[:8]) + (' …' if len(manquantes) > 8 else '')
+            self.add_error(None, f"{e.prenom} {e.nom} n'a pas validé toutes les matières de {i.licence} "
+                                 f"({i.session}) : {len(manquantes)} sur {len(lignes)} non validée(s) — {liste}. "
+                                 f"Pas d'attestation de niveau avant la validation de toutes les matières.")
+        return donnees
 
 
 class AttestationOrientationForm(BootstrapMixin, forms.ModelForm):

@@ -323,6 +323,28 @@ class GpedTests(TestCase):
         # Inscription puis niveau pour la même année : autorisé (types différents), n° continus
         self.client.post(reverse('attestations_type', args=['inscription']), {'matricule': 'M0', 'licence': self.l2.pk})
         self.assertContains(self.client.get(url), 'Enregistrer')
+        # Pas d'attestation de niveau sans matières, ni tant qu'une matière du niveau n'est pas validée
+        self.assertContains(self.client.post(url, {'matricule': 'M0', 'licence': self.l2.pk}),
+                            'Aucune matière n&#x27;est enregistrée pour Licence 2 (2024-2025)')
+        from .models import Matiere, Note
+        s3 = Semestre.objects.get(abrege='S3', licence=self.l2)
+        reseaux = Matiere.objects.create(nom='Réseaux', filiere=self.info, semestre=s3, licence=self.l2,
+                                         session=self.s2425, credit=6)
+        systemes = Matiere.objects.create(nom='Systèmes', filiere=self.info, semestre=s3, licence=self.l2,
+                                          session=self.s2425, credit=6)
+        notes = {}
+        for m, v in ((reseaux, 7), (systemes, 4)):
+            notes[m] = Note.objects.create(etudiant=e, matiere=m, moyenne=v, moyenne_deposee=True)
+            notes[m].calculer()
+            notes[m].save()
+        r = self.client.post(url, {'matricule': 'M0', 'licence': self.l2.pk})
+        self.assertContains(r, 'n&#x27;a pas validé toutes les matières de Licence 2 (2024-2025) : 1 sur 2')
+        self.assertContains(r, 'Systèmes (4')
+        self.assertNotContains(r, 'Réseaux (')
+        self.assertFalse(Attestation.objects.filter(type=Attestation.NIVEAU).exists())
+        notes[systemes].rattrapage = 6
+        notes[systemes].calculer()
+        notes[systemes].save()
         r = self.client.post(url, {'matricule': 'M0', 'licence': self.l2.pk})
         a = Attestation.objects.get(type=Attestation.NIVEAU)
         self.assertRedirects(r, f'{url}?imprimer={a.pk}', fetch_redirect_response=False)
@@ -1829,6 +1851,12 @@ class GpedTests(TestCase):
         self.assertContains(self.client.get(url), 'SEA pour le Master')
         self.client.post(url, {'matricule': 'M0', 'licence': m1.pk})
         self.assertEqual(Attestation.objects.get().num_ref, f'0001/ISTM/SEA/{annee}')
+        from .models import Matiere, Note
+        energie = Matiere.objects.create(nom='Énergie', filiere=master, semestre=s1, licence=m1, session=self.s2425,
+                                         credit=6)
+        n = Note.objects.create(etudiant=e, matiere=energie, moyenne=8, moyenne_deposee=True)
+        n.calculer()
+        n.save()
         self.client.post(reverse('attestations_type', args=['niveau']), {'matricule': 'M0', 'licence': m1.pk})
         self.assertEqual(Attestation.objects.get(type=Attestation.NIVEAU).num_ref, f'0002/ISTM/SEA/{annee}')
         self.client.post(url, {'matricule': 'M1', 'licence': self.licence.pk})

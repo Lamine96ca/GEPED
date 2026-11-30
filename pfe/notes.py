@@ -433,6 +433,21 @@ def est_validee(moyenne):
     return moyenne is not None and moyenne >= regles()['seuil_validation']
 
 
+def matieres_du_niveau(inscription):
+    """
+    Matières de l'année d'une inscription (programme, session, niveau) avec la note finale de l'étudiant :
+    [(matière, note finale ou None, validée ?)]. Sert à l'attestation de niveau : toutes doivent être validées.
+    """
+    from .models import Matiere, Note
+    if not inscription.filiere_id:
+        return []
+    matieres = list(Matiere.objects.filter(filiere_id=inscription.filiere_id, session_id=inscription.session_id,
+                                           licence_id=inscription.licence_id).order_by('semestre_id', 'nom'))
+    notes = dict(Note.objects.filter(etudiant_id=inscription.etudiant_id, matiere__in=matieres)
+                 .values_list('matiere_id', 'moyenne_finale'))
+    return [(m, notes.get(m.pk), est_validee(notes.get(m.pk))) for m in matieres]
+
+
 def mention(moyenne, code=''):
     if moyenne is None:
         return ''
