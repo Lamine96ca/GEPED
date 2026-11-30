@@ -3,45 +3,56 @@
 {% block titre_page %}Cours à valider{% endblock %}
 {% block sous_titre %}<div class="sous-titre">Délégué(e) de classe : validez les cours déclarés par les enseignants, dans les 72 heures</div>{% endblock %}
 {% block contenu %}
-<div class="card carte-gped liste mb-3">
-  <div class="card-header"><h3 class="titre-stat mb-0">À valider ({{ a_valider|length }})</h3></div>
-  <div class="table-responsive">
-    <table class="table table-etudiants mb-0">
-      <thead><tr><th>Date</th><th>Matière</th><th>Enseignant</th><th>Type</th><th>À valider avant le</th><th class="text-end"></th></tr></thead>
-      <tbody>
-      {% for s in a_valider %}
-        <tr style="cursor:default">
-          <td class="text-nowrap">{{ s.date|date:"d/m/Y" }}</td>
-          <td style="white-space:normal"><strong style="color:var(--encre)">{{ s.matiere.nom }}</strong><div class="small text-secondary">{{ s.matiere.licence.nom }}</div></td>
-          <td class="small">{{ s.enseignant }}</td>
-          <td><span class="pill">{{ s.get_type_display }}</span>{% if s.statut == 'reaj_delegue' %} <span class="pill pill-attention">Heures réajustées</span>{% endif %}</td>
-          <td class="small text-nowrap">{{ s.expire_le|date:"d/m/Y H:i"|default:"—" }}</td>
-          <td class="text-end"><a class="btn btn-sm btn-primary" href="{% url 'etu_cours_valider' s.pk %}"><i class="bi bi-pen"></i> Valider</a></td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="6"><div class="etat-vide py-4"><i class="bi bi-journal-check"></i>Aucun cours à valider pour l'instant.</div></td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
+{# Pensée pour le téléphone : une carte par cours, toute la carte se touche pour valider #}
+<h3 class="titre-stat mb-2">À valider <span class="pill {% if a_valider %}pill-attention{% endif %} ms-1">{{ a_valider|length }}</span></h3>
+<div class="cours-cartes mb-4">
+  {% for s in a_valider %}
+  <a class="cours-carte{% if s.urgent %} urgent{% endif %}" href="{% url 'etu_cours_valider' s.pk %}">
+    <div class="cours-date">
+      <span class="jour">{{ s.date|date:"D"|capfirst }}</span>
+      <span class="num">{{ s.date|date:"d" }}</span>
+      <span class="mois">{{ s.date|date:"M" }}</span>
+    </div>
+    <div class="cours-corps">
+      <div class="cours-matiere">{{ s.matiere.nom }}</div>
+      <div class="cours-detail"><i class="bi bi-person"></i> {{ s.enseignant }}</div>
+      <div class="cours-pastilles">
+        <span class="pill">{{ s.get_type_display }}</span>
+        {% if s.heure_arrivee %}<span class="pill"><i class="bi bi-clock"></i> {{ s.heure_arrivee|time:"H:i" }} – {{ s.heure_depart|time:"H:i" }}</span>{% endif %}
+        {% if s.nb_contenus %}<span class="pill"><i class="bi bi-list-check"></i> {{ s.nb_contenus }} contenu{{ s.nb_contenus|pluralize }}</span>{% endif %}
+        {% if s.statut == 'reaj_delegue' %}<span class="pill pill-attention">Heures réajustées</span>{% endif %}
+      </div>
+      <div class="cours-delai">
+        <i class="bi bi-hourglass-split"></i>
+        {% if s.reste_h is None %}À valider dès que possible
+        {% elif s.reste_h < 1 %}<strong>Moins d'une heure</strong> pour valider
+        {% else %}Il reste <strong>{{ s.reste_h }} h</strong> · avant le {{ s.expire_le|date:"d/m à H:i" }}{% endif %}
+      </div>
+      <span class="btn btn-primary cours-bouton"><i class="bi bi-pen"></i> Valider ce cours</span>
+    </div>
+  </a>
+  {% empty %}
+  <div class="card carte-gped"><div class="card-body"><div class="etat-vide py-4"><i class="bi bi-journal-check"></i>Aucun cours à valider pour l'instant.</div></div></div>
+  {% endfor %}
 </div>
-<div class="card carte-gped liste">
-  <div class="card-header"><h3 class="titre-stat mb-0">Derniers cours</h3></div>
-  <div class="table-responsive">
-    <table class="table table-etudiants mb-0">
-      <thead><tr><th>Date</th><th>Matière</th><th>Enseignant</th><th>Arrivée – départ</th><th>État</th></tr></thead>
-      <tbody>
-      {% for s in recents %}
-        <tr style="cursor:default">
-          <td class="text-nowrap">{{ s.date|date:"d/m/Y" }}</td><td>{{ s.matiere.nom }}</td><td class="small">{{ s.enseignant }}</td>
-          <td class="text-nowrap">{% if s.heure_arrivee %}{{ s.heure_arrivee|time:"H:i" }} – {{ s.heure_depart|time:"H:i" }}{% else %}—{% endif %}</td>
-          <td class="small">{% if s.statut == 'validee' %}<span class="pill pill-succes">Validé</span> {{ s.validee_par.prenom }} {{ s.validee_par.nom }}{% elif s.expiree %}<span class="pill pill-danger">Délai dépassé</span>{% else %}<span class="pill pill-attention">{{ s.get_statut_display }}</span>{% endif %}</td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="5"><div class="etat-vide py-3"><i class="bi bi-journal"></i>Aucun cours.</div></td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
+
+<h3 class="titre-stat mb-2">Derniers cours</h3>
+<div class="cours-recents">
+  {% for s in recents %}
+  <div class="cours-ligne">
+    <div class="cours-date petit"><span class="num">{{ s.date|date:"d" }}</span><span class="mois">{{ s.date|date:"M" }}</span></div>
+    <div class="cours-corps">
+      <div class="cours-matiere">{{ s.matiere.nom }}</div>
+      <div class="cours-detail">{{ s.enseignant }}{% if s.heure_arrivee %} · {{ s.heure_arrivee|time:"H:i" }} – {{ s.heure_depart|time:"H:i" }}{% endif %}</div>
+    </div>
+    <div class="cours-etat">
+      {% if s.statut == 'validee' %}<span class="pill pill-succes"><i class="bi bi-check2"></i> Validé</span>{% if s.validee_par %}<small>{{ s.validee_par.prenom }} {{ s.validee_par.nom }}</small>{% endif %}
+      {% elif s.expiree %}<span class="pill pill-danger">Délai dépassé</span>
+      {% else %}<span class="pill pill-attention">{{ s.get_statut_display }}</span>{% endif %}
+    </div>
   </div>
+  {% empty %}
+  <div class="card carte-gped"><div class="card-body"><div class="etat-vide py-3"><i class="bi bi-journal"></i>Aucun cours.</div></div></div>
+  {% endfor %}
 </div>
 {% endblock %}

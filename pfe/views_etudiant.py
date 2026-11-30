@@ -276,7 +276,7 @@ def _attestation_inscription(e, inscriptions):
     """
     from . import exclusions, liste
     from .models import Attestation
-    etat = {'inscription': None, 'attestation': None, 'possible': False, 'raison': ''}
+    etat = {'inscription': None, 'attestation': None, 'possible': False, 'raison': '', 'obtenue': False}
     session = liste.session_par_defaut()
     i = next((x for x in inscriptions if session and x.session_id == session.pk), None)
     if i is None:
@@ -285,6 +285,7 @@ def _attestation_inscription(e, inscriptions):
     etat['attestation'] = Attestation.objects.filter(type=Attestation.INSCRIPTION, etudiant=e, licence_id=i.licence_id,
                                                      session_id=i.session_id).order_by('pk').first()
     a = etat['attestation']
+    etat['obtenue'] = a is not None            # déjà téléchargée ou délivrée : la carte disparaît
     if a and a.telechargee_par_etudiant_le:
         etat['raison'] = (f"Déjà téléchargée le {timezone.localtime(a.telechargee_par_etudiant_le):%d/%m/%Y} "
                           f"(n° {a.num_ref}). Pour un autre exemplaire, adressez-vous au Service de la Scolarité.")
@@ -426,10 +427,16 @@ def etu_cours(request):
     e = get_profil(request).etudiant
     if not DelegueClasse.objects.filter(etudiant=e).exists():
         raise PermissionDenied("Réservé aux délégués de classe.")
-    recents = [s for s in _cours_de_mes_classes(e).exclude(statut__in=(SeanceCours.ATTENTE,
-                                                                       SeanceCours.ATTENTE_DELEGUE_REAJ))
-               .order_by('-date', '-pk')[:20]]
-    return _page(request, 'pfe/etudiant/cours.html', 'etu_cours', a_valider=_cours_a_valider(e), recents=recents)
+    a_valider = sorted(_cours_a_valider(e), key=lambda s: (s.expire_le is None, s.expire_le or timezone.now()))
+    maintenant = timezone.now()
+    for s in a_valider:                         # temps restant pour valider (délai de 72 h)
+        s.reste_h = int((s.expire_le - maintenant).total_seconds() // 3600) if s.expire_le else None
+        s.urgent = s.reste_h is not None and s.reste_h < 12
+        s.nb_contenus = len(s.elements.all())
+    # Derniers cours : validés, réajustés, ou dont le délai est dépassé (plus à valider ici)
+    attente = {s.pk for s in a_valider}
+    recents = [s for s in _cours_de_mes_classes(e).order_by('-date', '-pk')[:40] if s.pk not in attente][:20]
+    return _page(request, 'pfe/etudiant/cours.html', 'etu_cours', a_valider=a_valider, recents=recents)
 
 
 @espace_etudiant_requis

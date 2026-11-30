@@ -22,8 +22,9 @@
   </div>
 </div>
 {% endif %}
-{% if attestation.inscription %}
-{# Attestation d'inscription de l'année en cours : téléchargeable UNE fois par l'étudiant #}
+{% if attestation.inscription and not attestation.obtenue %}
+{# Attestation d'inscription de l'année en cours : téléchargeable UNE fois ; la carte disparaît une fois l'attestation
+   téléchargée ou délivrée par la scolarité #}
 <div class="card carte-gped mb-3 carte-attestation{% if attestation.possible %} disponible{% endif %}">
   <div class="card-body d-flex flex-wrap align-items-center gap-3">
     <span class="icone-attestation"><i class="bi {% if attestation.possible %}bi-file-earmark-arrow-down{% else %}bi-file-earmark-check{% endif %}"></i></span>

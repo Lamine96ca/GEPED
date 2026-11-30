@@ -5854,6 +5854,7 @@ class EspaceEtudiantTests(TestCase):
                          (Attestation.INSCRIPTION, self.e0, insc.session, insc.licence, insc.filiere))
         self.assertIsNotNone(a.telechargee_par_etudiant_le)
         # Deuxième fois : refusé, il faut passer à la scolarité
+        self.assertNotContains(self.client.get(reverse('etu_inscriptions')), 'carte-attestation')   # la carte disparaît
         r = self.client.post(url, follow=True)
         self.assertContains(r, 'Déjà téléchargée le')
         self.assertContains(r, 'adressez-vous au Service de la Scolarité')
@@ -5872,11 +5873,10 @@ class EspaceEtudiantTests(TestCase):
                                            session=insc.session, filiere=insc.filiere)
         self.creer_compte()
         self.client.post(reverse('login'), {'username': 'M0', 'password': 'Mamou-2026!'})
-        r = self.client.get(reverse('etu_inscriptions'))
+        self.assertNotContains(self.client.get(reverse('etu_inscriptions')), 'carte-attestation')   # pas de carte
+        r = self.client.post(reverse('etu_attestation_inscription'), follow=True)
+        self.assertRedirects(r, reverse('etu_inscriptions'))
         self.assertContains(r, f'Déjà délivrée par la scolarité le {faite.date_delivrance:%d/%m/%Y} (n° {faite.num_ref})')
-        self.assertNotContains(r, 'Télécharger mon attestation')
-        r = self.client.post(reverse('etu_attestation_inscription'))
-        self.assertRedirects(r, reverse('etu_inscriptions'), fetch_redirect_response=False)
         self.assertEqual(Attestation.objects.count(), 1)
         faite.refresh_from_db()
         self.assertIsNone(faite.telechargee_par_etudiant_le)
