@@ -261,6 +261,13 @@ def enseignant_heures_sup(request):
         permanents, vacataires = heures.situation(session, [profil.enseignant], params)
         ligne = (permanents + vacataires)[0] if permanents + vacataires else None
     g = params.grade(profil.enseignant.grade)
+    # Jauges : charge statutaire faite, puis heures supplémentaires jusqu'à leur plafond (moitié de la charge)
+    jauge = None
+    if ligne and ligne['permanent'] and ligne.get('charge'):
+        charge_faite = min(ligne['eq_td'], ligne['charge'])
+        jauge = {'charge_pct': round(100 * charge_faite / ligne['charge']),
+                 'hs_pct': round(100 * min(ligne['hs'], ligne['plafond_charge']) / ligne['plafond_charge'])
+                 if ligne['plafond_charge'] else 0}
     # Exemple : un maître-assistant qui a enseigné 80 h de CM, 100 h de TD et 60 h de TP dans l'année
     ma = params.grade('maitre_assistant')
     eq = 80 * params.coefficient('CM') + 100 + 60 * params.coefficient('TP')
@@ -271,11 +278,12 @@ def enseignant_heures_sup(request):
                'eq': eq, 'charge': charge, 'depasse': depasse, 'moitie': charge * params.hs_plafond_pct / 100, 'hs': hs}
     return render(request, 'pfe/enseignant/heures_sup.html', {
         'enseignant': profil.enseignant, 'session': session, 'sessions': sessions, 'l': ligne, 'params': params,
+        'jauge': jauge, 'grade_code': profil.enseignant.grade,
         'grade': g, 'charge_grade_txt': heures.fmt(g['charge']) if g['charge'] else None,
         'charge_semaine_txt': heures.fmt(float(g['charge']) / params.semaines_annee) if g['charge'] else None,
         'exemple': {**{k: heures.fmt(v) for k, v in exemple.items()}, 'taux': heures.gnf(ma['taux']),
                     'montant': heures.gnf(hs * ma['taux'])},
-        'grades': [(lib, heures.fmt(params.grade(code)['charge']), heures.gnf(params.grade(code)['taux']))
+        'grades': [(code, lib, heures.fmt(params.grade(code)['charge']), heures.gnf(params.grade(code)['taux']))
                    for code, lib in Enseignant.GRADES if code in params.GRADES_TEXTES],
         'actif': 'ens_heures_sup'})
 

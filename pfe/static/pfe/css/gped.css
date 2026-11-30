@@ -1161,3 +1161,67 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
   .tuile-detail, .tuile-fleche { display: none; }
   .tuile-titre { font-size: .95rem; }
 }
+
+/* Espace enseignant : heures supplémentaires (cartes, jauges, étapes du calcul) */
+.hs-carte { position: relative; height: 100%; padding: 1rem 1.1rem 1rem; border-radius: 14px; background: var(--surface);
+  border: 1px solid var(--bord); box-shadow: 0 1px 3px rgba(47, 63, 78, .06); overflow: hidden; }
+.hs-carte::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--hs-c, var(--accent)); }
+.hs-icone { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; font-size: 1.2rem;
+  background: var(--hs-doux, var(--accent-doux)); color: var(--hs-encre, var(--accent)); margin-bottom: .65rem; }
+.hs-lib { font-size: .8rem; color: var(--muet); }
+.hs-val { font-size: 1.6rem; font-weight: 800; color: var(--hs-encre, var(--encre)); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.hs-pied { font-size: .78rem; color: var(--muet); margin-top: .2rem; }
+.hs-vert { --hs-c: var(--heures-fait); --hs-doux: var(--heures-fait-doux); --hs-encre: var(--heures-fait-encre); }
+.hs-or { --hs-c: var(--heures-prevu); --hs-doux: var(--heures-prevu-doux); --hs-encre: var(--heures-prevu-encre); }
+.hs-ardoise { --hs-c: var(--accent); --hs-doux: var(--accent-doux); --hs-encre: var(--encre); }
+.hs-carte.hs-vedette { background: linear-gradient(135deg, var(--accent) 0%, var(--accent-fonce) 100%); border-color: transparent; color: #fff; }
+.hs-carte.hs-vedette::before { background: var(--or); }
+.hs-vedette .hs-icone { background: rgba(255, 255, 255, .14); color: var(--or); }
+.hs-vedette .hs-lib, .hs-vedette .hs-pied { color: rgba(255, 255, 255, .78); }
+.hs-vedette .hs-val { color: #fff; }
+
+.hs-jauge-tete { display: flex; justify-content: space-between; align-items: baseline; font-size: .9rem; color: var(--encre); font-weight: 600; margin-bottom: .4rem; }
+.hs-jauge-tete i { color: var(--muet); margin-right: .25rem; }
+.hs-jauge { height: 12px; border-radius: 999px; background: var(--fond); box-shadow: inset 0 0 0 1px var(--bord); overflow: hidden; }
+.hs-jauge span { display: block; height: 100%; border-radius: 999px; min-width: 4px; }
+.hs-jauge span.vert { background: var(--heures-fait); }
+.hs-jauge span.or { background: var(--heures-prevu); }
+.hs-jauge-pied { font-size: .8rem; color: var(--muet); margin-top: .4rem; }
+
+.hs-etapes { list-style: none; padding: 0; margin: 1rem 0 0; }
+.hs-etapes > li { position: relative; display: grid; grid-template-columns: 2.6rem 1fr; gap: 1rem; padding-bottom: 1.4rem; }
+.hs-etapes > li:last-child { padding-bottom: 0; }
+.hs-etapes > li:not(:last-child)::before { content: ""; position: absolute; left: calc(1.3rem - 1px); top: 2.6rem; bottom: .2rem;
+  width: 2px; background: var(--accent-bord); }
+.hs-num { width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700;
+  display: grid; place-items: center; font-size: 1.05rem; box-shadow: 0 0 0 4px var(--accent-doux); }
+.hs-num.petit { width: 1.9rem; height: 1.9rem; font-size: .85rem; box-shadow: none; flex: 0 0 auto; }
+.final > .hs-num, .final > .hs-num.petit { background: var(--heures-fait); box-shadow: 0 0 0 4px var(--heures-fait-doux); }
+.hs-etapes h4 { font-size: 1rem; font-weight: 700; color: var(--encre); margin: .45rem 0 .3rem; }
+.hs-etapes p { margin: 0 0 .55rem; }
+.hs-calcul { background: var(--fond); border-left: 3px solid var(--accent-clair); border-radius: var(--rayon-sm); padding: .65rem .9rem;
+  font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; }
+.final .hs-calcul { background: var(--heures-fait-doux); border-left-color: var(--heures-fait); }
+.hs-calcul .egal, .hs-exemple .egal { font-weight: 700; color: var(--encre); }
+.hs-pastille { background: var(--surface); border: 1px solid var(--bord); border-radius: 999px; padding: .1rem .6rem; font-size: .875rem; }
+.hs-resultat { font-size: 1.6rem; font-weight: 800; color: var(--heures-fait-encre); }
+.regle { display: inline-block; font-size: .72rem; color: var(--muet); border: 1px solid var(--bord); border-radius: 999px; padding: 0 .5rem; margin-left: .3rem; white-space: nowrap; }
+.hs-limites { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+.hs-limites > div { background: var(--fond); border-radius: var(--rayon-sm); padding: .55rem .75rem; }
+.hs-limites span { display: block; font-size: .75rem; color: var(--muet); }
+.hs-limites strong { font-size: 1.05rem; color: var(--encre); font-variant-numeric: tabular-nums; }
+.hs-limites .retenu { background: var(--heures-prevu-doux); box-shadow: inset 0 0 0 1px var(--heures-prevu); }
+.hs-limites .retenu strong { color: var(--heures-prevu-encre); }
+.hs-exemple { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin-top: .9rem; }
+.hs-exemple > div { display: flex; gap: .7rem; align-items: flex-start; background: var(--fond); border-radius: var(--rayon-sm); padding: .7rem .85rem; font-size: .9rem; }
+.hs-exemple > div.final { background: var(--heures-fait-doux); }
+.hs-grades tr.le-mien td { background: var(--or-doux); font-weight: 600; }
+.pill-or { background: var(--or); color: var(--encre); border: 0; }
+@media (max-width: 767.98px) {
+  .hs-limites { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hs-exemple { grid-template-columns: 1fr; }
+  .hs-etapes > li { grid-template-columns: 2.2rem 1fr; gap: .75rem; }
+  .hs-etapes .hs-num:not(.petit) { width: 2.2rem; height: 2.2rem; }
+  .hs-etapes > li:not(:last-child)::before { left: calc(1.1rem - 1px); top: 2.2rem; }
+  .hs-val { font-size: 1.3rem; }
+}
