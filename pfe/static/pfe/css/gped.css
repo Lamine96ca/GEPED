@@ -156,6 +156,21 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 .gped-entete .btn-entete { --bs-btn-color: var(--accent); --bs-btn-hover-color: var(--accent-fonce); --bs-btn-hover-bg: var(--survol); --bs-btn-active-bg: var(--bord); --bs-btn-active-color: var(--accent-fonce); --bs-btn-border-color: transparent; --bs-btn-hover-border-color: transparent; }
 .gped-entete .btn-entete .fw-semibold { color: var(--or-fonce); }
 .gped-entete .avatar { background: var(--or); color: #fff; }
+/* Téléphone et tablette (bouton menu visible) : en-tête coloré comme le menu latéral, bouton menu doré */
+@media (max-width: 991.98px) {
+  .gped-entete { background: var(--accent); border-bottom-color: var(--accent-fonce); box-shadow: 0 2px 6px rgba(47, 63, 78, .25); }
+  .gped-entete .lien-marque, .gped-entete .nom { color: #fff; }
+  .gped-entete small { color: rgba(255, 255, 255, .75); }
+  .gped-entete .logo-ist { background: #fff; border-radius: 50%; padding: 2px; }
+  .gped-entete .btn-entete { --bs-btn-color: #fff; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: rgba(255, 255, 255, .14);
+    --bs-btn-active-bg: rgba(255, 255, 255, .22); --bs-btn-active-color: #fff; }
+  .gped-entete .btn-entete .fw-semibold { color: var(--or); }
+  .gped-entete .btn-entete small { color: rgba(255, 255, 255, .75); }
+  .gped-entete .btn-menu-mobile { background: var(--or); color: var(--encre); border-radius: var(--rayon-sm);
+    width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .2); }
+  .gped-entete .btn-menu-mobile:hover, .gped-entete .btn-menu-mobile:focus-visible { background: var(--or-fonce); color: var(--encre); }
+}
 
 /* Recherche des fonctionnalités (bandeau) : champ sur ordinateur, loupe puis pleine largeur sur téléphone */
 .recherche-fonctions { position: relative; flex: 0 1 440px; min-width: 0; }
