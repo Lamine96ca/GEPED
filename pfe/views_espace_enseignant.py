@@ -565,42 +565,55 @@ def _envoyer(request, seance, garder_delai=False):
                                   "programme ou au chef de département de les désigner, puis « Renvoyer ».")
 
 
-# ------------------------------------------------------------------ validation par un délégué (page publique)
+# ------------------------------------------------------------------ validation par un délégué (avec son compte)
 
 @never_cache
 def plan_confirmer(request, jeton):
     """
-    Lien reçu par e-mail : le délégué vérifie les contenus du cours, ajuste l'heure d'arrivée et l'heure de départ de
-    l'enseignant, saisit son matricule et signe. Après un réajustement de la Direction des Études, il signe les
-    nouvelles heures (non modifiables).
+    Lien reçu par e-mail par un délégué : il faut un compte étudiant. Connecté, il arrive directement sur le cours à
+    valider dans son espace ; sinon on le fait se connecter (puis on l'y conduit) ou créer son compte.
     """
     ids = plans_cours.lire_jeton(jeton)
     seance = etudiant = None
     if ids:
         seance = (SeanceCours.objects.select_related('matiere__filiere', 'matiere__licence', 'matiere__session',
-                                                     'enseignant', 'validee_par', 'plan')
-                  .filter(pk=ids[0]).first())
-        etudiant = Etudiant.objects.filter(pk=ids[1]).first()
-    delegue = bool(seance and etudiant and plans_cours.est_delegue(etudiant, seance.matiere))
-    reajuste = bool(seance and seance.statut == SeanceCours.ATTENTE_DELEGUE_REAJ)
-    attend = bool(seance and seance.statut in (SeanceCours.ATTENTE, SeanceCours.ATTENTE_DELEGUE_REAJ))
-    contexte = {'seance': seance, 'etudiant': etudiant, 'valide': bool(seance and delegue), 'erreur': '',
-                'reajuste': reajuste, 'attend': attend, 'expiree': bool(seance and seance.expiree),
-                'delai': plans_cours.DELAI_DELEGUE_HEURES}
-    if seance and delegue:
-        contexte['chapitres'] = _seances_du_plan_une(seance)
-        contexte['reajustement'] = seance.reajustements.first() if reajuste else None
-        contexte['arrivee'] = (request.POST.get('heure_arrivee') if request.method == 'POST' else
-                               seance.heure_arrivee.strftime('%H:%M') if seance.heure_arrivee else '')
-        contexte['depart'] = (request.POST.get('heure_depart') if request.method == 'POST' else
-                              seance.heure_depart.strftime('%H:%M') if seance.heure_depart else '')
-    if request.method == 'POST' and contexte['valide'] and attend and not contexte['expiree']:
-        saisi = ''.join((request.POST.get('matricule') or '').split()).upper()
+                                                     'enseignant').filter(pk=ids[0]).first())
+        etudiant = Etudiant.objects.filter(pk=ids[1]).select_related('utilisateur').first()
+    if not (seance and etudiant and plans_cours.est_delegue(etudiant, seance.matiere)):
+        return render(request, 'pfe/espace/plan_confirmer.html', {'etat': 'invalide'})
+    cible = reverse('etu_cours_valider', args=[seance.pk])
+    if request.user.is_authenticated:
+        profil = get_profil(request)
+        if profil.est_etudiant and plans_cours.est_delegue(profil.etudiant, seance.matiere):
+            return redirect(cible)
+        return render(request, 'pfe/espace/plan_confirmer.html', {'etat': 'autre_compte', 'seance': seance})
+    u = etudiant.utilisateur
+    if u is None or not u.has_usable_password():
+        return render(request, 'pfe/espace/plan_confirmer.html', {'etat': 'sans_compte', 'seance': seance,
+                                                                   'etudiant': etudiant})
+    return redirect(f"{reverse('login')}?next={cible}")
+
+
+def valider_cours(request, seance, etudiant):
+    """
+    Validation d'un cours par un délégué connecté (espace étudiant) : contenus déclarés, heure d'arrivée et heure de
+    départ de l'enseignant (proposées d'après l'emploi du temps, à corriger), signature, dans les 72 h. Après un
+    réajustement de la Direction des Études, il signe les nouvelles heures (non modifiables). Renvoie le contexte
+    du gabarit ; « valide_maintenant » quand le cours vient d'être validé.
+    """
+    reajuste = seance.statut == SeanceCours.ATTENTE_DELEGUE_REAJ
+    attend = seance.statut in (SeanceCours.ATTENTE, SeanceCours.ATTENTE_DELEGUE_REAJ)
+    contexte = {'seance': seance, 'erreur': '', 'reajuste': reajuste, 'attend': attend, 'expiree': seance.expiree,
+                'delai': plans_cours.DELAI_DELEGUE_HEURES, 'chapitres': _seances_du_plan_une(seance),
+                'reajustement': seance.reajustements.first() if reajuste else None,
+                'arrivee': (request.POST.get('heure_arrivee') if request.method == 'POST' else
+                            seance.heure_arrivee.strftime('%H:%M') if seance.heure_arrivee else ''),
+                'depart': (request.POST.get('heure_depart') if request.method == 'POST' else
+                           seance.heure_depart.strftime('%H:%M') if seance.heure_depart else '')}
+    if request.method == 'POST' and attend and not seance.expiree:
         arrivee, depart = ((seance.heure_arrivee, seance.heure_depart) if reajuste else
                            (_heure(request.POST.get('heure_arrivee')), _heure(request.POST.get('heure_depart'))))
-        if not saisi or saisi.lstrip('0O') != (etudiant.matricule or '').upper().lstrip('0O'):
-            contexte['erreur'] = "Matricule incorrect : saisissez votre propre matricule."
-        elif not (arrivee and depart):
+        if not (arrivee and depart):
             contexte['erreur'] = "Indiquez l'heure d'arrivée et l'heure de départ de l'enseignant (ex. 08:00)."
         elif depart <= arrivee:
             contexte['erreur'] = "L'heure de départ doit être après l'heure d'arrivée."
@@ -619,9 +632,10 @@ def plan_confirmer(request, jeton):
                         s.signature_ip = (request.META.get('REMOTE_ADDR') or '')[:45]
                         s.save()
                         s.reajustements.filter(signe_delegue_le__isnull=True).update(signe_delegue_le=timezone.now())
+                        contexte['valide_maintenant'] = True
                 seance.refresh_from_db()
                 contexte.update({'seance': seance, 'attend': False})
-    return render(request, 'pfe/espace/plan_confirmer.html', contexte)
+    return contexte
 
 
 def _seances_du_plan_une(seance):

@@ -1,0 +1,41 @@
+{% extends 'pfe/page_publique.html' %}
+{% block titre %}Créer mon compte étudiant{% endblock %}
+{% block panneau %}
+<h2>Votre <span>espace étudiant</span> sur GePed.</h2>
+<p class="chapeau">Vos inscriptions, vos notes, votre emploi du temps et, pour les délégués, les cours à valider.</p>
+<div class="indications">
+  <div class="indication"><i class="bi bi-1-circle"></i>
+    <div><strong>Matricule et e-mail</strong><span>Ceux enregistrés à la scolarité.</span></div></div>
+  <div class="indication"><i class="bi bi-2-circle"></i>
+    <div><strong>Ouvrez l'e-mail reçu</strong><span>Le lien d'activation est valable 7 jours. Pensez aux courriers indésirables.</span></div></div>
+  <div class="indication"><i class="bi bi-3-circle"></i>
+    <div><strong>Choisissez votre mot de passe</strong><span>Puis connectez-vous avec votre matricule et ce mot de passe.</span></div></div>
+</div>
+{% endblock %}
+
+{% block carte %}
+  <div class="surtitre">Espace étudiant</div>
+  <h1>Créer mon compte</h1>
+  {% if envoye %}
+    <div class="alert alert-success d-flex gap-2"><i class="bi bi-envelope-check"></i>
+      <div>Un lien d'activation a été envoyé à <strong>{{ envoye }}</strong>. Ouvrez-le pour choisir votre mot de passe (valable 7 jours).</div></div>
+    <a href="{% url 'login' %}" class="btn btn-primary w-100">Aller à la connexion</a>
+  {% else %}
+    <p class="intro">Saisissez votre matricule et l'adresse e-mail enregistrée à la scolarité.</p>
+    {% if erreur %}<div class="alert alert-danger py-2 d-flex gap-2 align-items-center"><i class="bi bi-exclamation-circle"></i> {{ erreur }}</div>{% endif %}
+    <form method="post" novalidate>{% csrf_token %}
+      <div class="mb-3">
+        <label class="form-label" for="c-matricule">Matricule</label>
+        <div class="champ-icone"><i class="bi bi-upc"></i>
+          <input class="form-control" id="c-matricule" name="matricule" required autocomplete="off" inputmode="numeric" placeholder="Votre matricule" value="{{ valeurs.matricule }}"></div>
+      </div>
+      <div class="mb-4">
+        <label class="form-label" for="c-email">Adresse e-mail</label>
+        <div class="champ-icone"><i class="bi bi-envelope"></i>
+          <input class="form-control" type="email" id="c-email" name="email" required autocomplete="email" placeholder="nom@exemple.com" value="{{ valeurs.email }}"></div>
+      </div>
+      <button class="btn btn-primary w-100">Recevoir le lien d'activation <i class="bi bi-arrow-right"></i></button>
+    </form>
+    <div class="text-center mt-3 small"><a href="{% url 'login' %}" class="lien-or">J'ai déjà un compte : me connecter</a></div>
+  {% endif %}
+{% endblock %}

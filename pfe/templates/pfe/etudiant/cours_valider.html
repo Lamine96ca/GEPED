@@ -1,0 +1,41 @@
+{% extends 'pfe/base.html' %}
+{% load static %}
+{% block titre %}Valider un cours{% endblock %}
+{% block titre_page %}{{ seance.matiere.nom }}{% endblock %}
+{% block sous_titre %}<div class="sous-titre">{{ seance.enseignant }} · {{ seance.date|date:"l d/m/Y" }} · {{ seance.get_type_display }}</div>{% endblock %}
+{% block actions %}<a class="btn btn-light" href="{% url 'etu_cours' %}"><i class="bi bi-arrow-left"></i> <span class="d-none d-sm-inline">Cours à valider</span></a>{% endblock %}
+{% block contenu %}
+{% if seance.statut == 'validee' %}
+  <div class="alert alert-success d-flex gap-2"><i class="bi bi-patch-check"></i><div>Cours validé le {{ seance.validee_le|date:"d/m/Y à H:i" }} par {{ seance.validee_par.prenom }} {{ seance.validee_par.nom }} : {{ seance.heure_arrivee|time:"H:i" }} – {{ seance.heure_depart|time:"H:i" }}.</div></div>
+{% elif expiree %}
+  <div class="alert alert-danger d-flex gap-2"><i class="bi bi-clock-history"></i><div>Délai dépassé : ce cours devait être validé avant le {{ seance.expire_le|date:"d/m/Y à H:i" }} ({{ delai }} h). Adressez-vous à la Direction des Études.</div></div>
+{% elif not attend %}
+  <div class="alert alert-info d-flex gap-2"><i class="bi bi-hourglass"></i><div>Les heures de ce cours ont été réajustées : l'enseignant doit d'abord les signer.</div></div>
+{% endif %}
+<div class="card carte-gped mb-3">
+  <div class="card-body">
+    <div class="entete-carte"><span class="icone-carte"><i class="bi bi-journal-check"></i></span>
+      <div><h3>Contenus dispensés, déclarés par l'enseignant</h3><p>Signé par l'enseignant le {{ seance.declaree_le|date:"d/m/Y à H:i" }}.</p></div></div>
+    {% for chap, els in chapitres %}<div class="mb-2"><strong style="color:var(--encre)">{{ chap.titre }}</strong><ul class="mb-0 ps-3">{% for e in els %}<li>{{ e.texte }}</li>{% endfor %}</ul></div>{% endfor %}
+    {% if reajustement %}<div class="alert alert-light border small mt-2 mb-0"><strong>Heures réajustées par la Direction des Études</strong> le {{ reajustement.le|date:"d/m/Y" }} : {{ reajustement.motif }}</div>{% endif %}
+  </div>
+</div>
+{% if attend and not expiree %}
+<form method="post" class="card carte-gped" novalidate>{% csrf_token %}
+  <div class="card-body">
+    <div class="entete-carte"><span class="icone-carte"><i class="bi bi-pen"></i></span>
+      <div><h3>{% if reajuste %}Signer les heures réajustées{% else %}Heures de l'enseignant et signature{% endif %}</h3><p>À valider avant le {{ seance.expire_le|date:"d/m/Y à H:i" }}.{% if not reajuste %} Les heures proposées viennent de l'emploi du temps : corrigez-les si l'enseignant est arrivé ou parti à une autre heure. Ce sont ces heures qui comptent.{% endif %}</p></div></div>
+    {% if erreur %}<div class="alert alert-danger py-2"><i class="bi bi-exclamation-circle"></i> {{ erreur }}</div>{% endif %}
+    <div class="row g-3">
+      <div class="col-6 col-md-3"><label class="form-label" for="c-arrivee">Arrivée <span class="text-danger">*</span></label>
+        <input type="time" id="c-arrivee" name="heure_arrivee" class="form-control" value="{{ arrivee }}" step="300" required{% if reajuste %} readonly{% endif %}></div>
+      <div class="col-6 col-md-3"><label class="form-label" for="c-depart">Départ <span class="text-danger">*</span></label>
+        <input type="time" id="c-depart" name="heure_depart" class="form-control" value="{{ depart }}" step="300" required{% if reajuste %} readonly{% endif %}></div>
+      <div class="col-12">{% include 'pfe/_cadre_signature.html' %}</div>
+      <div class="col-12"><button class="btn btn-primary"><i class="bi bi-check2-circle"></i> Je valide ce cours</button></div>
+    </div>
+  </div>
+</form>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if attend and not expiree %}<script src="{% static 'pfe/js/gped-signature.js' %}?v={{ version_statique }}" defer></script>{% endif %}{% endblock %}

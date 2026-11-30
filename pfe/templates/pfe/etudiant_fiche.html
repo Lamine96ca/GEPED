@@ -81,6 +81,26 @@
       </div>
     </div>
 
+    {% if profil.gere_etudiants and not etudiant.preinscrit %}
+    <!-- Compte de l'espace étudiant : créé par l'étudiant ; la scolarité peut le bloquer -->
+    <div class="card carte-gped {% if etudiant.compte_bloque %}border-danger{% endif %}" id="compte-etudiant">
+      <div class="card-body">
+        <div class="entete-carte"><span class="icone-carte"><i class="bi bi-person-lock"></i></span>
+          <div><h3>Compte étudiant</h3><p>{% if etudiant.compte_bloque %}<span class="text-danger">Bloqué le {{ etudiant.compte_bloque_le|date:"d/m/Y" }} : {{ etudiant.compte_bloque_motif }}</span>{% elif etudiant.utilisateur and etudiant.utilisateur.has_usable_password %}Actif · identifiant {{ etudiant.utilisateur.username }}{% elif etudiant.utilisateur %}Lien d'activation envoyé, pas encore activé{% else %}Pas encore créé (l'étudiant le crée avec son matricule et son e-mail){% endif %}</p></div></div>
+        <form method="post" action="{% url 'etudiant_compte_action' etudiant.pk %}" class="d-flex flex-wrap gap-2">{% csrf_token %}
+          <input type="hidden" name="suivant" value="{{ request.get_full_path }}#compte-etudiant">
+          {% if etudiant.compte_bloque %}
+            <input type="hidden" name="action" value="debloquer"><button class="btn btn-sm btn-light"><i class="bi bi-unlock"></i> Débloquer le compte</button>
+          {% else %}
+            <input type="hidden" name="action" value="bloquer">
+            <input name="motif" class="form-control form-control-sm" style="max-width:260px" placeholder="Motif du blocage" required>
+            <button class="btn btn-sm btn-danger-doux" onclick="return confirm('Bloquer le compte étudiant ? Il ne pourra plus se connecter.');"><i class="bi bi-lock"></i> Bloquer</button>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
     {% if exclusions or profil.gere_exclusions and not etudiant.preinscrit and inscription.filiere %}
     <!-- Exclusion d'un programme : prononcée par la scolarité, réintégration par le chef de la scolarité -->
     <div class="card carte-gped {% if exclusions_en_vigueur %}border-danger{% endif %}" id="exclusion">

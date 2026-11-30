@@ -95,10 +95,12 @@ class Connexion(LoginView):
     erreur_envoi = False
     sans_email = False
     presentation_terminee = False
+    compte_bloque = False
 
     def get_context_data(self, **kwargs):
         return {**super().get_context_data(**kwargs), 'erreur_envoi': self.erreur_envoi, 'sans_email': self.sans_email,
-                'presentation_terminee': self.presentation_terminee}
+                'presentation_terminee': self.presentation_terminee,
+                'compte_bloque': self.compte_bloque}
 
     def form_valid(self, form):
         user = form.get_user()
@@ -109,8 +111,15 @@ class Connexion(LoginView):
             form.add_error(None, "Ce compte de présentation est fermé (une heure après sa première connexion).")
             self.presentation_terminee = True
             return self.form_invalid(form)
-        if not getattr(settings, 'GPED_DOUBLE_FACTEUR', True) or user.is_superuser:
-            return super().form_valid(form)                  # super utilisateur : connexion directe
+        etudiant = getattr(user, 'profil_etudiant', None)
+        if etudiant is not None and etudiant.compte_bloque:
+            self.compte_bloque = True
+            return self.form_invalid(form)
+        seulement_etudiant = (etudiant is not None and not hasattr(user, 'profil_personnel')
+                              and not hasattr(user, 'profil_enseignant'))
+        if not getattr(settings, 'GPED_DOUBLE_FACTEUR', True) or user.is_superuser or seulement_etudiant:
+            # super utilisateur et compte étudiant : connexion directe (pas de code : économie des e-mails)
+            return super().form_valid(form)
         email = email_utilisable(user)
         if not email:
             self.sans_email = True                           # pas d'adresse pour le code : connexion refusée

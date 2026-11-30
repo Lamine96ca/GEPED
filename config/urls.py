@@ -4,7 +4,7 @@ from django.urls import include, path, re_path
 
 from pfe.forms import MotDePasseOublieForm, NouveauMotDePasseForm
 from pfe.views import media_protege
-from pfe import views_connexion, views_espace, views_espace_enseignant
+from pfe import views_connexion, views_espace, views_espace_enseignant, views_etudiant
 
 urlpatterns = [
     # La connexion de l'administration Django passe par celle de GePed (code par e-mail)
@@ -23,6 +23,9 @@ urlpatterns = [
     path('etudiant/dossier/signature/', views_espace.espace_signature, name='espace_signature'),
     # Lien reçu par un délégué de classe : valider un cours dispensé (contenus, heures ; sans compte)
     path('plan-de-cours/confirmer/<str:jeton>/', views_espace_enseignant.plan_confirmer, name='plan_confirmer'),
+    # Espace étudiant : créer son compte (matricule + e-mail) ; QR code d'un relevé brouillon
+    path('etudiant/compte/creer/', views_etudiant.etu_creer_compte, name='etu_creer_compte'),
+    path('releve-brouillon/<str:jeton>/', views_etudiant.releve_brouillon, name='releve_brouillon'),
     path('connexion/', views_connexion.Connexion.as_view(), name='login'),
     path('connexion/code/', views_connexion.connexion_code, name='connexion_code'),
     path('connexion/recommencer/', views_connexion.recommencer_connexion, name='connexion_recommencer'),

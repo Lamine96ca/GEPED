@@ -1,0 +1,16 @@
+{% extends 'pfe/base.html' %}
+{% load static %}
+{% block titre %}Emploi du temps{% endblock %}
+{% block titre_page %}Emploi du temps de ma classe{% endblock %}
+{% block sous_titre %}<div class="sous-titre">{% if insc %}{{ insc.filiere.nom }} · {{ insc.licence.nom }} · {{ insc.session.annee }} · {% endif %}semaine type, lundi → samedi</div>{% endblock %}
+{% block contenu %}
+<link rel="stylesheet" href="{% static 'pfe/css/emploi_du_temps.css' %}?v={{ version_statique }}">
+{% for g in grilles %}
+  <div class="card carte-gped mb-3">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2"><strong class="me-auto">{{ g.titre }}</strong><span class="small text-secondary">{{ g.nb }} cours · {{ g.heures }} par semaine</span></div>
+    <div class="card-body p-2">{% include 'pfe/_grille_emploi.html' with dispo=g.dispo grande=True %}</div>
+  </div>
+{% empty %}
+  <div class="card carte-gped"><div class="card-body"><div class="etat-vide py-4"><i class="bi bi-calendar-week"></i>L'emploi du temps de votre classe n'est pas encore publié.</div></div></div>
+{% endfor %}
+{% endblock %}

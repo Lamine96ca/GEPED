@@ -1,0 +1,12 @@
+{% extends 'pfe/espace/base.html' %}
+{% block titre %}Relevé brouillon{% endblock %}
+{% block contenu %}
+<section class="verif-carte">
+  <div class="verif-statut ko">
+    <span class="icone"><i class="bi bi-exclamation-octagon-fill"></i></span>
+    <div><h1>Ce relevé est un brouillon</h1>
+      <p>Il a été imprimé par l'étudiant depuis son espace GePed{% if date %}, le {{ date|date:"d/m/Y à H:i" }}{% endif %}{% if etudiant %} ({{ etudiant.prenom }} {{ etudiant.nom }}){% endif %}. Ses notes peuvent être provisoires. Il n'a <strong>aucune valeur officielle</strong>.</p></div>
+  </div>
+  <div class="verif-conseil mt-3"><i class="bi bi-info-circle"></i><span>Seul le relevé de notes délivré et signé par le Service de la Scolarité de l'IST de Mamou fait foi.</span></div>
+</section>
+{% endblock %}

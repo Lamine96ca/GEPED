@@ -1,0 +1,368 @@
+"""
+Espace étudiant (avec compte).
+
+Compte : tout étudiant de GePed dont la fiche a un e-mail peut le créer lui-même (« Créer mon compte » :
+matricule + e-mail de sa fiche) ; un lien d'activation part à cet e-mail ; il choisit son mot de passe, puis se
+connecte avec son matricule et ce mot de passe, SANS code par e-mail (économie des envois). La scolarité peut
+bloquer un compte (motif) et le débloquer.
+
+Menu : tableau de bord ; mes inscriptions (et congé académique, demande d'inscription en ligne quand les
+réinscriptions sont ouvertes) ; mes notes (provisoires dès la saisie, définitives après la délibération ; relevé
+BROUILLON à imprimer, au format de l'espace étudiant, sans valeur officielle) ; emploi du temps de sa classe ;
+cours à valider (délégués) ; mon compte.
+"""
+import time
+from collections import defaultdict
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import User
+from django.core import signing
+from django.core.cache import cache
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST
+
+from . import emplois
+from .models import (CongeAcademique, DelegueClasse, Etudiant, Inscription, Matiere, Note, Resultat, Seance,
+                     SeanceCours)
+from .roles import etudiants_requise, get_profil
+
+SEL_BROUILLON = 'gped-releve-brouillon'
+ESSAIS_HEURE = 10                         # demandes de création de compte par appareil et par heure
+
+
+def _norm(v):
+    return ''.join(str(v or '').split()).upper()
+
+
+def _ip(request):
+    return (request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()
+            or request.META.get('REMOTE_ADDR', '') or 'inconnu')
+
+
+def espace_etudiant_requis(vue):
+    def wrapper(request, *args, **kwargs):
+        profil = get_profil(request)
+        if not profil.est_etudiant:
+            if profil.a_acces:
+                return redirect('tableau_de_bord')
+            raise PermissionDenied("Espace réservé aux étudiants.")
+        return vue(request, *args, **kwargs)
+    wrapper.__name__, wrapper.__doc__ = vue.__name__, vue.__doc__
+    return login_required(wrapper)
+
+
+# ------------------------------------------------------------------ création du compte (page publique)
+
+def _envoyer_activation(request, etudiant, user):
+    from django.conf import settings
+    from django.core.mail import EmailMultiAlternatives
+    from django.template.loader import render_to_string
+    from django.utils.encoding import force_bytes
+    from django.utils.http import urlsafe_base64_encode
+    from .comptes import VALIDITE_INVITATION_JOURS, _adresse_site, jeton_invitation
+    site = _adresse_site(request)
+    lien = site + reverse('compte_activer', args=[urlsafe_base64_encode(force_bytes(user.pk)),
+                                                  jeton_invitation.make_token(user)])
+    contexte = {'etudiant': etudiant, 'user': user, 'lien': lien, 'validite': f"{VALIDITE_INVITATION_JOURS} jours",
+                'logo': f"{site}{settings.STATIC_URL}pfe/img/logo_ist.png", 'site': site}
+    m = EmailMultiAlternatives("GePed : activez votre compte étudiant",
+                               render_to_string('pfe/emails/etudiant_activation.txt', contexte),
+                               settings.DEFAULT_FROM_EMAIL, [etudiant.email])
+    m.attach_alternative(render_to_string('pfe/emails/etudiant_activation.html', contexte), 'text/html')
+    m.send()
+
+
+@never_cache
+def etu_creer_compte(request):
+    """Créer mon compte étudiant : matricule + e-mail de la fiche, puis lien d'activation par e-mail."""
+    contexte = {'erreur': '', 'envoye': '', 'valeurs': {}}
+    if request.method == 'POST':
+        matricule, email = _norm(request.POST.get('matricule')), (request.POST.get('email') or '').strip().lower()
+        contexte['valeurs'] = {'matricule': request.POST.get('matricule', ''), 'email': email}
+        cle = f'gped:creer_compte:{_ip(request)}'
+        essais = cache.get(cle) or {'n': 0, 'depuis': time.time()}
+        if essais['n'] >= ESSAIS_HEURE:
+            contexte['erreur'] = "Trop de demandes depuis cet appareil : réessayez dans une heure."
+            return render(request, 'pfe/etudiant/creer_compte.html', contexte)
+        essais['n'] += 1
+        cache.set(cle, essais, 3600)
+        etudiants = [e for e in Etudiant.objects.filter(email__iexact=email, preinscrit=False)
+                     if _norm(e.matricule) == matricule] if matricule and '@' in email else []
+        if len(etudiants) != 1:
+            contexte['erreur'] = ("Aucun étudiant ne correspond à ce matricule et à cet e-mail. Vérifiez-les, ou "
+                                  "faites enregistrer votre e-mail par le Service de la Scolarité.")
+        else:
+            e = etudiants[0]
+            u = e.utilisateur
+            if e.compte_bloque:
+                contexte['erreur'] = ("Votre compte étudiant est bloqué par le Service de la Scolarité : présentez-vous "
+                                      "à la scolarité.")
+            elif u is not None and u.has_usable_password():
+                contexte['erreur'] = ("Votre compte existe déjà : connectez-vous avec votre matricule, ou utilisez "
+                                      "« Mot de passe oublié ».")
+            elif u is None and User.objects.filter(email__iexact=e.email).exists():
+                contexte['erreur'] = ("Cette adresse e-mail est déjà celle d'un autre compte GePed : adressez-vous au "
+                                      "Service de la Scolarité.")
+            else:
+                with transaction.atomic():
+                    if u is None:
+                        identifiant = e.matricule.strip()
+                        if User.objects.filter(username__iexact=identifiant).exists():
+                            identifiant = f"etu.{identifiant}"
+                        u = User(username=identifiant, email=e.email.strip().lower(), first_name=e.prenom[:150],
+                                 last_name=e.nom[:150])
+                        u.set_unusable_password()
+                        u.save()
+                        e.utilisateur = u
+                        e.save(update_fields=['utilisateur'])
+                try:
+                    _envoyer_activation(request, e, u)
+                except Exception:
+                    contexte['erreur'] = "L'e-mail n'a pas pu être envoyé. Réessayez dans un instant."
+                else:
+                    from .views_connexion import masquer
+                    contexte['envoye'] = masquer(e.email)
+    return render(request, 'pfe/etudiant/creer_compte.html', contexte)
+
+
+# ------------------------------------------------------------------ blocage (scolarité)
+
+@login_required
+@etudiants_requise
+@require_POST
+def etudiant_compte_action(request, pk):
+    """Scolarité : bloquer (motif) ou débloquer le compte de l'espace étudiant."""
+    e = get_object_or_404(Etudiant, pk=pk)
+    action = request.POST.get('action')
+    if action == 'bloquer':
+        motif = (request.POST.get('motif') or '').strip()
+        if not motif:
+            messages.error(request, "Indiquez le motif du blocage.")
+        else:
+            e.compte_bloque, e.compte_bloque_motif, e.compte_bloque_le = True, motif[:255], timezone.now()
+            e.save(update_fields=['compte_bloque', 'compte_bloque_motif', 'compte_bloque_le'])
+            messages.success(request, f"Compte étudiant de {e.prenom} {e.nom} bloqué.")
+    elif action == 'debloquer':
+        e.compte_bloque, e.compte_bloque_motif, e.compte_bloque_le = False, '', None
+        e.save(update_fields=['compte_bloque', 'compte_bloque_motif', 'compte_bloque_le'])
+        messages.success(request, f"Compte étudiant de {e.prenom} {e.nom} débloqué.")
+    suivant = request.POST.get('suivant', '')
+    return redirect(suivant if suivant.startswith('/') and not suivant.startswith('//') else 'etudiants_liste')
+
+
+# ------------------------------------------------------------------ données communes
+
+def _inscriptions(etudiant):
+    return list(Inscription.objects.filter(etudiant=etudiant).select_related(
+        'session', 'licence', 'filiere', 'promotion', 'semestre').order_by('-session__annee', '-licence__nom'))
+
+
+def _conges(etudiant):
+    return {c.inscription_id: c for c in CongeAcademique.objects.filter(inscription__etudiant=etudiant)}
+
+
+def _page(request, gabarit, actif, **contexte):
+    profil = get_profil(request)
+    return render(request, gabarit, {'etudiant': profil.etudiant, 'actif': actif, **contexte})
+
+
+def _etat_notes(inscription):
+    """Matières de l'inscription par semestre, avec la note et son état (provisoire / définitive)."""
+    from .notes import _agreger, code_inscription, est_validee, mention
+    from .releves import _semestres_definitifs
+    matieres = list(Matiere.objects.filter(filiere_id=inscription.filiere_id, session_id=inscription.session_id,
+                                           licence_id=inscription.licence_id).select_related('semestre')
+                    .order_by('semestre__nom', 'nom'))
+    notes = {n.matiere_id: n for n in Note.objects.filter(etudiant_id=inscription.etudiant_id,
+                                                           matiere__in=[m.pk for m in matieres])}
+    definitifs = _semestres_definitifs(inscription.filiere_id, inscription.session, {m.semestre_id for m in matieres})
+    code = code_inscription(inscription)
+    par_semestre = defaultdict(list)
+    for m in matieres:
+        par_semestre[m.semestre].append(m)
+    blocs = []
+    for semestre, ms in par_semestre.items():
+        definitif = semestre.pk in definitifs
+        lignes = []
+        for m in ms:
+            n = notes.get(m.pk)
+            finale = n.moyenne_finale if n else None
+            lignes.append({'matiere': m, 'note': n, 'finale': finale, 'validee': est_validee(finale)})
+        valeurs = {(inscription.etudiant_id, m.pk): notes[m.pk].moyenne_finale for m in ms
+                   if m.pk in notes and notes[m.pk].moyenne_finale is not None}
+        r = _agreger(ms, valeurs, inscription.etudiant_id, code)
+        blocs.append({'semestre': semestre, 'lignes': lignes, 'definitif': definitif, 'resultat': r,
+                      'saisies': sum(1 for l in lignes if l['finale'] is not None)})
+    return blocs
+
+
+# ------------------------------------------------------------------ pages
+
+@espace_etudiant_requis
+def etu_accueil(request):
+    e = get_profil(request).etudiant
+    inscriptions = _inscriptions(e)
+    derniere = inscriptions[0] if inscriptions else None
+    from .conges import conge_en_cours
+    blocs = _etat_notes(derniere) if derniere and derniere.filiere_id else []
+    delegue = DelegueClasse.objects.filter(etudiant=e).exists()
+    a_valider = len(_cours_a_valider(e)) if delegue else 0
+    return _page(request, 'pfe/etudiant/accueil.html', 'etu_accueil', derniere=derniere,
+                 conge=conge_en_cours(e.pk), blocs=blocs, delegue=delegue, a_valider=a_valider,
+                 provisoires=sum(b['saisies'] for b in blocs if not b['definitif']))
+
+
+@espace_etudiant_requis
+def etu_inscriptions(request):
+    from . import espace_etudiant as espace
+    from .views_espace import _ouvertures
+    e = get_profil(request).etudiant
+    inscriptions = _inscriptions(e)
+    conges = _conges(e)
+    for i in inscriptions:
+        i.conge_ = conges.get(i.pk)
+    session = espace.session_cible()
+    ouvertes = _ouvertures(session) if session else {}
+    demande = {'session': session, 'possible': False, 'raison': ''}
+    from .models import DemandeEtudiant
+    en_attente = DemandeEtudiant.objects.filter(etudiant=e, session=session).order_by('-pk').first() if session else None
+    demande['existante'] = en_attente
+    try:
+        derniere = espace._verifier_ancien(e, session)
+        master = espace.reinscription_master(derniere, session)
+        mode = 'master' if master else DemandeEtudiant.REINSCRIPTION
+        if not ouvertes.get(mode):
+            demande['raison'] = f"Les réinscriptions pour {session} ne sont pas encore ouvertes."
+        elif en_attente is not None:
+            demande['raison'] = ''
+        else:
+            demande['possible'], demande['mode'], demande['derniere'] = True, mode, derniere
+    except espace.Refus as refus:
+        demande['raison'] = str(refus)
+    if request.method == 'POST' and request.POST.get('action') == 'demander':
+        if not demande['possible']:
+            messages.error(request, demande['raison'] or "Demande d'inscription impossible pour l'instant.")
+            return redirect('etu_inscriptions')
+        espace.ouvrir_acces(request, e, DemandeEtudiant.REINSCRIPTION, demande['derniere'],
+                            master=demande['mode'] == 'master')
+        return redirect('espace_dossier')
+    return _page(request, 'pfe/etudiant/inscriptions.html', 'etu_inscriptions', inscriptions=inscriptions,
+                 demande=demande)
+
+
+@espace_etudiant_requis
+def etu_notes(request):
+    e = get_profil(request).etudiant
+    inscriptions = [i for i in _inscriptions(e) if i.filiere_id]
+    choisie = next((i for i in inscriptions if str(i.pk) == request.GET.get('inscription')), None) \
+        or (inscriptions[0] if inscriptions else None)
+    blocs = _etat_notes(choisie) if choisie else []
+    annee = None
+    if choisie:
+        annee = Resultat.objects.filter(etudiant=e, niveau=Resultat.ANNEE, session_id=choisie.session_id,
+                                        licence_id=choisie.licence_id, filiere_id=choisie.filiere_id).first()
+    return _page(request, 'pfe/etudiant/notes.html', 'etu_notes', inscriptions=inscriptions, choisie=choisie,
+                 blocs=blocs, annee=annee, definitif=all(b['definitif'] for b in blocs) if blocs else False)
+
+
+@espace_etudiant_requis
+def etu_releve_brouillon(request, pk):
+    """Relevé BROUILLON (PDF) d'une inscription : filigrane, QR code « brouillon », sans signature."""
+    from .pdf_brouillon import pdf_releve_brouillon
+    e = get_profil(request).etudiant
+    insc = get_object_or_404(Inscription.objects.select_related('session', 'licence', 'filiere'), pk=pk, etudiant=e)
+    jeton = signing.dumps({'e': e.pk, 'i': insc.pk, 't': int(time.time())}, salt=SEL_BROUILLON, compress=True)
+    from .comptes import _adresse_site
+    url = _adresse_site(request) + reverse('releve_brouillon', args=[jeton])
+    contenu = pdf_releve_brouillon(e, insc, _etat_notes(insc), url)
+    r = HttpResponse(contenu, content_type='application/pdf')
+    r['Content-Disposition'] = f'inline; filename="releve_brouillon_{e.matricule or e.pk}.pdf"'
+    return r
+
+
+@never_cache
+def releve_brouillon(request, jeton):
+    """Page PUBLIQUE du QR code d'un relevé brouillon : il n'a aucune valeur officielle."""
+    try:
+        d = signing.loads(jeton, salt=SEL_BROUILLON)
+    except signing.BadSignature:
+        d = None
+    e = Etudiant.objects.filter(pk=d['e']).first() if d else None
+    return render(request, 'pfe/etudiant/releve_brouillon.html', {
+        'etudiant': e, 'date': timezone.datetime.fromtimestamp(d['t'], tz=timezone.get_current_timezone()) if d else None})
+
+
+@espace_etudiant_requis
+def etu_emploi(request):
+    """Emploi du temps de sa classe (dernière inscription) : une grille par semestre."""
+    e = get_profil(request).etudiant
+    insc = next((i for i in _inscriptions(e) if i.filiere_id), None)
+    grilles = []
+    if insc:
+        seances = list(Seance.objects.filter(matiere__filiere_id=insc.filiere_id, matiere__licence_id=insc.licence_id,
+                                             matiere__session_id=insc.session_id)
+                       .select_related('matiere__semestre', 'salle__batiment').prefetch_related('enseignants'))
+        par_semestre = defaultdict(list)
+        for s in seances:
+            par_semestre[s.matiere.semestre].append((s, []))
+        for semestre, a in sorted(par_semestre.items(), key=lambda kv: kv[0].nom):
+            heures = sum((s.fin - s.debut) / 60 for s, _ in a)
+            grilles.append({'titre': semestre.nom, 'dispo': emplois.disposition(a), 'nb': len(a),
+                            'heures': f"{int(heures)} h" + (f" {round((heures % 1) * 60):02d}" if heures % 1 else '')})
+    return _page(request, 'pfe/etudiant/emploi.html', 'etu_emploi', insc=insc, grilles=grilles,
+                 jours=Seance.JOURS, creneaux=emplois.creneaux())
+
+
+# ------------------------------------------------------------------ délégués : cours à valider
+
+def _classes_deleguees(etudiant):
+    return list(DelegueClasse.objects.filter(etudiant=etudiant).values_list('filiere_id', 'licence_id', 'session_id'))
+
+
+def _cours_de_mes_classes(etudiant):
+    from django.db.models import Q
+    classes = _classes_deleguees(etudiant)
+    if not classes:
+        return SeanceCours.objects.none()
+    q = Q()
+    for f, l, s in classes:
+        q |= Q(matiere__filiere_id=f, matiere__licence_id=l, matiere__session_id=s)
+    return (SeanceCours.objects.filter(q).select_related('matiere__filiere', 'matiere__licence', 'enseignant',
+                                                         'validee_par').prefetch_related('elements__partie'))
+
+
+def _cours_a_valider(etudiant):
+    return [s for s in _cours_de_mes_classes(etudiant).filter(statut__in=(SeanceCours.ATTENTE,
+                                                                          SeanceCours.ATTENTE_DELEGUE_REAJ))
+            if not s.expiree]
+
+
+@espace_etudiant_requis
+def etu_cours(request):
+    e = get_profil(request).etudiant
+    if not DelegueClasse.objects.filter(etudiant=e).exists():
+        raise PermissionDenied("Réservé aux délégués de classe.")
+    recents = [s for s in _cours_de_mes_classes(e).exclude(statut__in=(SeanceCours.ATTENTE,
+                                                                       SeanceCours.ATTENTE_DELEGUE_REAJ))
+               .order_by('-date', '-pk')[:20]]
+    return _page(request, 'pfe/etudiant/cours.html', 'etu_cours', a_valider=_cours_a_valider(e), recents=recents)
+
+
+@espace_etudiant_requis
+def etu_cours_valider(request, pk):
+    """Le délégué valide un cours de sa classe : contenus, heures d'arrivée et de départ, signature."""
+    from .views_espace_enseignant import valider_cours
+    e = get_profil(request).etudiant
+    seance = get_object_or_404(_cours_de_mes_classes(e).select_related('matiere__session', 'plan'), pk=pk)
+    contexte = valider_cours(request, seance, e)
+    if contexte.get('valide_maintenant'):
+        messages.success(request, f"Cours du {seance.date:%d/%m/%Y} validé. Merci.")
+        return redirect('etu_cours')
+    return _page(request, 'pfe/etudiant/cours_valider.html', 'etu_cours', **contexte)

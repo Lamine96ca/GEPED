@@ -144,6 +144,10 @@ class Etudiant(models.Model):
    
     photo = models.ImageField(upload_to="etudiant/photo", default="etudiant/photo/default.jpg", null=True, blank=True, verbose_name="Photo de l'étudiant")
     utilisateur = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profil_etudiant', blank=True, null=True)
+    # Compte de l'espace étudiant (créé par l'étudiant : matricule + e-mail de la fiche) ; la scolarité peut le bloquer
+    compte_bloque = models.BooleanField('Compte étudiant bloqué', default=False)
+    compte_bloque_motif = models.CharField('Motif du blocage', max_length=255, blank=True, default='')
+    compte_bloque_le = models.DateTimeField('Bloqué le', null=True, blank=True)
 
     ine = models.CharField(max_length=25, verbose_name="INE", blank=True, null=True, default="")
     pvbac = models.CharField(max_length=25, verbose_name="PV Baccalauréat", blank=True, null=True)

@@ -36,6 +36,12 @@ def gped(request):
         if profil.est_scolarite:
             from .views_demandes import nb_demandes_en_attente
             contexte['nb_demandes'] = nb_demandes_en_attente()
+        if profil.est_etudiant:                     # espace étudiant : délégué ? cours à valider
+            from .models import DelegueClasse
+            contexte['est_delegue'] = DelegueClasse.objects.filter(etudiant=profil.etudiant).exists()
+            if contexte['est_delegue']:
+                from .views_etudiant import _cours_a_valider
+                contexte['nb_cours_a_valider'] = len(_cours_a_valider(profil.etudiant))
         # Guide d'utilisation du compte (PDF) : lien du menu et bandeau « Nouveautés » tant qu'il n'est pas ouvert
         from django.urls import reverse
         from .guides import dans_espace_enseignant, etat_pour
@@ -45,7 +51,7 @@ def gped(request):
         contexte['guide_url'] = reverse('guide_ouvrir') + ('?espace=enseignant' if espace else '')
         # Recherche des fonctionnalités du bandeau : seulement celles que cet utilisateur peut ouvrir
         from .fonctionnalites import fonctionnalites
-        contexte['fonctionnalites'] = fonctionnalites(profil, request.user)
+        contexte['fonctionnalites'] = [] if profil.est_etudiant else fonctionnalites(profil, request.user)
     return contexte
 
 

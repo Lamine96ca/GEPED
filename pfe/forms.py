@@ -188,8 +188,11 @@ class CoordonneesForm(BootstrapMixin, forms.Form):
     def __init__(self, *args, user, **kwargs):
         self.user = user
         self.personnel = Personnel.objects.filter(utilisateur=user).first()
+        self.etudiant = getattr(user, 'profil_etudiant', None) if self.personnel is None else None
         super().__init__(*args, **kwargs)
-        if self.personnel is None:
+        if self.etudiant is not None:
+            self.fields['telephone'].required = False     # étudiant : son téléphone sur sa fiche
+        elif self.personnel is None:
             # Compte sans fiche personnel (ex. superutilisateur) : pas de téléphone enregistrable
             del self.fields['telephone']
         else:
@@ -197,17 +200,24 @@ class CoordonneesForm(BootstrapMixin, forms.Form):
         if not self.is_bound:
             self.initial = {
                 'email': self.personnel.email if self.personnel else user.email,
-                'telephone': self.personnel.telephone if self.personnel else '',
+                'telephone': (self.personnel.telephone if self.personnel
+                              else (self.etudiant.telephone or '') if self.etudiant else ''),
             }
 
     def clean_email(self):
         email = self.cleaned_data['email'].strip().lower()
         if email_deja_pris(email, self.user):
             raise forms.ValidationError("Cette adresse e-mail est déjà utilisée par un autre compte.")
+        if self.etudiant is not None:
+            from .models import Etudiant
+            if Etudiant.objects.filter(email__iexact=email).exclude(pk=self.etudiant.pk).exists():
+                raise forms.ValidationError("Cette adresse e-mail est déjà utilisée par un autre étudiant.")
         return email
 
     def clean_telephone(self):
         tel = ' '.join(self.cleaned_data['telephone'].split())
+        if self.etudiant is not None:
+            return tel
         if Personnel.objects.filter(telephone=tel).exclude(pk=self.personnel.pk).exists():
             raise forms.ValidationError("Ce numéro est déjà utilisé par un autre compte.")
         return tel
@@ -216,6 +226,10 @@ class CoordonneesForm(BootstrapMixin, forms.Form):
         from .comptes import synchroniser_email
         email = self.cleaned_data['email']
         synchroniser_email(self.user, email)
+        if self.etudiant is not None:                      # étudiant : e-mail et téléphone de sa fiche
+            self.etudiant.email = email
+            self.etudiant.telephone = self.cleaned_data.get('telephone', '')
+            self.etudiant.save(update_fields=['email', 'telephone'])
         if self.personnel:
             self.personnel.telephone = self.cleaned_data['telephone']
             self.personnel.save(update_fields=['telephone'])

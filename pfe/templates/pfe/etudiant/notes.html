@@ -1,0 +1,48 @@
+{% extends 'pfe/base.html' %}
+{% block titre %}Mes notes{% endblock %}
+{% block titre_page %}Mes notes{% endblock %}
+{% block sous_titre %}<div class="sous-titre">{% if choisie %}{{ choisie.filiere.nom }} · {{ choisie.licence.nom }} · {{ choisie.session.annee }}{% endif %}</div>{% endblock %}
+{% block actions %}
+  {% if inscriptions|length > 1 %}
+  <form method="get"><select name="inscription" class="form-select" onchange="this.form.submit()" aria-label="Année">
+    {% for i in inscriptions %}<option value="{{ i.pk }}"{% if i.pk == choisie.pk %} selected{% endif %}>{{ i.session.annee }} · {{ i.licence.nom }}</option>{% endfor %}
+  </select></form>
+  {% endif %}
+  {% if choisie %}<a class="btn btn-light" target="_blank" rel="noopener" href="{% url 'etu_releve_brouillon' choisie.pk %}"><i class="bi bi-printer"></i> <span class="d-none d-sm-inline">Imprimer (brouillon)</span></a>{% endif %}
+{% endblock %}
+{% block contenu %}
+<div class="alert alert-light border small d-flex gap-2"><i class="bi bi-info-circle"></i>
+  <div>Une note <span class="pill pill-attention">Provisoire</span> s'affiche dès qu'elle est saisie : vérifiez-la et faites votre <strong>recours à temps</strong>, avant la délibération. Après la délibération, elle devient <span class="pill pill-succes">Définitive</span>. Le relevé imprimé ici est un <strong>brouillon</strong> : seul le relevé délivré par la scolarité est officiel.</div></div>
+{% for b in blocs %}
+<div class="card carte-gped liste mb-3">
+  <div class="card-header d-flex flex-wrap align-items-center gap-2">
+    <h3 class="titre-stat mb-0 me-auto">{{ b.semestre.nom }}</h3>
+    {% if b.definitif %}<span class="pill pill-succes"><i class="bi bi-patch-check"></i> Délibéré : notes définitives</span>{% else %}<span class="pill pill-attention"><i class="bi bi-hourglass-split"></i> Notes provisoires</span>{% endif %}
+  </div>
+  <div class="table-responsive">
+    <table class="table table-etudiants mb-0">
+      <thead><tr><th>Matière</th><th class="text-end">Crédits</th><th class="text-end">Contrôle</th><th class="text-end">TP</th><th class="text-end">Examen</th><th class="text-end">Rattrapage</th><th class="text-end">Note</th><th>État</th></tr></thead>
+      <tbody>
+      {% for l in b.lignes %}
+        <tr style="cursor:default">
+          <td style="white-space:normal">{{ l.matiere.nom }}</td>
+          <td class="text-end">{{ l.matiere.credit }}</td>
+          <td class="text-end">{{ l.note.controle|default_if_none:"—" }}</td>
+          <td class="text-end">{{ l.note.tp|default_if_none:"—" }}</td>
+          <td class="text-end">{{ l.note.examen|default_if_none:"—" }}</td>
+          <td class="text-end">{{ l.note.rattrapage|default_if_none:"—" }}</td>
+          <td class="text-end fw-semibold" style="color:{% if l.finale is None %}var(--muet){% elif l.validee %}var(--succes){% else %}var(--danger){% endif %}">{% if l.finale is not None %}{{ l.finale|floatformat:2 }}{% else %}—{% endif %}</td>
+          <td class="small">{% if l.finale is None %}<span class="text-secondary">Pas encore de note</span>{% elif b.definitif %}<span class="pill pill-succes">Définitive</span>{% else %}<span class="pill pill-attention">Provisoire</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+      <tfoot><tr><th>Moyenne du semestre{% if not b.definitif %} (provisoire){% endif %}</th><th class="text-end">{{ b.resultat.credits_valides }}/{{ b.resultat.credits_total }}</th><th colspan="4"></th>
+        <th class="text-end">{% if b.resultat.moyenne is not None %}{{ b.resultat.moyenne|floatformat:2 }}{% else %}—{% endif %}</th><th class="small fw-normal">{{ b.resultat.mention|default:"" }}</th></tr></tfoot>
+    </table>
+  </div>
+</div>
+{% empty %}
+<div class="card carte-gped"><div class="card-body"><div class="etat-vide py-4"><i class="bi bi-123"></i>Aucune note pour l'instant.</div></div></div>
+{% endfor %}
+{% if annee and definitif %}<div class="small text-secondary"><i class="bi bi-award"></i> Moyenne de l'année : <strong>{{ annee.moyenne|floatformat:2 }}</strong>{% if annee.mention %} · {{ annee.mention }}{% endif %}{% if annee.rang %} · rang {{ annee.rang }}{% endif %}.</div>{% endif %}
+{% endblock %}

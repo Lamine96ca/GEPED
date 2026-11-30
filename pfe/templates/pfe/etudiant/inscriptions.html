@@ -1,0 +1,49 @@
+{% extends 'pfe/base.html' %}
+{% block titre %}Mes inscriptions{% endblock %}
+{% block titre_page %}Mes inscriptions{% endblock %}
+{% block sous_titre %}<div class="sous-titre">Vos années à l'IST de Mamou, la plus récente en premier</div>{% endblock %}
+{% block contenu %}
+{% if demande.session %}
+<div class="card carte-gped mb-3">
+  <div class="card-body d-flex flex-wrap align-items-center gap-3">
+    <span class="tuile {% if demande.possible %}tuile-orange{% else %}tuile-bleu{% endif %}"><i class="bi bi-person-plus"></i></span>
+    <div class="me-auto" style="min-width:0">
+      <div class="fw-semibold" style="color:var(--encre)">Inscription pour {{ demande.session.annee }}</div>
+      <div class="small text-secondary">
+        {% if demande.existante %}Votre demande du {{ demande.existante.date_depot|date:"d/m/Y" }} est <strong>{{ demande.existante.get_statut_display|lower }}</strong>.{% if demande.existante.motif_refus %} Motif : {{ demande.existante.motif_refus }}{% endif %}
+        {% elif demande.possible %}Les réinscriptions sont ouvertes : vérifiez vos informations, déposez vos pièces et envoyez votre demande. La scolarité la valide.
+        {% else %}{{ demande.raison }}{% endif %}
+      </div>
+    </div>
+    {% if demande.possible and not demande.existante %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="demander">
+        <button class="btn btn-or-plein"><i class="bi bi-send"></i> Demander mon inscription</button></form>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+<div class="card carte-gped liste">
+  <div class="table-responsive">
+    <table class="table table-etudiants mb-0">
+      <thead><tr><th>Année</th><th>Programme</th><th>Niveau</th><th>Promotion</th><th>État</th></tr></thead>
+      <tbody>
+      {% for i in inscriptions %}
+        <tr style="cursor:default">
+          <td class="fw-semibold" style="color:var(--encre)">{{ i.session.annee }}</td>
+          <td>{{ i.filiere.nom|default:"—" }}<div class="small text-secondary">{{ i.get_cycle_display|default:"" }}</div></td>
+          <td>{{ i.licence.nom }}</td>
+          <td>{{ i.promotion|default:"—" }}</td>
+          <td class="small">
+            {% if i.conge_ %}<span class="pill pill-attention"><i class="bi bi-pause-circle"></i> Congé académique</span><div class="text-secondary">{{ i.conge_.date_debut|date:"d/m/Y" }}{% if i.conge_.levee_le %} · levé le {{ i.conge_.levee_le|date:"d/m/Y" }}{% elif i.conge_.date_fin %} → {{ i.conge_.date_fin|date:"d/m/Y" }}{% endif %}</div>
+            {% else %}<span class="pill pill-succes">Inscrit(e)</span>{% endif %}
+            {% if i.redouble %} <span class="pill pill-attention">Redoublant(e)</span>{% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5"><div class="etat-vide py-4"><i class="bi bi-person-vcard"></i>Aucune inscription.</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

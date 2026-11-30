@@ -5383,19 +5383,24 @@ class EspaceEnseignantTests(TestCase):
         self.assertEqual(plan.avancement(), {'confirmees': 0, 'total': 6, 'attente': 1, 'pct': 0})
         lien = _re.search(r'https?://[^\s]+/plan-de-cours/confirmer/[^\s]+/', mail.outbox[-1].body).group(0)
         chemin = '/' + lien.split('/', 3)[3]
-        # Le délégué (sans compte) : contenus, heures ajustées, matricule, signature
+        # Le délégué : le lien exige son compte étudiant ; sans compte, il est invité à le créer
         self.client.logout()
-        r = self.client.get(chemin)
+        delegue = Etudiant.objects.get(email=mail.outbox[-1].to[0])
+        matricule = delegue.matricule
+        self.assertContains(self.client.get(chemin), "Créez d'abord votre compte étudiant")
+        delegue.utilisateur = User.objects.create_user(f'etu_{matricule}', password='x', email=delegue.email)
+        delegue.save()
+        valider = reverse('etu_cours_valider', args=[s.pk])
+        self.assertRedirects(self.client.get(chemin), f"{reverse('login')}?next={valider}", fetch_redirect_response=False)
+        self.client.force_login(delegue.utilisateur)
+        self.assertRedirects(self.client.get(chemin), valider, fetch_redirect_response=False)
+        r = self.client.get(valider)
         self.assertContains(r, 'Chapitre 1 : Introduction')
         self.assertContains(r, 'Historique')
         self.assertContains(r, 'value="08:00"')
-        r = self.client.post(chemin, {'matricule': 'M9', 'heure_arrivee': '08:15', 'heure_depart': '10:00', **signer()})
-        self.assertContains(r, 'Matricule incorrect')
-        matricule = Etudiant.objects.get(email=mail.outbox[-1].to[0]).matricule
-        r = self.client.post(chemin, {'matricule': matricule, 'heure_arrivee': '10:00', 'heure_depart': '08:15',
-                                      **signer()})
+        r = self.client.post(valider, {'heure_arrivee': '10:00', 'heure_depart': '08:15', **signer()})
         self.assertContains(r, 'après l&#x27;heure d&#x27;arrivée')
-        self.client.post(chemin, {'matricule': matricule, 'heure_arrivee': '08:15', 'heure_depart': '10:00', **signer()})
+        self.client.post(valider, {'heure_arrivee': '08:15', 'heure_depart': '10:00', **signer()})
         s.refresh_from_db()
         self.assertEqual((s.statut, s.validee_par.matricule, s.heure_arrivee, s.duree),
                          ('validee', matricule, time(8, 15), 1.75))
@@ -5630,10 +5635,14 @@ class SuiviCoursTests(TestCase):
         self.assertIsNotNone(s.reajustements.get().signe_enseignant_le)
         lien = _re.search(r'https?://[^\s]+/plan-de-cours/confirmer/[^\s]+/', mail.outbox[-1].body).group(0)
         chemin = '/' + lien.split('/', 3)[3]
-        # Le délégué signe les heures réajustées : il ne peut plus les changer
-        self.client.logout()
-        self.assertContains(self.client.get(chemin), 'readonly')
-        self.client.post(chemin, {'matricule': 'M0', 'heure_arrivee': '07:00', 'heure_depart': '12:00', **signer()})
+        # Le délégué signe les heures réajustées (avec son compte) : il ne peut plus les changer
+        insc.etudiant.utilisateur = User.objects.create_user('etu_m0', password='x', email=insc.etudiant.email)
+        insc.etudiant.save()
+        self.client.force_login(insc.etudiant.utilisateur)
+        valider = reverse('etu_cours_valider', args=[s.pk])
+        self.assertRedirects(self.client.get(chemin), valider, fetch_redirect_response=False)
+        self.assertContains(self.client.get(valider), 'readonly')
+        self.client.post(valider, {'heure_arrivee': '07:00', 'heure_depart': '12:00', **signer()})
         s.refresh_from_db()
         self.assertEqual((s.statut, s.heure_arrivee, s.heure_depart), ('validee', time(8, 30), time(10, 0)))
         self.assertIsNotNone(s.reajustements.get().signe_delegue_le)
@@ -5641,9 +5650,7 @@ class SuiviCoursTests(TestCase):
         s2 = self.cours('TD', (10, 0), (11, 0), statut='attente')
         s2.expire_le = timezone.now() - timedelta(hours=1)
         s2.save()
-        from .plans_cours import jeton
-        r = self.client.get(reverse('plan_confirmer', args=[jeton(s2, insc.etudiant)]))
-        self.assertContains(r, 'Délai dépassé')
+        self.assertContains(self.client.get(reverse('etu_cours_valider', args=[s2.pk])), 'Délai dépassé')
         self.connecter('dge')
         self.assertContains(self.client.get(reverse('cours_dispenses'), {'etat': 'expires'}), 'Relancer')
         self.client.post(reverse('cours_dispenses'), {'cours': s2.pk})
@@ -5652,6 +5659,109 @@ class SuiviCoursTests(TestCase):
         # Un directeur de programme : pas d'accès aux cours dispensés de tout l'établissement
         self.connecter('info')
         self.assertEqual(self.client.get(reverse('cours_dispenses')).status_code, 403)
+
+
+class EspaceEtudiantTests(TestCase):
+    """Espace étudiant : compte (matricule + e-mail, activation, connexion sans code), blocage, inscriptions, notes
+    provisoires et définitives, relevé brouillon, emploi du temps, cours à valider (délégués)."""
+    setUpTestData_base = GpedTests.__dict__['setUpTestData']
+    connecter = GpedTests.connecter
+
+    @classmethod
+    def setUpTestData(cls):
+        EspaceEnseignantTests.__dict__['setUpTestData'].__func__(cls)
+        cls.e0 = Etudiant.objects.get(matricule='M0')
+        Etudiant.objects.filter(pk=cls.e0.pk).update(email='m0@exemple.org')
+        cls.e0.refresh_from_db()
+
+    def creer_compte(self):
+        import re as _re
+        from django.core import mail
+        r = self.client.post(reverse('etu_creer_compte'), {'matricule': 'M0', 'email': 'M0@exemple.org'})
+        self.assertContains(r, "Un lien d'activation a été envoyé")
+        lien = _re.search(r'https?://[^\s]+/compte/activer/[^\s]+/', mail.outbox[-1].body).group(0)
+        chemin = '/' + lien.split('/', 3)[3]
+        r = self.client.get(chemin, follow=True)
+        url = r.redirect_chain[-1][0] if r.redirect_chain else chemin
+        r = self.client.post(url, {'new_password1': 'Mamou-2026!', 'new_password2': 'Mamou-2026!'})
+        self.assertRedirects(r, reverse('login'), fetch_redirect_response=False)
+        self.assertFalse('_auth_user_id' in self.client.session)              # pas connecté d'office
+        self.e0.refresh_from_db()
+        return self.e0.utilisateur
+
+    def test_compte_activation_connexion_sans_code_et_blocage(self):
+        from django.core import mail
+        r = self.client.post(reverse('etu_creer_compte'), {'matricule': 'M0', 'email': 'autre@exemple.org'})
+        self.assertContains(r, 'Aucun étudiant ne correspond')
+        u = self.creer_compte()
+        self.assertEqual(u.username, 'M0')
+        self.assertContains(self.client.post(reverse('etu_creer_compte'), {'matricule': 'M0', 'email': 'm0@exemple.org'}),
+                            'Votre compte existe déjà')
+        n = len(mail.outbox)
+        r = self.client.post(reverse('login'), {'username': 'M0', 'password': 'Mamou-2026!'})
+        self.assertRedirects(r, '/', fetch_redirect_response=False)             # connecté, sans code par e-mail
+        self.assertEqual(len(mail.outbox), n)
+        self.assertRedirects(self.client.get('/'), reverse('etu_accueil'))
+        r = self.client.get(reverse('etu_accueil'))
+        self.assertContains(r, 'Espace étudiant')
+        self.assertNotContains(r, reverse('etudiants_liste'))
+        # Aucune page du personnel ni de l'espace enseignant
+        self.assertRedirects(self.client.get(reverse('etudiants_liste')), reverse('etu_accueil'))
+        for nom in ('notes_liste', 'emploi_du_temps', 'enseignants_liste', 'espace_enseignant'):
+            self.assertIn(self.client.get(reverse(nom)).status_code, (302, 403), nom)
+        # Mon compte : téléphone et e-mail sur la fiche
+        self.client.post(reverse('mon_compte'), {'coordonnees': '1', 'email': 'm0.nouveau@exemple.org',
+                                                 'telephone': '620 00 00 99'})
+        self.e0.refresh_from_db()
+        self.assertEqual((self.e0.email, self.e0.telephone, self.e0.utilisateur.email),
+                         ('m0.nouveau@exemple.org', '620 00 00 99', 'm0.nouveau@exemple.org'))
+        # La scolarité bloque : plus de connexion
+        self.connecter('scol')
+        r = self.client.get(reverse('etudiant_fiche', args=[Inscription.objects.get(etudiant=self.e0).pk]))
+        self.assertContains(r, 'Compte étudiant')
+        self.client.post(reverse('etudiant_compte_action', args=[self.e0.pk]), {'action': 'bloquer', 'motif': 'Fraude'})
+        self.e0.refresh_from_db()
+        self.assertTrue(self.e0.compte_bloque)
+        self.client.logout()
+        r = self.client.post(reverse('login'), {'username': 'M0', 'password': 'Mamou-2026!'})
+        self.assertContains(r, 'Votre compte étudiant est bloqué')
+        self.connecter('scol')
+        self.client.post(reverse('etudiant_compte_action', args=[self.e0.pk]), {'action': 'debloquer'})
+        self.e0.refresh_from_db()
+        self.assertFalse(self.e0.compte_bloque)
+
+    def test_notes_provisoires_puis_definitives_et_releve_brouillon(self):
+        import re as _re
+        from .models import Deliberation, Note
+        Note.objects.create(etudiant=self.e0, matiere=self.algo, moyenne=7, moyenne_deposee=True)
+        n = Note.objects.get(etudiant=self.e0, matiere=self.algo)
+        n.calculer()
+        n.save()
+        self.creer_compte()
+        self.client.post(reverse('login'), {'username': 'M0', 'password': 'Mamou-2026!'})
+        r = self.client.get(reverse('etu_notes'))
+        self.assertContains(r, 'Algorithmique')
+        self.assertContains(r, 'Notes provisoires')
+        insc = Inscription.objects.get(etudiant=self.e0)
+        r = self.client.get(reverse('etu_releve_brouillon', args=[insc.pk]))
+        self.assertEqual((r['Content-Type'], r.content[:4]), ('application/pdf', b'%PDF'))
+        # Le QR code mène à une page publique : « Ce relevé est un brouillon »
+        from django.core import signing
+        from .views_etudiant import SEL_BROUILLON
+        jeton = signing.dumps({'e': self.e0.pk, 'i': insc.pk, 't': 0}, salt=SEL_BROUILLON, compress=True)
+        anonyme = self.client_class()
+        self.assertContains(anonyme.get(reverse('releve_brouillon', args=[jeton])), 'Ce relevé est un brouillon')
+        # Après la délibération : définitives
+        Deliberation.objects.create(filiere=self.info, session=self.session, semestre=self.s1)
+        self.assertContains(self.client.get(reverse('etu_notes')), 'Délibéré : notes définitives')
+        # Mes inscriptions, emploi du temps de la classe
+        r = self.client.get(reverse('etu_inscriptions'))
+        self.assertContains(r, self.session.annee)
+        r = self.client.get(reverse('etu_emploi'))
+        self.assertContains(r, 'Algorithmique')
+        # Pas délégué : pas de cours à valider
+        self.assertEqual(self.client.get(reverse('etu_cours')).status_code, 403)
+        self.assertNotContains(self.client.get(reverse('etu_accueil')), reverse('etu_cours'))
 
 
 class SallesBatimentsTests(TestCase):

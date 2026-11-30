@@ -39,7 +39,7 @@
       <span class="avatar {% if photo_compte %}a-photo{% endif %}" data-apercu="compte" {% if photo_compte %}style="background-image:url('{{ photo_compte }}')"{% endif %}>{% if user.first_name %}{{ user.first_name|first }}{{ user.last_name|first }}{% else %}{{ user.username|slice:":2" }}{% endif %}</span>
       <span class="d-none d-md-inline text-start lh-sm">
         <span class="d-block fw-semibold">{{ user.get_full_name|default:user.username }}</span>
-        <small>{% if profil.role == 'enseignant' or actif|slice:':4' == 'ens_' or request.GET.espace == 'enseignant' %}Espace enseignant{% if profil.enseignant %} · {{ profil.enseignant.departement.nom }}{% endif %}{% else %}{{ profil.libelle }}{% if profil.structure and profil.structure != profil.libelle %} · {{ profil.structure }}{% endif %}{% endif %}</small>
+        <small>{% if profil.est_etudiant %}Espace étudiant{% if profil.etudiant.matricule %} · {{ profil.etudiant.matricule }}{% endif %}{% elif profil.role == 'enseignant' or actif|slice:':4' == 'ens_' or request.GET.espace == 'enseignant' %}Espace enseignant{% if profil.enseignant %} · {{ profil.enseignant.departement.nom }}{% endif %}{% else %}{{ profil.libelle }}{% if profil.structure and profil.structure != profil.libelle %} · {{ profil.structure }}{% endif %}{% endif %}</small>
       </span>
       <i class="bi bi-chevron-down small"></i>
     </button>
@@ -66,11 +66,19 @@
       {% with p=profil.personnel %}
       <a href="{% url 'mon_compte' %}" class="avatar-menu {% if photo_compte %}a-photo{% endif %}" data-apercu="compte" title="Mon compte" {% if photo_compte %}style="background-image:url('{{ photo_compte }}')"{% endif %}>{% if p %}{{ p.prenom|first }}{{ p.nom|first }}{% elif user.first_name %}{{ user.first_name|first }}{{ user.last_name|first }}{% else %}{{ user.username|slice:":2" }}{% endif %}</a>
       <div class="nom">{% if p %}{{ p.prenom }} {{ p.nom }}{% else %}{{ user.get_full_name|default:user.username }}{% endif %}</div>
-      <div class="role">{% if profil.role == 'enseignant' or actif|slice:':4' == 'ens_' or request.GET.espace == 'enseignant' %}Espace enseignant{% else %}{{ profil.libelle }}{% endif %}</div>
+      <div class="role">{% if profil.est_etudiant %}Espace étudiant{% elif profil.role == 'enseignant' or actif|slice:':4' == 'ens_' or request.GET.espace == 'enseignant' %}Espace enseignant{% else %}{{ profil.libelle }}{% endif %}</div>
       {% endwith %}
     </div>
     <nav class="nav flex-column gped-nav">
-      {% if profil.role == 'enseignant' or actif|slice:':4' == 'ens_' or request.GET.espace == 'enseignant' %}
+      {% if profil.est_etudiant %}
+      <!-- Espace étudiant -->
+      <a class="nav-link {% if actif == 'etu_accueil' %}active{% endif %}" href="{% url 'etu_accueil' %}"><i class="bi bi-grid-1x2"></i> Tableau de bord</a>
+      <a class="nav-link {% if actif == 'etu_inscriptions' %}active{% endif %}" href="{% url 'etu_inscriptions' %}"><i class="bi bi-person-vcard"></i> Mes inscriptions</a>
+      <a class="nav-link {% if actif == 'etu_notes' %}active{% endif %}" href="{% url 'etu_notes' %}"><i class="bi bi-123"></i> Mes notes</a>
+      <a class="nav-link {% if actif == 'etu_emploi' %}active{% endif %}" href="{% url 'etu_emploi' %}"><i class="bi bi-calendar-week"></i> Emploi du temps</a>
+      {% if est_delegue %}<a class="nav-link {% if actif == 'etu_cours' %}active{% endif %}" href="{% url 'etu_cours' %}"><i class="bi bi-journal-check"></i> Cours à valider{% if nb_cours_a_valider %}<span class="compteur">{{ nb_cours_a_valider }}</span>{% endif %}</a>{% endif %}
+      <a class="nav-link {% if actif == 'compte' %}active{% endif %}" href="{% url 'mon_compte' %}"><i class="bi bi-person-gear"></i> Mon compte</a>
+      {% elif profil.role == 'enseignant' or actif|slice:':4' == 'ens_' or request.GET.espace == 'enseignant' %}
       <!-- Espace enseignant : son propre menu (compte enseignant, ou personnel qui enseigne, dans son onglet) -->
       <a class="nav-link {% if actif == 'ens_accueil' %}active{% endif %}" href="{% url 'espace_enseignant' %}"><i class="bi bi-grid-1x2"></i> Tableau de bord</a>
       <a class="nav-link {% if actif == 'ens_emploi' %}active{% endif %}" href="{% url 'enseignant_emploi' %}"><i class="bi bi-calendar-week"></i> Emploi du temps</a>

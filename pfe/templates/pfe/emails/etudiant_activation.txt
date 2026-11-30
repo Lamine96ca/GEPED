@@ -1,0 +1,16 @@
+{% autoescape off %}Bonjour {{ etudiant.prenom }} {{ etudiant.nom }},
+
+Vous avez demandé à créer votre compte étudiant GePed (Institut Supérieur de Technologie de Mamou).
+
+Identifiant : {{ user.get_username }}
+
+Pour l'activer, choisissez votre mot de passe en ouvrant ce lien :
+{{ lien }}
+
+Vous vous connecterez ensuite sur {{ site }} avec votre identifiant (votre matricule) et ce mot de passe.
+
+Ce lien est personnel, valable {{ validite }} et utilisable une seule fois. Ne le transférez à personne.
+Si vous n'avez rien demandé, ignorez ce message.
+
+GePed · Institut Supérieur de Technologie de Mamou
+{% endautoescape %}

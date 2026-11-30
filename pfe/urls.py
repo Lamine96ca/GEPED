@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (views, views_conges, views_demandes, views_diplomes, views_exclusions, views_emplois, views_enseignants, views_espace_enseignant, views_ciaq, views_guides, views_salles, views_notes, views_personnel, views_releves,
+from . import (views, views_conges, views_demandes, views_diplomes, views_exclusions, views_emplois, views_enseignants, views_espace_enseignant, views_ciaq, views_etudiant, views_guides, views_salles, views_notes, views_personnel, views_releves,
                views_soutenances,
                views_suivi_notes)
 
@@ -113,6 +113,16 @@ urlpatterns = [
     path('plans-de-cours/<int:pk>/cours/<int:cours>/<str:quoi>/', views_espace_enseignant.plan_fichier,
          name='plan_signature'),
     path('delegues/', views_espace_enseignant.delegues, name='delegues'),
+    # Espace étudiant (avec compte)
+    path('mon-espace/', views_etudiant.etu_accueil, name='etu_accueil'),
+    path('mon-espace/inscriptions/', views_etudiant.etu_inscriptions, name='etu_inscriptions'),
+    path('mon-espace/notes/', views_etudiant.etu_notes, name='etu_notes'),
+    path('mon-espace/notes/<int:pk>/releve-brouillon.pdf', views_etudiant.etu_releve_brouillon,
+         name='etu_releve_brouillon'),
+    path('mon-espace/emploi-du-temps/', views_etudiant.etu_emploi, name='etu_emploi'),
+    path('mon-espace/cours/', views_etudiant.etu_cours, name='etu_cours'),
+    path('mon-espace/cours/<int:pk>/', views_etudiant.etu_cours_valider, name='etu_cours_valider'),
+    path('etudiants/<int:pk>/compte-etudiant/', views_etudiant.etudiant_compte_action, name='etudiant_compte_action'),
     # Suivi des cours : CIAQ (avancement, situation, paramètres), Direction des Études (dates, cours dispensés)
     path('suivi/avancement/', views_ciaq.ciaq_avancement, name='ciaq_avancement'),
     path('suivi/situation-des-enseignants/', views_ciaq.ciaq_situation, name='ciaq_situation'),

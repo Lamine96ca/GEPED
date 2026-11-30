@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<body style="margin:0;padding:24px;background:#f4f7fa;font-family:'Century Gothic',Arial,sans-serif;color:#3c4b5a;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;margin:0 auto;background:#ffffff;border-radius:10px;overflow:hidden;">
+    <tr>
+      <td style="background:#41627c;padding:16px 24px;color:#ffffff;font-size:20px;font-weight:bold;">
+        <img src="{{ logo }}" width="44" height="44" alt="IST de Mamou"
+             style="vertical-align:middle;background:#ffffff;border-radius:50%;padding:3px;margin-right:10px;">GePed
+        <span style="font-size:13px;font-weight:normal;color:#dbe4ec;"> · IST de Mamou</span>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:24px;font-size:15px;line-height:1.55;">
+        <p style="margin:0 0 12px;">Bonjour {{ etudiant.prenom }} {{ etudiant.nom }},</p>
+        <p style="margin:0 0 12px;">Vous avez demandé à créer votre <strong>compte étudiant</strong> GePed. Votre identifiant : <strong>{{ user.get_username }}</strong>.</p>
+        <p style="margin:0 0 12px;">Pour l'activer, choisissez votre mot de passe :</p>
+        <p style="margin:24px 0;text-align:center;">
+          <a href="{{ lien }}" style="background:#41627c;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold;display:inline-block;">Activer mon compte</a>
+        </p>
+        <p style="margin:0 0 12px;">Vous vous connecterez ensuite avec votre matricule et ce mot de passe.</p>
+        <p style="margin:0 0 12px;color:#6c7a87;font-size:13px;">Ce lien est personnel, valable {{ validite }} et utilisable une seule fois. Si vous n'avez rien demandé, ignorez ce message.</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:14px 24px;background:#f4f7fa;color:#9aa6b1;font-size:12px;">GePed · Institut Supérieur de Technologie de Mamou</td>
+    </tr>
+  </table>
+</body>
+</html>

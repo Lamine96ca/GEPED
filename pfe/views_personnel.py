@@ -179,6 +179,17 @@ class ActivationCompte(auth_views.PasswordResetConfirmView):
         return contexte
 
     def form_valid(self, form):
+        u = form.user
+        seulement_etudiant = (hasattr(u, 'profil_etudiant') and not hasattr(u, 'profil_personnel')
+                              and not hasattr(u, 'profil_enseignant'))
+        if seulement_etudiant:
+            # Étudiant : mot de passe choisi, puis la page de connexion (matricule et mot de passe)
+            from django.contrib.auth.views import INTERNAL_RESET_SESSION_TOKEN
+            form.save()
+            self.request.session.pop(INTERNAL_RESET_SESSION_TOKEN, None)
+            messages.success(self.request, "Votre compte étudiant est activé : connectez-vous avec votre matricule "
+                                           "et votre mot de passe.")
+            return redirect('login')
         reponse = super().form_valid(form)
         messages.success(self.request, "Bienvenue sur GePed, la gestion pédagogique de l'IST de Mamou : votre compte est activé.")
         return reponse

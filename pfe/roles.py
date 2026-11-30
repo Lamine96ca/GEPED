@@ -42,6 +42,7 @@ DEPARTEMENT = 'departement'
 SERVICE = 'service'
 ENSEIGNANT = 'enseignant'
 AUCUN = 'aucun'
+ETUDIANT = 'etudiant'
 
 LIBELLES = {
     SCOLARITE: 'Scolarité',
@@ -50,6 +51,7 @@ LIBELLES = {
     DEPARTEMENT: 'Département',
     SERVICE: 'Service',
     ENSEIGNANT: 'Enseignant',
+    ETUDIANT: 'Étudiant',
     AUCUN: 'Aucun accès',
 }
 
@@ -79,6 +81,7 @@ class Profil:
         self.programmes = list(programmes if programmes is not None else [s for s in self.services if s.programme])
         self.departements = list(departements)       # départements du chef ou du personnel de département
         self.enseignant = None                         # fiche Enseignant active du compte (voir _calculer_profil)
+        self.etudiant = None                           # fiche Étudiant d'un compte de l'espace étudiant
 
     @property
     def est_chef(self):
@@ -237,8 +240,13 @@ class Profil:
 
     @property
     def a_acces(self):
-        """Pages du personnel : tout rôle de service (pas un compte seulement enseignant)."""
-        return self.role not in (AUCUN, ENSEIGNANT)
+        """Pages du personnel : tout rôle de service (pas un compte seulement enseignant ou étudiant)."""
+        return self.role not in (AUCUN, ENSEIGNANT, ETUDIANT)
+
+    @property
+    def est_etudiant(self):
+        """Compte de l'espace étudiant (ni personnel, ni enseignant) : il n'ouvre que l'espace étudiant."""
+        return self.role == ETUDIANT and self.etudiant is not None
 
     @property
     def est_enseignant(self):
@@ -435,6 +443,9 @@ def _calculer_profil(user):
             profil.enseignant = enseignant
             if profil.role == AUCUN:                   # seulement enseignant : l'espace enseignant, rien d'autre
                 profil.role = ENSEIGNANT
+        etudiant = getattr(user, 'profil_etudiant', None)
+        if profil.role == AUCUN and etudiant is not None and not etudiant.compte_bloque:
+            profil.role, profil.etudiant = ETUDIANT, etudiant      # seulement étudiant : l'espace étudiant
     return profil
 
 
@@ -607,6 +618,9 @@ def acces_requis(vue):
         if profil.role == ENSEIGNANT:
             from django.shortcuts import redirect
             return redirect('espace_enseignant')
+        if profil.role == ETUDIANT:
+            from django.shortcuts import redirect
+            return redirect('etu_accueil')
         if not profil.a_acces:
             raise PermissionDenied("Votre compte n'est rattaché à aucun service.")
         return vue(request, *args, **kwargs)
