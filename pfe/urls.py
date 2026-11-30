@@ -116,6 +116,8 @@ urlpatterns = [
     # Espace étudiant (avec compte)
     path('mon-espace/', views_etudiant.etu_accueil, name='etu_accueil'),
     path('mon-espace/inscriptions/', views_etudiant.etu_inscriptions, name='etu_inscriptions'),
+    path('mon-espace/inscriptions/attestation.pdf', views_etudiant.etu_attestation_inscription,
+         name='etu_attestation_inscription'),
     path('mon-espace/notes/', views_etudiant.etu_notes, name='etu_notes'),
     path('mon-espace/notes/<int:pk>/releve-brouillon.pdf', views_etudiant.etu_releve_brouillon,
          name='etu_releve_brouillon'),

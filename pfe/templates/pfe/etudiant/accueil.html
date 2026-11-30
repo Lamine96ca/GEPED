@@ -21,7 +21,7 @@
 {# Menu de l'espace étudiant en tuiles : pratique sur téléphone (application installée) #}
 <nav class="tuiles-etudiant mb-4" aria-label="Menu de l'espace étudiant">
   {% for t in tuiles %}
-  <a class="tuile t-{{ t.couleur }}" href="{{ t.url }}">
+  <a class="tuile-menu t-{{ t.couleur }}" href="{{ t.url }}">
     <span class="tuile-icone"><i class="bi {{ t.icone }}"></i>{% if t.nom == 'etu_cours' and a_valider %}<span class="tuile-compteur">{{ a_valider }}</span>{% endif %}</span>
     <span class="tuile-texte"><span class="tuile-titre">{{ t.titre }}</span><span class="tuile-detail">{{ t.explication }}</span></span>
     <i class="bi bi-chevron-right tuile-fleche"></i>

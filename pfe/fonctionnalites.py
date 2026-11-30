@@ -332,7 +332,8 @@ def fonctionnalites(profil, user):
 # (titre, explication, mots-clés, nom d'URL, icône, couleur de la tuile, réservé aux délégués)
 MENU_ETUDIANT = [
     ('Mes inscriptions', "Vos années, leurs matières et notes ; demande d'inscription.",
-     'inscription réinscription année niveau congé académique demande matières', 'etu_inscriptions',
+     'inscription réinscription année niveau congé académique demande matières attestation télécharger',
+     'etu_inscriptions',
      'bi-person-vcard', 'bleu', False),
     ('Mes notes', "Notes par semestre ; relevé brouillon à imprimer.",
      NOTES + ' relevé brouillon imprimer semestre délibération recours crédits', 'etu_notes', 'bi-123', 'or', False),

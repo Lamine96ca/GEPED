@@ -265,7 +265,70 @@ def etu_inscriptions(request):
                             master=demande['mode'] == 'master')
         return redirect('espace_dossier')
     return _page(request, 'pfe/etudiant/inscriptions.html', 'etu_inscriptions', inscriptions=inscriptions,
-                 demande=demande)
+                 demande=demande, attestation=_attestation_inscription(e, inscriptions))
+
+
+def _attestation_inscription(e, inscriptions):
+    """
+    Attestation d'inscription téléchargeable par l'étudiant : UNE fois, pour son inscription de l'année en cours
+    (après son inscription ou sa réinscription). Un autre exemplaire : à la scolarité.
+    {'inscription', 'attestation' (existante ou None), 'possible', 'raison'}.
+    """
+    from . import exclusions, liste
+    from .models import Attestation
+    etat = {'inscription': None, 'attestation': None, 'possible': False, 'raison': ''}
+    session = liste.session_par_defaut()
+    i = next((x for x in inscriptions if session and x.session_id == session.pk), None)
+    if i is None:
+        return etat
+    etat['inscription'] = i
+    etat['attestation'] = Attestation.objects.filter(type=Attestation.INSCRIPTION, etudiant=e, licence_id=i.licence_id,
+                                                     session_id=i.session_id).order_by('pk').first()
+    a = etat['attestation']
+    if a and a.telechargee_par_etudiant_le:
+        etat['raison'] = (f"Déjà téléchargée le {timezone.localtime(a.telechargee_par_etudiant_le):%d/%m/%Y} "
+                          f"(n° {a.num_ref}). Pour un autre exemplaire, adressez-vous au Service de la Scolarité.")
+    elif e.preinscrit:
+        etat['raison'] = "Vous êtes préinscrit(e) : l'attestation sera disponible une fois votre inscription validée."
+    elif not i.filiere_id:
+        etat['raison'] = "Votre inscription n'a pas encore de programme : adressez-vous à la scolarité."
+    elif CongeAcademique.objects.filter(inscription=i).exists():
+        etat['raison'] = "Votre année est en congé académique : adressez-vous à la scolarité."
+    elif exclusions.exclusions_en_vigueur([e.pk]).filter(filiere_id=i.filiere_id).exists():
+        etat['raison'] = "Adressez-vous au Service de la Scolarité."
+    else:
+        etat['possible'] = True
+    return etat
+
+
+@espace_etudiant_requis
+@require_POST
+def etu_attestation_inscription(request):
+    """Télécharge l'attestation d'inscription de l'année en cours, UNE seule fois (créée si la scolarité ne l'a pas
+    encore faite, avec le n° suivant). Le téléchargement est enregistré : il ne peut pas être refait."""
+    from .attestations import pdf_attestation
+    from .liste import session_par_defaut
+    from .models import Attestation
+    from .views import url_verification
+    with transaction.atomic():
+        e = Etudiant.objects.select_for_update().get(pk=get_profil(request).etudiant.pk)    # un clic à la fois
+        etat = _attestation_inscription(e, _inscriptions(e))
+        if not etat['possible']:
+            messages.error(request, etat['raison'] or "Aucune inscription pour l'année en cours.")
+            return redirect('etu_inscriptions')
+        i, a = etat['inscription'], etat['attestation']
+        if a is None:
+            a = Attestation(type=Attestation.INSCRIPTION, etudiant=e, licence_id=i.licence_id, session_id=i.session_id,
+                            filiere_id=i.filiere_id, session_actuelle=session_par_defaut())
+            a.save()
+        a.telechargee_par_etudiant_le = timezone.now()
+        a.save(update_fields=['telechargee_par_etudiant_le'])
+    a = Attestation.objects.select_related('etudiant', 'licence', 'session', 'filiere').get(pk=a.pk)
+    reponse = HttpResponse(pdf_attestation(a, url_verification(request, a)), content_type='application/pdf')
+    reponse['Content-Disposition'] = (f'attachment; filename="attestation_inscription_'
+                                      f'{e.matricule or e.pk}_{a.session.annee.replace(" ", "")}.pdf"')
+    reponse['Cache-Control'] = 'no-store, private'
+    return reponse
 
 
 @espace_etudiant_requis

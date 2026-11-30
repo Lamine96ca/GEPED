@@ -172,7 +172,7 @@
           <tbody>
           {% for a in page %}
             <tr style="cursor:default" {% if imprimer and imprimer.pk == a.pk %}class="table-active"{% endif %}>
-              <td class="fw-semibold">{{ a.num_ref }}</td>
+              <td class="fw-semibold">{{ a.num_ref }}{% if a.telechargee_par_etudiant_le %}<div><span class="pill pill-accent" title="Téléchargée par l'étudiant depuis son espace le {{ a.telechargee_par_etudiant_le|date:'d/m/Y à H:i' }}"><i class="bi bi-download"></i> Par l'étudiant</span></div>{% endif %}</td>
               <td>{{ a.date_delivrance|date:"d/m/Y" }}</td>
               <td><b style="color:var(--encre);font-weight:600">{{ a.etudiant.nom }}</b> {{ a.etudiant.prenom }}<div class="matricule text-secondary">{{ a.etudiant.matricule|default:"" }}</div></td>
               <td>{% if type_url == 'soutenance' %}{{ a.cycle|default:"—" }}{% else %}{{ a.licence|default:"—" }}{% endif %}</td>

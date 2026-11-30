@@ -5798,7 +5798,7 @@ class EspaceEtudiantTests(TestCase):
         self.assertContains(r, 'Espace étudiant')
         self.assertNotContains(r, reverse('etudiants_liste'))
         # Tuiles du menu et recherche du bandeau : seulement les pages de l'espace étudiant
-        self.assertContains(r, 'class="tuile t-')
+        self.assertContains(r, 'class="tuile-menu t-')
         self.assertContains(r, 'id="rf-catalogue"')
         titres = [f['t'] for f in r.context['fonctionnalites']]
         self.assertEqual(titres, ['Tableau de bord', 'Mes inscriptions', 'Mes notes', 'Emploi du temps', 'Mon compte'])
@@ -5828,6 +5828,54 @@ class EspaceEtudiantTests(TestCase):
         self.client.post(reverse('etudiant_compte_action', args=[self.e0.pk]), {'action': 'debloquer'})
         self.e0.refresh_from_db()
         self.assertFalse(self.e0.compte_bloque)
+
+    def test_attestation_inscription_telechargee_une_seule_fois(self):
+        from .models import Attestation
+        self.creer_compte()
+        self.client.post(reverse('login'), {'username': 'M0', 'password': 'Mamou-2026!'})
+        insc = Inscription.objects.get(etudiant=self.e0, session=self.session)
+        url = reverse('etu_attestation_inscription')
+        # Préinscrit : pas encore d'attestation
+        Etudiant.objects.filter(pk=self.e0.pk).update(preinscrit=True)
+        self.assertContains(self.client.get(reverse('etu_inscriptions')), 'préinscrit(e)')
+        self.assertRedirects(self.client.post(url), reverse('etu_inscriptions'), fetch_redirect_response=False)
+        self.assertFalse(Attestation.objects.exists())
+        Etudiant.objects.filter(pk=self.e0.pk).update(preinscrit=False)
+        # Inscrit : un bouton, un seul téléchargement (PDF à garder), l'attestation est créée avec le n° suivant
+        r = self.client.get(reverse('etu_inscriptions'))
+        self.assertContains(r, 'Télécharger mon attestation')
+        self.assertContains(r, 'une seule fois')
+        self.assertEqual(self.client.get(url).status_code, 405)                        # POST seulement
+        r = self.client.post(url)
+        self.assertEqual((r['Content-Type'], r.content[:4]), ('application/pdf', b'%PDF'))
+        self.assertIn('attachment;', r['Content-Disposition'])
+        a = Attestation.objects.get()
+        self.assertEqual((a.type, a.etudiant, a.session, a.licence, a.filiere),
+                         (Attestation.INSCRIPTION, self.e0, insc.session, insc.licence, insc.filiere))
+        self.assertIsNotNone(a.telechargee_par_etudiant_le)
+        # Deuxième fois : refusé, il faut passer à la scolarité
+        r = self.client.post(url, follow=True)
+        self.assertContains(r, 'Déjà téléchargée le')
+        self.assertContains(r, 'adressez-vous au Service de la Scolarité')
+        self.assertNotContains(r, 'Télécharger mon attestation')
+        self.assertEqual(Attestation.objects.count(), 1)
+        # La scolarité le voit dans sa liste, et peut toujours imprimer un autre exemplaire
+        self.connecter('scol')
+        self.assertContains(self.client.get(reverse('attestations_type', args=['inscription'])), "Par l'étudiant")
+        self.assertEqual(self.client.get(reverse('attestation_pdf', args=[a.pk])).content[:4], b'%PDF')
+
+    def test_attestation_deja_faite_par_la_scolarite_reprise(self):
+        """L'étudiant télécharge celle que la scolarité a déjà enregistrée (même n°), une fois."""
+        from .models import Attestation
+        insc = Inscription.objects.get(etudiant=self.e0, session=self.session)
+        faite = Attestation.objects.create(type=Attestation.INSCRIPTION, etudiant=self.e0, licence=insc.licence,
+                                           session=insc.session, filiere=insc.filiere)
+        self.creer_compte()
+        self.client.post(reverse('login'), {'username': 'M0', 'password': 'Mamou-2026!'})
+        self.assertEqual(self.client.post(reverse('etu_attestation_inscription')).content[:4], b'%PDF')
+        self.assertEqual(Attestation.objects.count(), 1)
+        faite.refresh_from_db()
+        self.assertIsNotNone(faite.telechargee_par_etudiant_le)
 
     def test_notes_provisoires_puis_definitives_et_releve_brouillon(self):
         import re as _re
@@ -5869,7 +5917,7 @@ class EspaceEtudiantTests(TestCase):
         DelegueClasse.objects.create(etudiant=self.e0, filiere_id=insc.filiere_id, licence_id=insc.licence_id,
                                      session_id=insc.session_id)
         r = self.client.get(reverse('etu_accueil'))
-        self.assertContains(r, f'class="tuile t-rouge" href="{reverse("etu_cours")}"')
+        self.assertContains(r, f'class="tuile-menu t-rouge" href="{reverse("etu_cours")}"')
         self.assertIn('Cours à valider', [f['t'] for f in r.context['fonctionnalites']])
 
 

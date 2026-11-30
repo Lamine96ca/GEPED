@@ -1135,12 +1135,12 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 
 /* Espace étudiant : menu en tuiles sur le tableau de bord (comme une application sur téléphone) */
 .tuiles-etudiant, .tuiles-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .75rem; }
-.tuile { display: flex; align-items: center; gap: .85rem; padding: .95rem 1rem; background: var(--surface);
+.tuile-menu { display: flex; align-items: center; gap: .85rem; padding: .95rem 1rem; background: var(--surface);
   border: 1px solid var(--bord); border-radius: 14px; box-shadow: 0 1px 3px rgba(47, 63, 78, .06); color: var(--texte);
   text-decoration: none; transition: transform .15s, box-shadow .15s, border-color .15s; min-width: 0; }
-.tuile:hover, .tuile:focus-visible { transform: translateY(-2px); border-color: var(--accent-bord);
+.tuile-menu:hover, .tuile-menu:focus-visible { transform: translateY(-2px); border-color: var(--accent-bord);
   box-shadow: 0 8px 20px rgba(47, 63, 78, .12); color: var(--texte); }
-.tuile:active { transform: scale(.98); }
+.tuile-menu:active { transform: scale(.98); }
 .tuile-icone { position: relative; flex: 0 0 auto; width: 48px; height: 48px; border-radius: 13px; display: grid;
   place-items: center; font-size: 1.45rem; background: var(--accent-doux); color: var(--accent); }
 .tuile-texte { display: flex; flex-direction: column; min-width: 0; flex: 1; }
@@ -1150,14 +1150,14 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 .tuile-compteur { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
   background: var(--danger); color: #fff; font-size: .72rem; font-weight: 700; display: grid; place-items: center;
   border: 2px solid var(--surface); }
-.tuile.t-or .tuile-icone { background: var(--or-doux); color: var(--or-texte); }
-.tuile.t-vert .tuile-icone { background: var(--succes-doux); color: var(--succes); }
-.tuile.t-rouge .tuile-icone { background: var(--danger-doux); color: var(--danger); }
-.tuile.t-ardoise .tuile-icone { background: var(--survol); color: var(--encre); }
+.tuile-menu.t-or .tuile-icone { background: var(--or-doux); color: var(--or-texte); }
+.tuile-menu.t-vert .tuile-icone { background: var(--succes-doux); color: var(--succes); }
+.tuile-menu.t-rouge .tuile-icone { background: var(--danger-doux); color: var(--danger); }
+.tuile-menu.t-ardoise .tuile-icone { background: var(--survol); color: var(--encre); }
 /* Téléphone : deux tuiles par ligne, icône au-dessus du titre */
 @media (max-width: 575.98px) {
   .tuiles-etudiant, .tuiles-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
-  .tuile { flex-direction: column; align-items: flex-start; gap: .6rem; padding: .9rem; }
+  .tuile-menu { flex-direction: column; align-items: flex-start; gap: .6rem; padding: .9rem; }
   .tuile-detail, .tuile-fleche { display: none; }
   .tuile-titre { font-size: .95rem; }
 }
@@ -1243,3 +1243,10 @@ a.hs-carte:hover, a.hs-carte:focus-visible { transform: translateY(-2px); box-sh
 .ciaq-annee .lib { font-size: .78rem; color: var(--muet); }
 .ciaq-annee strong { font-size: 1.25rem; color: var(--encre); font-variant-numeric: tabular-nums; }
 .ciaq-annee small { font-size: .75rem; color: var(--muet); }
+
+/* Espace étudiant : attestation d'inscription téléchargeable une fois */
+.carte-attestation .icone-attestation { width: 48px; height: 48px; border-radius: 13px; display: grid; place-items: center;
+  font-size: 1.4rem; background: var(--survol); color: var(--muet); flex: 0 0 auto; }
+.carte-attestation.disponible { border-left: 4px solid var(--or); }
+.carte-attestation.disponible .icone-attestation { background: var(--or-doux); color: var(--or-texte); }
+.carte-attestation .texte-attestation { flex: 1 1 260px; min-width: 0; }

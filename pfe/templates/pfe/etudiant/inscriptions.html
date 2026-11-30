@@ -22,6 +22,28 @@
   </div>
 </div>
 {% endif %}
+{% if attestation.inscription %}
+{# Attestation d'inscription de l'année en cours : téléchargeable UNE fois par l'étudiant #}
+<div class="card carte-gped mb-3 carte-attestation{% if attestation.possible %} disponible{% endif %}">
+  <div class="card-body d-flex flex-wrap align-items-center gap-3">
+    <span class="icone-attestation"><i class="bi {% if attestation.possible %}bi-file-earmark-arrow-down{% else %}bi-file-earmark-check{% endif %}"></i></span>
+    <div class="me-auto texte-attestation">
+      <div class="fw-semibold" style="color:var(--encre)">Attestation d'inscription {{ attestation.inscription.session.annee }}</div>
+      <div class="small text-secondary">
+        {% if attestation.possible %}Vous pouvez la télécharger <strong>une seule fois</strong>, avec le cachet de la scolarité. Gardez bien le fichier : pour un autre exemplaire, il faudra passer au Service de la Scolarité.
+        {% else %}{{ attestation.raison }}{% endif %}
+      </div>
+    </div>
+    {% if attestation.possible %}
+      <form method="post" action="{% url 'etu_attestation_inscription' %}" data-sans-attente
+            onsubmit="if (!confirm('Vous ne pourrez télécharger cette attestation qu\'une seule fois. Continuer ?')) return false; setTimeout(function () { window.location.reload(); }, 2500);">
+        {% csrf_token %}
+        <button class="btn btn-or-plein"><i class="bi bi-download"></i> Télécharger mon attestation</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
 <div class="row g-3">
 {% for i in inscriptions %}
   <div class="col-md-6 col-xl-4">

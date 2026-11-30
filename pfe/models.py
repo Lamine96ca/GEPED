@@ -272,6 +272,10 @@ class Attestation(models.Model):
     # Code du QR de vérification (page publique). Aléatoire : impossible de deviner celui d'un autre document.
     code_verification = models.CharField(max_length=32, unique=True, editable=False,
                                          default=nouveau_code_verification, verbose_name="Code de vérification")
+    # Attestation d'inscription téléchargée par l'étudiant depuis son espace (une seule fois par inscription ;
+    # un autre exemplaire est délivré par la scolarité)
+    telechargee_par_etudiant_le = models.DateTimeField(null=True, blank=True, editable=False,
+                                                       verbose_name="Téléchargée par l'étudiant le")
 
     # Suffixe du n° selon le type (l'orientation est en DG, les autres en SC, ou en SEA pour le Master).
     # Le NUMÉRO, lui, est continu pour tous : 0139/ISTM/SC/26, 0140/ISTM/DG/26, 0141/ISTM/SEA/26, etc.
