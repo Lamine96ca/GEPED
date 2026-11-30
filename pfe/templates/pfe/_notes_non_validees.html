@@ -1,0 +1,24 @@
+{# Attestation de niveau refusée : les matières non validées de l'étudiant, avec toutes leurs notes #}
+<div class="notes-non-validees mb-3">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <strong class="me-auto"><i class="bi bi-x-octagon text-danger"></i> {{ form.non_validees|length }} matière{{ form.non_validees|length|pluralize }} non validée{{ form.non_validees|length|pluralize }} sur {{ form.nb_matieres }}</strong>
+    {% if voit_fiche %}<a class="btn btn-sm btn-light" target="_blank" rel="noopener" href="{% url 'etudiant_fiche' form.inscription.pk %}"><i class="bi bi-person-vcard"></i> Fiche de l'étudiant</a>{% endif %}
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 table-notes-compacte">
+      <thead><tr><th>Matière</th><th class="text-end" title="Contrôle">Ctrl</th><th class="text-end">TP</th><th class="text-end" title="Examen">Exam.</th><th class="text-end" title="Rattrapage">Ratt.</th><th class="text-end">Note</th></tr></thead>
+      <tbody>
+      {% for m, n in form.non_validees %}
+        <tr>
+          <td style="white-space:normal">{{ m.nom }}<div class="small text-secondary">{{ m.semestre.abrege|default:m.semestre.nom|default:"" }}{% if m.credit %} · {{ m.credit }} crédit{{ m.credit|pluralize }}{% endif %}</div></td>
+          <td class="text-end">{% if n %}{{ n.controle|floatformat:"-2"|default:"—" }}{% else %}—{% endif %}</td>
+          <td class="text-end">{% if n %}{{ n.tp|floatformat:"-2"|default:"—" }}{% else %}—{% endif %}</td>
+          <td class="text-end">{% if n %}{{ n.examen|floatformat:"-2"|default:"—" }}{% else %}—{% endif %}</td>
+          <td class="text-end">{% if n %}{{ n.rattrapage|floatformat:"-2"|default:"—" }}{% else %}—{% endif %}</td>
+          <td class="text-end fw-bold text-danger">{% if n and n.moyenne_finale is not None %}{{ n.moyenne_finale|floatformat:"-2" }}{% else %}<span class="pill pill-attention">Aucune</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

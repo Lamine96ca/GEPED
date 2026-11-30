@@ -339,8 +339,12 @@ class GpedTests(TestCase):
             notes[m].save()
         r = self.client.post(url, {'matricule': 'M0', 'licence': self.l2.pk})
         self.assertContains(r, 'n&#x27;a pas validé toutes les matières de Licence 2 (2024-2025) : 1 sur 2')
-        self.assertContains(r, 'Systèmes (4')
-        self.assertNotContains(r, 'Réseaux (')
+        # Les matières non validées s'affichent avec leurs notes ; les validées n'y sont pas
+        self.assertContains(r, '1 matière non validée sur 2')
+        self.assertContains(r, 'Systèmes<div class="small text-secondary">S3 · 6 crédits</div>')
+        self.assertContains(r, '<td class="text-end fw-bold text-danger">4</td>', html=False)
+        self.assertNotContains(r, 'Réseaux<div')
+        self.assertContains(r, reverse('etudiant_fiche', args=[Inscription.objects.get(etudiant=e, licence=self.l2).pk]))
         self.assertFalse(Attestation.objects.filter(type=Attestation.NIVEAU).exists())
         notes[systemes].rattrapage = 6
         notes[systemes].calculer()
@@ -375,6 +379,32 @@ class GpedTests(TestCase):
         self.connecter('scol')
         url = reverse('attestations_type', args=['fin-etudes'])
         self.assertContains(self.client.get(url), 'Cycle terminé')
+
+        # Toutes les matières du cycle doivent être validées : d'abord, rien à vérifier
+        self.assertContains(self.client.post(url, {'matricule': 'M0', 'cycle': ''}),
+                            'Aucune matière n&#x27;est enregistrée pour')
+        from .models import Matiere, Note, Semestre
+        notes = []
+        for insc in Inscription.objects.filter(etudiant=e).select_related('licence'):
+            sem = Semestre.objects.create(nom=f'Semestre {insc.licence.nom}', abrege=f'S-{insc.pk}', licence=insc.licence)
+            m = Matiere.objects.create(nom=f'Matière {insc.licence.nom}', filiere=insc.filiere, semestre=sem,
+                                       licence=insc.licence, session=insc.session, credit=6)
+            n = Note.objects.create(etudiant=e, matiere=m, moyenne=3 if insc.licence == self.l2 else 8,
+                                    moyenne_deposee=True)
+            n.calculer()
+            n.save()
+            notes.append(n)
+        # Une matière non validée (Licence 2) : refus, avec la matière et sa note
+        r = self.client.post(url, {'matricule': 'M0', 'cycle': ''})
+        self.assertContains(r, 'n&#x27;a pas validé toutes les matières du cycle Licence : 1 sur 2')
+        self.assertContains(r, '1 matière non validée sur 2')
+        self.assertContains(r, 'Matière Licence 2<div')
+        self.assertNotContains(r, 'Matière Licence 1<div')
+        self.assertFalse(Attestation.objects.filter(type=Attestation.FIN_ETUDES).exists())
+        for n in notes:
+            n.rattrapage = 7
+            n.calculer()
+            n.save()
 
         # Sans choix de cycle : celui de la dernière inscription (Licence 2025-2026, Informatique)
         r = self.client.post(url, {'matricule': 'M0', 'cycle': ''})

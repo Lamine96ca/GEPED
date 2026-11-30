@@ -435,17 +435,33 @@ def est_validee(moyenne):
 
 def matieres_du_niveau(inscription):
     """
-    Matières de l'année d'une inscription (programme, session, niveau) avec la note finale de l'étudiant :
-    [(matière, note finale ou None, validée ?)]. Sert à l'attestation de niveau : toutes doivent être validées.
+    Matières de l'année d'une inscription (programme, session, niveau) avec la note de l'étudiant :
+    [(matière, Note ou None, validée ?)]. Sert à l'attestation de niveau : toutes doivent être validées.
     """
     from .models import Matiere, Note
     if not inscription.filiere_id:
         return []
     matieres = list(Matiere.objects.filter(filiere_id=inscription.filiere_id, session_id=inscription.session_id,
-                                           licence_id=inscription.licence_id).order_by('semestre_id', 'nom'))
-    notes = dict(Note.objects.filter(etudiant_id=inscription.etudiant_id, matiere__in=matieres)
-                 .values_list('matiere_id', 'moyenne_finale'))
-    return [(m, notes.get(m.pk), est_validee(notes.get(m.pk))) for m in matieres]
+                                           licence_id=inscription.licence_id)
+                    .select_related('semestre').order_by('semestre_id', 'nom'))
+    notes = {n.matiere_id: n for n in Note.objects.filter(etudiant_id=inscription.etudiant_id, matiere__in=matieres)}
+    return [(m, notes.get(m.pk), est_validee(notes[m.pk].moyenne_finale if m.pk in notes else None))
+            for m in matieres]
+
+
+def annees_du_cycle(etudiant, cycle):
+    """
+    Années retenues d'un cycle, comme pour la moyenne du cycle : une par niveau, la plus récente en cas de
+    redoublement, sans les années en congé académique. [(inscription, matieres_du_niveau(inscription))].
+    Sert à l'attestation de fin d'études : toutes les matières de ces années doivent être validées.
+    """
+    from .models import Inscription
+    inscriptions = (Inscription.objects.filter(etudiant=etudiant, cycle=cycle, filiere__isnull=False,
+                                               conge__isnull=True).select_related('session', 'licence'))
+    retenues = {}
+    for i in sorted(inscriptions, key=lambda i: (i.session.annee, i.pk)):
+        retenues[i.licence_id] = i
+    return [(i, matieres_du_niveau(i)) for i in sorted(retenues.values(), key=lambda i: (i.session.annee, i.licence_id))]
 
 
 def mention(moyenne, code=''):

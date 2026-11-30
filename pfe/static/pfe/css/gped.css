@@ -1225,3 +1225,10 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
   .hs-etapes > li:not(:last-child)::before { left: calc(1.1rem - 1px); top: 2.2rem; }
   .hs-val { font-size: 1.3rem; }
 }
+
+/* Attestation de niveau refusée : notes non validées, dans la colonne étroite du formulaire */
+.notes-non-validees { border: 1px solid #fecaca; background: var(--danger-doux); border-radius: var(--rayon); padding: .75rem .85rem; }
+.table-notes-compacte { font-size: .84rem; --bs-table-bg: transparent; }
+.table-notes-compacte th, .table-notes-compacte td { padding: .35rem .3rem; white-space: nowrap; }
+.table-notes-compacte th:first-child, .table-notes-compacte td:first-child { white-space: normal; padding-left: 0; }
+.table-notes-compacte td:first-child .small { font-size: .75rem; }

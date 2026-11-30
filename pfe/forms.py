@@ -698,6 +698,7 @@ class AttestationNiveauForm(AttestationInscriptionForm):
     LIBELLE = "attestation de niveau"
 
     def clean(self):
+        self.non_validees = []           # [(matière, Note ou None)] : affichées sous le refus, avec leurs notes
         donnees = super().clean()
         if self.errors or self.inscription is None:
             return donnees
@@ -708,14 +709,13 @@ class AttestationNiveauForm(AttestationInscriptionForm):
             self.add_error(None, f"Aucune matière n'est enregistrée pour {i.licence} ({i.session}) dans le programme "
                                  f"de {e.prenom} {e.nom} : impossible de vérifier que le niveau est validé.")
             return donnees
-        manquantes = [(m, note) for m, note, validee in lignes if not validee]
-        if manquantes:
-            def detail(m, note):
-                return f"{m.nom} ({'pas de note' if note is None else ('%g' % note).replace('.', ',')})"
-            liste = ', '.join(detail(m, n) for m, n in manquantes[:8]) + (' …' if len(manquantes) > 8 else '')
+        self.non_validees = [(m, note) for m, note, validee in lignes if not validee]
+        self.nb_matieres = len(lignes)
+        if self.non_validees:
             self.add_error(None, f"{e.prenom} {e.nom} n'a pas validé toutes les matières de {i.licence} "
-                                 f"({i.session}) : {len(manquantes)} sur {len(lignes)} non validée(s) — {liste}. "
-                                 f"Pas d'attestation de niveau avant la validation de toutes les matières.")
+                                 f"({i.session}) : {len(self.non_validees)} sur {len(lignes)} non validée(s), "
+                                 f"détaillées ci-dessous. Pas d'attestation de niveau avant la validation de toutes "
+                                 f"les matières.")
         return donnees
 
 
@@ -803,6 +803,7 @@ class AttestationFinEtudesForm(BootstrapMixin, forms.ModelForm):
         self.inscription = None
 
     def clean(self):
+        self.non_validees, self.nb_matieres = [], 0     # matières non validées, affichées sous le refus
         donnees = super().clean()
         matricule = (donnees.get('matricule') or '').strip()
         if not matricule:
@@ -832,9 +833,33 @@ class AttestationFinEtudesForm(BootstrapMixin, forms.ModelForm):
         if doublon.exists():
             self.add_error(None, f"{etudiant.prenom} {etudiant.nom} a déjà une attestation de fin d'études pour ce "
                                  f"cycle : n° {doublon.first().num_ref}.")
+            return donnees
         self.etudiant = etudiant
         self.manquants = [] if etudiant.ine else ['INE']
+        self._verifier_matieres(etudiant)
         return donnees
+
+    def _verifier_matieres(self, e):
+        """Toutes les matières du cycle (dernière année de chaque niveau) doivent être validées."""
+        from .notes import annees_du_cycle
+        libelle = dict(Inscription.CYCLE_CHOICES).get(self.cycle, self.cycle)
+        annees = annees_du_cycle(e, self.cycle)
+        if not annees:
+            self.add_error(None, f"{e.prenom} {e.nom} n'a aucune année à vérifier dans le cycle {libelle} "
+                                 f"(inscription sans programme ou en congé académique).")
+            return
+        vides = [f"{i.licence} ({i.session})" for i, lignes in annees if not lignes]
+        if vides:
+            self.add_error(None, f"Aucune matière n'est enregistrée pour {', '.join(vides)} : impossible de vérifier "
+                                 f"que {e.prenom} {e.nom} a validé tout le cycle {libelle}.")
+            return
+        self.non_validees = [(m, note) for _, lignes in annees for m, note, validee in lignes if not validee]
+        self.nb_matieres = sum(len(lignes) for _, lignes in annees)
+        if self.non_validees:
+            self.add_error(None, f"{e.prenom} {e.nom} n'a pas validé toutes les matières du cycle {libelle} : "
+                                 f"{len(self.non_validees)} sur {self.nb_matieres} non validée(s), détaillées "
+                                 f"ci-dessous. Pas d'attestation de fin d'études avant la validation de toutes les "
+                                 f"matières.")
 
     def save(self, session_actuelle=None, commit=True):
         attestation = super().save(commit=False)

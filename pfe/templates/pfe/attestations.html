@@ -39,6 +39,7 @@
         <form method="post" novalidate>
           {% csrf_token %}
           {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+          {% if form.non_validees %}{% include 'pfe/_notes_non_validees.html' with voit_fiche=profil.voit_etudiants %}{% endif %}
           {% include 'pfe/_alerte_exclusion.html' %}
           <div class="row g-3">
             <div class="{% if type_url == 'orientation' %}col-12{% else %}col-md-6{% endif %}">
@@ -56,7 +57,7 @@
               {% include 'pfe/_champ.html' with champ=form.cycle %}
               <div class="col-12">
                 <div class="note-verrou mt-0"><i class="bi bi-info-circle"></i>
-                  <span>Le <strong>cycle</strong> (ex. « Premier cycle LMD » pour la Licence) est imprimé à côté du titre et dans le texte. Sans choix, celui de la dernière inscription est pris ; le <strong>département</strong> vient de la dernière inscription dans ce cycle. Une attestation par étudiant et par cycle.</span>
+                  <span>Le <strong>cycle</strong> (ex. « Premier cycle LMD » pour la Licence) est imprimé à côté du titre et dans le texte. Sans choix, celui de la dernière inscription est pris ; le <strong>département</strong> vient de la dernière inscription dans ce cycle. Une attestation par étudiant et par cycle, <strong>seulement si toutes les matières du cycle sont validées</strong> (pour un redoublant, la dernière année de chaque niveau).</span>
                 </div>
                 <div class="note-verrou mt-2"><i class="bi bi-pen"></i>
                   {% if user.is_superuser %}
