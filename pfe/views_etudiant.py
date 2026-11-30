@@ -214,7 +214,9 @@ def etu_accueil(request):
     blocs = _etat_notes(derniere) if derniere and derniere.filiere_id else []
     delegue = DelegueClasse.objects.filter(etudiant=e).exists()
     a_valider = len(_cours_a_valider(e)) if delegue else 0
+    from .fonctionnalites import menu_etudiant
     return _page(request, 'pfe/etudiant/accueil.html', 'etu_accueil', derniere=derniere,
+                 tuiles=menu_etudiant(get_profil(request)),
                  conge=conge_en_cours(e.pk), blocs=blocs, delegue=delegue, a_valider=a_valider,
                  provisoires=sum(b['saisies'] for b in blocs if not b['definitif']))
 

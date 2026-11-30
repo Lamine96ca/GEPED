@@ -11,10 +11,6 @@
     <span class="puce"><i class="bi bi-mortarboard"></i> {{ derniere.licence.nom }}</span>{% endif %}
     {% if delegue %}<span class="puce"><i class="bi bi-person-badge"></i> Délégué(e) de classe</span>{% endif %}
   </div>
-  <div class="actions d-flex flex-wrap gap-2">
-    <a href="{% url 'etu_emploi' %}" class="btn btn-verre"><i class="bi bi-calendar-week"></i> Emploi du temps</a>
-    <a href="{% url 'etu_notes' %}" class="btn btn-or-plein"><i class="bi bi-123"></i> Mes notes</a>
-  </div>
 </div>
 
 {% if conge %}
@@ -22,14 +18,24 @@
   <div><strong>Congé académique en cours</strong> depuis le {{ conge.date_debut|date:"d/m/Y" }}{% if conge.date_fin %} (jusqu'au {{ conge.date_fin|date:"d/m/Y" }}){% endif %}, année {{ conge.inscription.session.annee }}.</div></div>
 {% endif %}
 
+{# Menu de l'espace étudiant en tuiles : pratique sur téléphone (application installée) #}
+<nav class="tuiles-etudiant mb-4" aria-label="Menu de l'espace étudiant">
+  {% for t in tuiles %}
+  <a class="tuile t-{{ t.couleur }}" href="{{ t.url }}">
+    <span class="tuile-icone"><i class="bi {{ t.icone }}"></i>{% if t.nom == 'etu_cours' and a_valider %}<span class="tuile-compteur">{{ a_valider }}</span>{% endif %}</span>
+    <span class="tuile-texte"><span class="tuile-titre">{{ t.titre }}</span><span class="tuile-detail">{{ t.explication }}</span></span>
+    <i class="bi bi-chevron-right tuile-fleche"></i>
+  </a>
+  {% endfor %}
+</nav>
+
+<h3 class="titre-stat mb-2">Mon année en chiffres</h3>
+
 <div class="row g-3 mb-3">
   <div class="col-6 col-xl-3"><a class="card carte-gped stat-carte text-decoration-none" href="{% url 'etu_notes' %}"><div class="libelle"><i class="bi bi-hourglass-split"></i> Notes provisoires</div><div class="valeur">{{ provisoires }}</div><div class="pied">Vérifiez-les avant la délibération</div></a></div>
   {% for b in blocs %}
   <div class="col-6 col-xl-3"><a class="card carte-gped stat-carte text-decoration-none" href="{% url 'etu_notes' %}"><div class="libelle"><i class="bi bi-journal-text"></i> {{ b.semestre.nom|title }}</div><div class="valeur">{% if b.resultat.moyenne is not None %}{{ b.resultat.moyenne|floatformat:2 }}{% else %}—{% endif %}</div><div class="pied">{% if b.definitif %}Moyenne définitive{% else %}Moyenne provisoire{% endif %} · {{ b.resultat.credits_valides }}/{{ b.resultat.credits_total }} crédits</div></a></div>
   {% endfor %}
-  {% if delegue %}
-  <div class="col-6 col-xl-3"><a class="card carte-gped stat-carte text-decoration-none" href="{% url 'etu_cours' %}"><div class="libelle"><i class="bi bi-journal-check"></i> Cours à valider</div><div class="valeur"{% if a_valider %} style="color:var(--danger)"{% endif %}>{{ a_valider }}</div><div class="pied">Dans les 72 h</div></a></div>
-  {% endif %}
 </div>
 <div class="small text-secondary"><i class="bi bi-info-circle"></i> Une erreur sur vos informations ou vos notes ? Adressez-vous au Service de la Scolarité ou à votre département, avant la délibération.</div>
 {% endblock %}

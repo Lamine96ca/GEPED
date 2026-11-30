@@ -320,5 +320,41 @@ CATALOGUE = [
 
 def fonctionnalites(profil, user):
     """Fonctionnalités que cet utilisateur peut ouvrir, prêtes pour la recherche (JSON du bandeau)."""
+    if profil.est_etudiant:
+        return [{'r': 'Espace étudiant', 't': f['titre'], 'd': f['explication'], 'k': f['mots'], 'u': f['url'],
+                 'i': f['icone']} for f in menu_etudiant(profil, avec_accueil=True)]
     return [{'r': rubrique, 't': titre, 'd': explication, 'k': mots, 'u': reverse(nom, args=args), 'i': icone}
             for rubrique, titre, explication, mots, nom, args, icone, droit in CATALOGUE if droit(profil, user)]
+
+
+# ------------------------------------------------------------------ espace étudiant
+# Une seule liste pour la recherche du bandeau et les tuiles du tableau de bord (pratique en mode application).
+# (titre, explication, mots-clés, nom d'URL, icône, couleur de la tuile, réservé aux délégués)
+MENU_ETUDIANT = [
+    ('Mes inscriptions', "Vos années, leurs matières et notes ; demande d'inscription.",
+     'inscription réinscription année niveau congé académique demande matières', 'etu_inscriptions',
+     'bi-person-vcard', 'bleu', False),
+    ('Mes notes', "Notes par semestre ; relevé brouillon à imprimer.",
+     NOTES + ' relevé brouillon imprimer semestre délibération recours crédits', 'etu_notes', 'bi-123', 'or', False),
+    ('Emploi du temps', "Les cours de votre classe, semaine par semaine.",
+     'emploi du temps horaire cours salle semaine planning', 'etu_emploi', 'bi-calendar-week', 'vert', False),
+    ('Cours à valider', "Confirmer les cours dispensés dans votre classe (72 h).",
+     'délégué valider confirmer cours dispensé séance signature', 'etu_cours', 'bi-journal-check', 'rouge', True),
+    ('Mon compte', "Photo, e-mail, téléphone et mot de passe.",
+     'compte profil photo mot de passe changer modifier téléphone e-mail', 'mon_compte', 'bi-person-gear',
+     'ardoise', False),
+]
+
+
+def menu_etudiant(profil, avec_accueil=False):
+    """Fonctions de l'espace étudiant que cet étudiant peut ouvrir (les délégués ont « Cours à valider »)."""
+    from .models import DelegueClasse
+    delegue = DelegueClasse.objects.filter(etudiant=profil.etudiant).exists()
+    menu = [{'titre': titre, 'explication': explication, 'mots': mots, 'url': reverse(nom), 'nom': nom,
+             'icone': icone, 'couleur': couleur}
+            for titre, explication, mots, nom, icone, couleur, delegues in MENU_ETUDIANT if delegue or not delegues]
+    if avec_accueil:
+        menu.insert(0, {'titre': 'Tableau de bord', 'explication': "Accueil : votre année, vos moyennes, raccourcis.",
+                        'mots': 'accueil résumé', 'url': reverse('etu_accueil'), 'nom': 'etu_accueil',
+                        'icone': 'bi-grid-1x2', 'couleur': 'bleu'})
+    return menu

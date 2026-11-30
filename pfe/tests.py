@@ -5730,6 +5730,13 @@ class EspaceEtudiantTests(TestCase):
         r = self.client.get(reverse('etu_accueil'))
         self.assertContains(r, 'Espace étudiant')
         self.assertNotContains(r, reverse('etudiants_liste'))
+        # Tuiles du menu et recherche du bandeau : seulement les pages de l'espace étudiant
+        self.assertContains(r, 'class="tuile t-')
+        self.assertContains(r, 'id="rf-catalogue"')
+        titres = [f['t'] for f in r.context['fonctionnalites']]
+        self.assertEqual(titres, ['Tableau de bord', 'Mes inscriptions', 'Mes notes', 'Emploi du temps', 'Mon compte'])
+        for f in r.context['fonctionnalites']:
+            self.assertEqual(self.client.get(f['u']).status_code, 200, f['u'])
         # Aucune page du personnel ni de l'espace enseignant
         self.assertRedirects(self.client.get(reverse('etudiants_liste')), reverse('etu_accueil'))
         for nom in ('notes_liste', 'emploi_du_temps', 'enseignants_liste', 'espace_enseignant'):
@@ -5790,6 +5797,13 @@ class EspaceEtudiantTests(TestCase):
         # Pas délégué : pas de cours à valider
         self.assertEqual(self.client.get(reverse('etu_cours')).status_code, 403)
         self.assertNotContains(self.client.get(reverse('etu_accueil')), reverse('etu_cours'))
+        # Délégué(e) : la tuile et la recherche proposent « Cours à valider »
+        from .models import DelegueClasse
+        DelegueClasse.objects.create(etudiant=self.e0, filiere_id=insc.filiere_id, licence_id=insc.licence_id,
+                                     session_id=insc.session_id)
+        r = self.client.get(reverse('etu_accueil'))
+        self.assertContains(r, f'class="tuile t-rouge" href="{reverse("etu_cours")}"')
+        self.assertIn('Cours à valider', [f['t'] for f in r.context['fonctionnalites']])
 
 
 class ApplicationTelephoneTests(TestCase):

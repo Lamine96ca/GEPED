@@ -51,7 +51,7 @@ def gped(request):
         contexte['guide_url'] = reverse('guide_ouvrir') + ('?espace=enseignant' if espace else '')
         # Recherche des fonctionnalités du bandeau : seulement celles que cet utilisateur peut ouvrir
         from .fonctionnalites import fonctionnalites
-        contexte['fonctionnalites'] = [] if profil.est_etudiant else fonctionnalites(profil, request.user)
+        contexte['fonctionnalites'] = fonctionnalites(profil, request.user)
     return contexte
 
 
