@@ -5767,6 +5767,31 @@ class EspaceEtudiantTests(TestCase):
         self.assertNotContains(self.client.get(reverse('etu_accueil')), reverse('etu_cours'))
 
 
+class ApplicationTelephoneTests(TestCase):
+    """GePed installable (PWA) : manifeste, service worker à la racine, page hors connexion ; pas de page gardée."""
+
+    def test_manifeste_service_worker_et_hors_ligne(self):
+        import json as _json
+        r = self.client.get(reverse('manifeste'))
+        self.assertEqual(r['Content-Type'], 'application/manifest+json; charset=utf-8')
+        m = _json.loads(r.content)
+        self.assertEqual((m['short_name'], m['start_url'], m['display']), ('GePed', '/', 'standalone'))
+        self.assertIn('maskable', [i['purpose'] for i in m['icons']])
+        r = self.client.get('/sw.js')
+        self.assertEqual(r['Content-Type'], 'application/javascript; charset=utf-8')
+        self.assertIn('no-cache', r['Cache-Control'])
+        js = r.content.decode()
+        self.assertIn("'/hors-ligne/'", js)
+        # Seuls les fichiers du design sont gardés sur l'appareil
+        self.assertEqual(js.count('c.put('), 1)
+        self.assertIn("url.pathname.indexOf(STATIQUE) === 0", js)
+        self.assertContains(self.client.get(reverse('hors_ligne')), 'Vous êtes hors connexion')
+        r = self.client.get(reverse('login'))
+        self.assertContains(r, 'rel="manifest"')
+        self.assertContains(r, 'gped-app.js')
+        self.assertContains(r, 'data-installer hidden')
+
+
 class SallesBatimentsTests(TestCase):
     """Salles et bâtiments : gérés par la Direction des Études sur une même page, import Excel / CSV, exports."""
     setUpTestData = EnseignantsTests.__dict__['setUpTestData']

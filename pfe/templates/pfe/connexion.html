@@ -65,4 +65,5 @@
     <button class="btn btn-primary w-100">Se connecter <i class="bi bi-arrow-right"></i></button>
   </form>
   <div class="text-center mt-3 small">Étudiant ? Identifiant = votre matricule · <a href="{% url 'etu_creer_compte' %}" class="lien-or">Créer mon compte étudiant</a></div>
+  {% include 'pfe/pwa/_installer.html' %}
 {% endblock %}

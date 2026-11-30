@@ -1,3 +1,10 @@
 {% load static %}<link rel="icon" href="{% static 'pfe/img/favicon.ico' %}?v={{ version_statique }}" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="{% static 'pfe/img/favicon-32.png' %}?v={{ version_statique }}">
   <link rel="apple-touch-icon" href="{% static 'pfe/img/apple-touch-icon.png' %}?v={{ version_statique }}">
+  {# Application installable sur téléphone (voir pfe/views_pwa.py) #}
+  <link rel="manifest" href="{% url 'manifeste' %}">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="GePed">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <script src="{% static 'pfe/js/gped-app.js' %}?v={{ version_statique }}" defer></script>

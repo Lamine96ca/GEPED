@@ -1,0 +1,29 @@
+{% load static %}<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="{{ couleur_theme }}">
+  <meta name="robots" content="noindex, nofollow">
+  <title>GePed &gt; Hors connexion</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+           background: {{ couleur_fond }}; color: #2f3f4e; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .boite { max-width: 380px; margin: 16px; padding: 32px 24px; background: #fff; border-radius: 18px; text-align: center;
+             box-shadow: 0 10px 30px rgba(47, 63, 78, .10); border-top: 6px solid {{ couleur_theme }}; }
+    img { width: 84px; height: 84px; }
+    h1 { font-size: 1.3rem; margin: 16px 0 8px; }
+    p { color: #6c7a87; line-height: 1.5; margin: 0 0 22px; }
+    a { display: inline-block; padding: 11px 22px; border-radius: 10px; background: {{ couleur_theme }}; color: #fff;
+        text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="boite">
+    <img src="{% static 'pfe/img/icone-192.png' %}?v={{ version_statique }}" alt="">
+    <h1>Vous êtes hors connexion</h1>
+    <p>GePed a besoin d'Internet pour afficher vos informations. Vérifiez votre connexion (données mobiles ou Wi-Fi), puis réessayez.</p>
+    <a href="/">Réessayer</a>
+  </div>
+</body>
+</html>

@@ -4,9 +4,13 @@ from django.urls import include, path, re_path
 
 from pfe.forms import MotDePasseOublieForm, NouveauMotDePasseForm
 from pfe.views import media_protege
-from pfe import views_connexion, views_espace, views_espace_enseignant, views_etudiant
+from pfe import views_connexion, views_espace, views_espace_enseignant, views_etudiant, views_pwa
 
 urlpatterns = [
+    # Application installable sur téléphone : manifeste, service worker (à la racine), page hors connexion
+    path('manifest.webmanifest', views_pwa.manifeste, name='manifeste'),
+    path('sw.js', views_pwa.service_worker, name='service_worker'),
+    path('hors-ligne/', views_pwa.hors_ligne, name='hors_ligne'),
     # La connexion de l'administration Django passe par celle de GePed (code par e-mail)
     path('django-admin/login/', views_connexion.admin_vers_connexion),
     path('django-admin/', admin.site.urls),

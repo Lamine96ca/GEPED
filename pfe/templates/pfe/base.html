@@ -47,6 +47,7 @@
       <li class="px-2 py-1 small text-secondary d-md-none">{{ profil.libelle }}</li>
       <li><a class="dropdown-item" href="{% url 'mon_compte' %}"><i class="bi bi-person-gear"></i> Mon compte</a></li>
       {% if guide %}<li><a class="dropdown-item" href="{{ guide_url }}" target="_blank" rel="noopener"><i class="bi bi-book"></i> Guide d'utilisation (PDF){% if guide_nouveau %} <span class="pill pill-attention ms-1">Nouveau</span>{% endif %}</a></li>{% endif %}
+      {% include 'pfe/pwa/_installer.html' with element='li' %}
       <li><hr class="dropdown-divider"></li>
       <li>
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}

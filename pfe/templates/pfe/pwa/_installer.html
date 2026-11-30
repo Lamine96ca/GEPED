@@ -1,0 +1,10 @@
+{# Bouton « Installer l'application » : caché tant que le navigateur ne propose pas l'installation (gped-app.js) #}
+{% if element == 'li' %}
+<li data-installer hidden><a class="dropdown-item" href="#"><i class="bi bi-phone"></i> Installer l'application</a></li>
+<li id="aide-installation" hidden class="px-3 pb-2 small text-secondary" style="max-width:260px;white-space:normal">Sur iPhone : touchez <i class="bi bi-box-arrow-up"></i> <strong>Partager</strong> dans Safari, puis <strong>« Sur l'écran d'accueil »</strong>.</li>
+{% else %}
+<div class="text-center mt-3">
+  <a href="#" data-installer hidden class="btn btn-sm btn-outline-secondary"><i class="bi bi-phone"></i> Installer GePed sur mon téléphone</a>
+  <div id="aide-installation" hidden class="small text-secondary mt-2">Sur iPhone : touchez <i class="bi bi-box-arrow-up"></i> <strong>Partager</strong> dans Safari, puis <strong>« Sur l'écran d'accueil »</strong>.</div>
+</div>
+{% endif %}
