@@ -240,6 +240,24 @@ def enregistrer_chapitres(plan, chapitres):
                                          for i, e in enumerate(elements[:MAX_ELEMENTS])])
 
 
+def contenus_par_chapitre(seance):
+    """
+    Contenus d'un cours dispensé groupés par chapitre : [(chapitre, [contenu, …])] dans l'ordre du plan ; chaque
+    contenu porte `a_suivre` (commencé ce jour-là, pas terminé). Profite du prefetch de `elements__partie` et
+    `elements_a_suivre` quand il a été fait (sinon il le fait).
+    """
+    from django.db.models import prefetch_related_objects
+    prefetch_related_objects([seance], 'elements__partie', 'elements_a_suivre')
+    suite = {e.pk for e in seance.elements_a_suivre.all()}
+    par_chapitre = {}
+    for e in seance.elements.all():
+        e.a_suivre = e.pk in suite
+        par_chapitre.setdefault(e.partie, []).append(e)
+    for els in par_chapitre.values():
+        els.sort(key=lambda e: (e.ordre, e.pk))
+    return sorted(par_chapitre.items(), key=lambda kv: (kv[0].ordre, kv[0].pk))
+
+
 # ------------------------------------------------------------------ délégués et liens
 
 def delegues_de(matiere):
@@ -302,7 +320,7 @@ def envoyer_liens(request, seance):
         if not (e.email or '').strip() or '@' not in e.email:
             continue
         contexte = {'etudiant': e, 'seance': seance, 'matiere': seance.matiere, 'enseignant': seance.enseignant,
-                    'elements': list(seance.elements.select_related('partie')), 'limite': limite,
+                    'elements': [e for _, els in contenus_par_chapitre(seance) for e in els], 'limite': limite,
                     'reajuste': reajuste, 'delai': f"{DELAI_DELEGUE_HEURES} heures",
                     'lien': f"{site}{reverse('plan_confirmer', args=[jeton(seance, e)])}",
                     'logo': f"{site}{settings.STATIC_URL}pfe/img/logo_ist.png"}

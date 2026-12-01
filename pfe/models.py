@@ -1547,14 +1547,45 @@ class PlanCours(models.Model):
         """L'enseignant corrige son plan tant qu'il n'est pas soumis ou approuvé."""
         return self.statut in (self.BROUILLON, self.REFUSE)
 
+    def etats_contenus(self):
+        """
+        {pk du contenu : (état, cours, commencé le)}. Un contenu peut s'étaler sur plusieurs cours : l'enseignant le
+        coche « à suivre » chaque jour, puis « terminé » le dernier jour. États :
+        - 'fait' : terminé dans un cours validé par un délégué (verrouillé) ; cours = celui qui l'a terminé ;
+        - 'attente' : dans un cours en attente du délégué ;
+        - 'en_cours' : commencé (« à suivre ») dans un cours validé, pas encore terminé.
+        Les contenus jamais cochés n'y figurent pas.
+        """
+        fait, attente, debut = {}, {}, {}
+        for s in (self.seances.select_related('validee_par').prefetch_related('elements', 'elements_a_suivre')
+                  .order_by('date', 'pk')):
+            suite = {e.pk for e in s.elements_a_suivre.all()}
+            for e in s.elements.all():
+                if s.statut == SeanceCours.VALIDEE:
+                    debut.setdefault(e.pk, s.date)
+                    if e.pk not in suite:
+                        fait.setdefault(e.pk, s)
+                else:
+                    attente[e.pk] = s
+        etats = {}
+        for pk in set(fait) | set(attente) | set(debut):
+            if pk in fait:
+                etats[pk] = ('fait', fait[pk], debut.get(pk))
+            elif pk in attente:
+                etats[pk] = ('attente', attente[pk], debut.get(pk))
+            else:
+                etats[pk] = ('en_cours', None, debut[pk])
+        return etats
+
     def avancement(self):
-        """Contenus dispensés (séances validées par un délégué) sur le total des contenus du plan."""
+        """Contenus terminés (cours validés par un délégué) sur le total des contenus du plan ; commencés à part."""
         elements = list(ElementPlan.objects.filter(partie__plan=self).values_list('pk', flat=True))
-        faits = set(SeanceCours.objects.filter(plan=self, statut=SeanceCours.VALIDEE)
-                    .values_list('elements__pk', flat=True)) & set(elements)
+        etats = self.etats_contenus()
+        faits = sum(1 for pk in elements if etats.get(pk, ('',))[0] == 'fait')
+        en_cours = sum(1 for pk in elements if etats.get(pk, ('',))[0] == 'en_cours')
         attente = SeanceCours.objects.filter(plan=self, statut__in=SeanceCours.EN_COURS).count()
-        return {'confirmees': len(faits), 'total': len(elements), 'attente': attente,
-                'pct': round(100 * len(faits) / len(elements)) if elements else 0}
+        return {'confirmees': faits, 'total': len(elements), 'attente': attente, 'en_cours': en_cours,
+                'pct': round(100 * faits / len(elements)) if elements else 0}
 
 
 class PartiePlan(models.Model):
@@ -1610,6 +1641,10 @@ class SeanceCours(models.Model):
     date = models.DateField('Date du cours')
     type = models.CharField('Type', max_length=4, choices=TYPES, default=CM)
     elements = models.ManyToManyField(ElementPlan, related_name='seances', verbose_name='Contenus dispensés')
+    # Parmi les contenus dispensés, ceux qui ne sont pas terminés ce jour-là (« à suivre » au cours suivant) : ils ne
+    # se verrouillent pas et ne comptent pas encore dans l'avancement
+    elements_a_suivre = models.ManyToManyField(ElementPlan, blank=True, related_name='seances_a_suivre',
+                                               verbose_name='Contenus à suivre (non terminés)')
     declaree_le = models.DateTimeField('Déclaré le', auto_now_add=True)
     signature_enseignant = models.FileField("Signature de l'enseignant", upload_to='plans_cours/signatures/%Y',
                                             storage=stockage_prive, blank=True)

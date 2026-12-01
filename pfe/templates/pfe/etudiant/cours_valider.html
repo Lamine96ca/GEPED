@@ -16,7 +16,7 @@
   <div class="card-body">
     <div class="entete-carte"><span class="icone-carte"><i class="bi bi-journal-check"></i></span>
       <div><h3>Contenus dispensés, déclarés par l'enseignant</h3><p>Signé par l'enseignant le {{ seance.declaree_le|date:"d/m/Y à H:i" }}.</p></div></div>
-    {% for chap, els in chapitres %}<div class="mb-2"><strong style="color:var(--encre)">{{ chap.titre }}</strong><ul class="mb-0 ps-3">{% for e in els %}<li>{{ e.texte }}</li>{% endfor %}</ul></div>{% endfor %}
+    {% for chap, els in chapitres %}<div class="mb-2"><strong style="color:var(--encre)">{{ chap.titre }}</strong><ul class="mb-0 ps-3">{% for e in els %}<li>{{ e.texte }}{% if e.a_suivre %} <span class="pill pill-attention" style="font-size:.72rem"><i class="bi bi-arrow-repeat"></i> à suivre</span>{% endif %}</li>{% endfor %}</ul></div>{% endfor %}
     {% if reajustement %}<div class="alert alert-light border small mt-2 mb-0"><strong>Heures réajustées par la Direction des Études</strong> le {{ reajustement.le|date:"d/m/Y" }} : {{ reajustement.motif }}</div>{% endif %}
   </div>
 </div>

@@ -5463,7 +5463,7 @@ class EspaceEnseignantTests(TestCase):
         self.assertEqual((s.heure_arrivee, s.heure_depart), (time(8, 0), time(10, 0)))   # proposées : emploi du temps
         self.assertAlmostEqual((s.expire_le - timezone.now()).total_seconds() / 3600, 72, delta=0.1)
         self.assertEqual(len(mail.outbox), n + 2)
-        self.assertEqual(plan.avancement(), {'confirmees': 0, 'total': 6, 'attente': 1, 'pct': 0})
+        self.assertEqual(plan.avancement(), {'confirmees': 0, 'total': 6, 'attente': 1, 'en_cours': 0, 'pct': 0})
         lien = _re.search(r'https?://[^\s]+/plan-de-cours/confirmer/[^\s]+/', mail.outbox[-1].body).group(0)
         chemin = '/' + lien.split('/', 3)[3]
         # Le délégué : le lien exige son compte étudiant ; sans compte, il est invité à le créer
@@ -5554,6 +5554,47 @@ class SuiviCoursTests(TestCase):
         for k in range(nombre):
             for j in range(seances):
                 self.cours(type_, debut, fin, enseignant=enseignant, jour=date(2026, 10, 5) + timedelta(7 * k + j))
+
+    def test_contenu_sur_plusieurs_cours_a_suivre_puis_termine(self):
+        """Un contenu étalé sur trois jours : « à suivre » les deux premiers (il reste ouvert), terminé le troisième."""
+        from datetime import date
+        from .models import SeanceCours
+        url = reverse('plan_cours', args=[self.algo.pk])
+        self.connecter('prof')
+        el = self.el.pk
+        declarer = {'action': 'declarer', 'elements': [el], 'type': 'CM', **signer()}
+
+        def jour(n, suite):
+            self.client.post(url, {**declarer, 'date': date(2026, 10, n).isoformat(),
+                                   f'fin_{el}': 'suivre' if suite else 'terminer'})
+            s = SeanceCours.objects.latest('pk')
+            s.statut = SeanceCours.VALIDEE                   # le délégué valide (voir la validation ailleurs)
+            s.save()
+            return s
+
+        s1 = jour(5, suite=True)
+        self.assertEqual(list(s1.elements_a_suivre.values_list('pk', flat=True)), [el])
+        a = self.plan.avancement()
+        self.assertEqual((a['confirmees'], a['en_cours']), (0, 1))
+        r = self.client.get(url)
+        self.assertContains(r, f'name="elements" value="{el}"')            # toujours ouvert
+        self.assertContains(r, f'name="fin_{el}" value="suivre">')            # Suivre / Terminer : Terminer par défaut
+        self.assertContains(r, f'name="fin_{el}" value="terminer" checked')
+        self.assertContains(r, 'commencé le 05/10, à suivre')
+        self.assertContains(r, '(à suivre)')                               # dans la liste des cours dispensés
+        jour(6, suite=True)
+        self.assertEqual(self.plan.avancement()['en_cours'], 1)
+        jour(7, suite=False)                                               # terminé : verrouillé
+        a = self.plan.avancement()
+        self.assertEqual((a['confirmees'], a['en_cours'], a['pct']), (1, 0, 100))
+        r = self.client.get(url)
+        self.assertContains(r, 'checked disabled aria-label="Contenu validé, verrouillé"')
+        self.assertContains(r, 'du 05/10 au 07/10')
+        self.assertContains(self.client.post(url, {**declarer, 'date': '2026-10-08'}), 'verrouillé')
+        self.assertEqual(SeanceCours.objects.count(), 3)
+        # « Suivre » sans le contenu coché : ignoré (rien à déclarer)
+        self.client.post(url, {**declarer, 'elements': [], f'fin_{el}': 'suivre', 'date': '2026-10-08'})
+        self.assertEqual(SeanceCours.objects.count(), 3)
 
     def test_heures_supplementaires_selon_l_arrete_et_le_decret(self):
         from datetime import date

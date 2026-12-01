@@ -352,7 +352,7 @@ def _filtrer_cours(request, session):
          'programme': _entier(g.get('programme'))}
     qs = (SeanceCours.objects.filter(matiere__session=session)
           .select_related('matiere__filiere', 'matiere__licence', 'matiere__semestre', 'enseignant', 'validee_par',
-                          'plan').prefetch_related('elements__partie', 'reajustements'))
+                          'plan').prefetch_related('elements__partie', 'elements_a_suivre', 'reajustements'))
     maintenant = timezone.now()
     if f['etat'] == 'attente':
         qs = qs.filter(statut__in=(SeanceCours.ATTENTE, SeanceCours.ATTENTE_DELEGUE_REAJ)).filter(
@@ -377,10 +377,7 @@ def _preparer(s):
     s.type_court = SeanceCours.COURTS.get(s.type, s.type)
     s.duree_txt = heures.fmt(s.duree) if s.duree is not None else '—'
     s.reajustement = next(iter(s.reajustements.all()), None)
-    par_chapitre = {}
-    for e in s.elements.all():
-        par_chapitre.setdefault(e.partie, []).append(e)
-    s.par_chapitre = sorted(par_chapitre.items(), key=lambda kv: (kv[0].ordre, kv[0].pk))
+    s.par_chapitre = plans_cours.contenus_par_chapitre(s)
     return s
 
 
@@ -449,7 +446,7 @@ def cours_dispense(request, pk):
         raise PermissionDenied("Réservé à la Direction des Études, à la CIAQ et à la Direction.")
     s = get_object_or_404(SeanceCours.objects.select_related(
         'matiere__filiere', 'matiere__licence', 'matiere__semestre', 'matiere__session', 'enseignant', 'validee_par',
-        'plan').prefetch_related('elements__partie', 'reajustements__par'), pk=pk)
+        'plan').prefetch_related('elements__partie', 'elements_a_suivre', 'reajustements__par'), pk=pk)
     erreurs = []
     if request.method == 'POST':
         if not profil.reajuste_cours:

@@ -5,15 +5,16 @@
       <summary>
         <span class="titre">{{ forloop.counter }}. {{ c.titre }}</span>
         {% if c.heures_prevues %}<span class="small text-secondary">{{ c.heures_prevues|floatformat:"-1" }} h prévues</span>{% endif %}
-        <span class="pill {% if c.nb_faits == c.nb_total and c.nb_total %}pill-succes{% elif c.nb_faits %}pill-accent{% endif %}">{{ c.nb_faits }} / {{ c.nb_total }}</span>
+        <span class="pill {% if c.nb_faits == c.nb_total and c.nb_total %}pill-succes{% elif c.nb_faits %}pill-accent{% endif %}">{{ c.nb_faits }} / {{ c.nb_total }}</span>{% if c.nb_en_cours %}<span class="pill pill-accent" title="Contenus commencés, pas encore terminés"><i class="bi bi-arrow-repeat"></i> {{ c.nb_en_cours }}</span>{% endif %}
       </summary>
       <ul class="contenus liste-contenus">
         {% for x in c.contenus %}
-          <li class="contenu-plan{% if x.etat == 'fait' %} fait{% elif x.etat == 'attente' %} attente{% endif %}">
-            <i class="bi {% if x.etat == 'fait' %}bi-check2-circle{% elif x.etat == 'attente' %}bi-hourglass-split{% else %}bi-circle{% endif %}"></i>
+          <li class="contenu-plan{% if x.etat == 'fait' %} fait{% elif x.etat == 'attente' %} attente{% elif x.etat == 'en_cours' %} en-cours{% endif %}">
+            <i class="bi {% if x.etat == 'fait' %}bi-check2-circle{% elif x.etat == 'attente' %}bi-hourglass-split{% elif x.etat == 'en_cours' %}bi-arrow-repeat{% else %}bi-circle{% endif %}"></i>
             {{ x.e.texte }}
-            {% if x.etat == 'fait' %}<span class="small"> · dispensé le {{ x.seance.date|date:"d/m/Y" }}, validé par {{ x.seance.validee_par.prenom }} {{ x.seance.validee_par.nom }}</span>
-            {% elif x.etat == 'attente' %}<span class="small"> · {{ x.seance.date|date:"d/m/Y" }}, en attente du délégué</span>{% endif %}
+            {% if x.etat == 'fait' %}<span class="small"> · {% if x.debut and x.debut != x.seance.date %}dispensé du {{ x.debut|date:"d/m/Y" }} au {{ x.seance.date|date:"d/m/Y" }}{% else %}dispensé le {{ x.seance.date|date:"d/m/Y" }}{% endif %}, validé par {{ x.seance.validee_par.prenom }} {{ x.seance.validee_par.nom }}</span>
+            {% elif x.etat == 'attente' %}<span class="small"> · {% if x.debut %}commencé le {{ x.debut|date:"d/m/Y" }} · {% endif %}{{ x.seance.date|date:"d/m/Y" }}, en attente du délégué</span>
+            {% elif x.etat == 'en_cours' %}<span class="small"> · commencé le {{ x.debut|date:"d/m/Y" }}, pas encore terminé</span>{% endif %}
           </li>
         {% endfor %}
       </ul>

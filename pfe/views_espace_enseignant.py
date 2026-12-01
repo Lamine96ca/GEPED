@@ -340,18 +340,15 @@ def _chapitres(plan):
     """Chapitres du plan avec leurs contenus et, pour chaque contenu, son état (dispensé et validé, en attente)."""
     if plan is None:
         return []
-    etat = {}
-    for s in plan.seances.prefetch_related('elements').select_related('validee_par').order_by('date', 'pk'):
-        for e in s.elements.all():
-            if s.statut == SeanceCours.VALIDEE:
-                etat[e.pk] = ('fait', s)
-            elif etat.get(e.pk, ('',))[0] != 'fait':
-                etat[e.pk] = ('attente', s)
+    etats = plan.etats_contenus()
     chapitres = list(plan.parties.prefetch_related('elements'))
     for c in chapitres:
-        c.contenus = [{'e': e, 'etat': etat.get(e.pk, ('', None))[0], 'seance': etat.get(e.pk, ('', None))[1]}
-                      for e in c.elements.all()]
+        c.contenus = []
+        for e in c.elements.all():
+            etat, seance, debut = etats.get(e.pk, ('', None, None))
+            c.contenus.append({'e': e, 'etat': etat, 'seance': seance, 'debut': debut})
         c.nb_faits = sum(1 for x in c.contenus if x['etat'] == 'fait')
+        c.nb_en_cours = sum(1 for x in c.contenus if x['etat'] == 'en_cours')
         c.nb_total = len(c.contenus)
         c.lignes = '\n'.join(x['e'].texte for x in c.contenus)
         c.pct = round(100 * c.nb_faits / c.nb_total) if c.nb_total else 0
@@ -362,15 +359,12 @@ def _seances_du_plan(plan):
     if plan is None:
         return []
     seances = list(plan.seances.select_related('validee_par', 'enseignant', 'matiere')
-                   .prefetch_related('elements__partie', 'reajustements__par'))
+                   .prefetch_related('elements__partie', 'elements_a_suivre', 'reajustements__par'))
     for s in seances:
         s.type_court = SeanceCours.COURTS.get(s.type, s.type)
         s.duree_txt = heures.fmt(s.duree) if s.duree is not None else '—'
         s.reajustement = next(iter(s.reajustements.all()), None)
-        par_chapitre = {}
-        for e in s.elements.all():
-            par_chapitre.setdefault(e.partie, []).append(e)
-        s.par_chapitre = sorted(par_chapitre.items(), key=lambda kv: (kv[0].ordre, kv[0].pk))
+        s.par_chapitre = plans_cours.contenus_par_chapitre(s)
     return seances
 
 
@@ -453,6 +447,7 @@ def plan_cours(request, pk):
     for c in chapitres:                                         # après une erreur : on garde ce qui était coché
         for x in c.contenus:
             x['coche'] = str(x['e'].pk) in coches
+            x['a_suivre'] = x['coche'] and request.POST.get(f"fin_{x['e'].pk}") == 'suivre'
         c.ouvert = any(x['coche'] for x in c.contenus)
     return render(request, 'pfe/plan_cours.html', {
         'matiere': matiere, 'plan': plan, 'chapitres': chapitres, 'seances': _seances_du_plan(plan),
@@ -469,10 +464,14 @@ def _declarer(request, plan, erreurs):
         raise PermissionDenied("Le plan doit d'abord être approuvé par le chef de département.")
     ids = {int(x) for x in request.POST.getlist('elements') if x.isdigit()}
     elements = list(ElementPlan.objects.filter(pk__in=ids, partie__plan=plan))
-    # Contenu déjà signé par l'enseignant et validé par un délégué : verrouillé (il ne se rouvre que si la Direction
-    # des Études réajuste ce cours : le cours n'est alors plus « validé »)
-    valides = set(plan.seances.filter(statut=SeanceCours.VALIDEE).values_list('elements__pk', flat=True))
-    verrouilles = [e for e in elements if e.pk in valides]
+    # Contenu étalé sur plusieurs cours (sans limite de jours) : « Suivre » tant qu'il n'est pas fini, « Terminer »
+    # (par défaut) le jour où il l'est
+    a_suivre = [e for e in elements if request.POST.get(f'fin_{e.pk}') == 'suivre']
+    # Contenu terminé, signé par l'enseignant et validé par un délégué : verrouillé (il ne se rouvre que si la
+    # Direction des Études réajuste ce cours : le cours n'est alors plus « validé »). Un contenu « à suivre » reste
+    # ouvert : il se coche de nouveau aux cours suivants.
+    etats = plan.etats_contenus()
+    verrouilles = [e for e in elements if etats.get(e.pk, ('',))[0] == 'fait']
     if verrouilles:
         erreurs.append("Déjà validé(s) par un délégué, donc verrouillé(s) : "
                        + ' ; '.join(e.texte[:60] for e in verrouilles) + '.')
@@ -505,9 +504,12 @@ def _declarer(request, plan, erreurs):
         s.heure_arrivee, s.heure_depart = plans_cours.horaire_prevu(s)   # proposées au délégué, qui les ajuste
         s.save()
         s.elements.set(elements)
+        s.elements_a_suivre.set(a_suivre)
         plans_cours.enregistrer_signature(s, 'signature_enseignant', png, 'enseignant')
         s.save(update_fields=['signature_enseignant'])
-    messages.success(request, f"Cours du {jour:%d/%m/%Y} signé ({len(elements)} contenu(s)).")
+    termines = len(elements) - len(a_suivre)
+    messages.success(request, f"Cours du {jour:%d/%m/%Y} signé : {termines} contenu(s) terminé(s)"
+                              + (f", {len(a_suivre)} à suivre." if a_suivre else "."))
     _envoyer(request, s)
     return redirect(f"{reverse('plan_cours', args=[plan.matiere_id])}#cours")
 
@@ -647,10 +649,7 @@ def valider_cours(request, seance, etudiant):
 
 
 def _seances_du_plan_une(seance):
-    par_chapitre = {}
-    for e in seance.elements.select_related('partie'):
-        par_chapitre.setdefault(e.partie, []).append(e)
-    return sorted(par_chapitre.items(), key=lambda kv: (kv[0].ordre, kv[0].pk))
+    return plans_cours.contenus_par_chapitre(seance)
 
 
 # ------------------------------------------------------------------ suivi : chef de département, directeur, scolarité

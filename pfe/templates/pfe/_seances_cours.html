@@ -7,7 +7,7 @@
       <tr id="cours-{{ s.pk }}" style="cursor:default"{% if s.statut == 'validee' %} class="table-success"{% elif s.expiree %} class="table-danger"{% endif %}>
         <td class="text-nowrap">{{ s.date|date:"d/m/Y" }}</td>
         <td><span class="pill">{{ s.type_court }}</span></td>
-        <td style="white-space:normal" class="small">{% for chap, els in s.par_chapitre %}<div><strong style="color:var(--encre)">{{ chap.titre|truncatechars:60 }}</strong> : {% for e in els %}{{ e.texte|truncatechars:80 }}{% if not forloop.last %} ; {% endif %}{% endfor %}</div>{% endfor %}</td>
+        <td style="white-space:normal" class="small">{% for chap, els in s.par_chapitre %}<div><strong style="color:var(--encre)">{{ chap.titre|truncatechars:60 }}</strong> : {% for e in els %}{{ e.texte|truncatechars:80 }}{% if e.a_suivre %} <em class="text-secondary">(à suivre)</em>{% endif %}{% if not forloop.last %} ; {% endif %}{% endfor %}</div>{% endfor %}</td>
         <td class="text-nowrap">{% if s.heure_arrivee %}{{ s.heure_arrivee|time:"H:i" }} – {{ s.heure_depart|time:"H:i" }}{% else %}—{% endif %}
           {% if s.reajustement %}<div class="small text-secondary" title="{{ s.reajustement.motif }}"><i class="bi bi-arrow-repeat"></i> réajusté le {{ s.reajustement.le|date:"d/m" }}</div>{% endif %}</td>
         <td class="text-end">{{ s.duree_txt }}</td>

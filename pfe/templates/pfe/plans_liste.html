@@ -26,7 +26,7 @@
           <td class="small">{{ p.matiere.filiere.nom }}<div class="text-secondary">{{ p.matiere.licence.nom }}</div></td>
           <td class="small">{{ p.enseignant.civilite|default:"" }} {{ p.enseignant.prenom }} {{ p.enseignant.nom }}</td>
           <td><span class="pill {% if p.statut == 'approuve' %}pill-succes{% elif p.statut == 'soumis' %}pill-accent{% elif p.statut == 'refuse' %}pill-danger{% else %}pill-attention{% endif %}">{{ p.get_statut_display }}</span></td>
-          <td>{% if p.statut == 'approuve' %}<div class="barre-part"><span style="width:{{ a.pct }}%"></span></div><div class="small text-secondary">{{ a.confirmees }}/{{ a.total }} contenu{{ a.total|pluralize }} dispensé{{ a.confirmees|pluralize }} · {{ a.pct }} %{% if a.attente %} · {{ a.attente }} cours en attente{% endif %}</div>{% else %}<span class="small text-secondary">{{ a.total }} contenu{{ a.total|pluralize }}</span>{% endif %}</td>
+          <td>{% if p.statut == 'approuve' %}<div class="barre-part"><span style="width:{{ a.pct }}%"></span></div><div class="small text-secondary">{{ a.confirmees }}/{{ a.total }} contenu{{ a.total|pluralize }} dispensé{{ a.confirmees|pluralize }} · {{ a.pct }} %{% if a.en_cours %} · {{ a.en_cours }} en cours{% endif %}{% if a.attente %} · {{ a.attente }} cours en attente{% endif %}</div>{% else %}<span class="small text-secondary">{{ a.total }} contenu{{ a.total|pluralize }}</span>{% endif %}</td>
           <td class="text-end"><a class="btn btn-sm {% if l.decide and p.statut == 'soumis' %}btn-primary{% else %}btn-light{% endif %}" href="{% url 'plan_detail' p.pk %}">{% if l.decide and p.statut == 'soumis' %}Examiner{% else %}Ouvrir{% endif %}</a></td>
         </tr>
         {% endwith %}

@@ -72,7 +72,7 @@
     <div class="card carte-gped mb-3">
       <div class="card-body">
         <div class="entete-carte"><span class="icone-carte"><i class="bi bi-graph-up-arrow"></i></span>
-          <div><h3>Avancement : {{ avancement.confirmees }} / {{ avancement.total }} contenu{{ avancement.total|pluralize }} dispensé{{ avancement.confirmees|pluralize }} ({{ avancement.pct }} %)</h3>
+          <div><h3>Avancement : {{ avancement.confirmees }} / {{ avancement.total }} contenu{{ avancement.total|pluralize }} terminé{{ avancement.confirmees|pluralize }} ({{ avancement.pct }} %){% if avancement.en_cours %} · {{ avancement.en_cours }} en cours{% endif %}</h3>
             <p>Approuvé le {{ plan.decide_le|date:"d/m/Y" }}{% if plan.decide_par %} par {{ plan.decide_par.get_full_name|default:plan.decide_par.username }}{% endif %}. Après chaque cours : ouvrez le chapitre, cochez les contenus dispensés, choisissez le type et signez. Un délégué valide dans les {{ delai }} h avec vos heures d'arrivée et de départ.{% if avancement.attente %} <strong>{{ avancement.attente }} cours en attente.</strong>{% endif %}</p></div></div>
         <div class="barre-part"><span style="width:{{ avancement.pct }}%"></span></div>
         <div class="small mt-2">{% if delegues %}<i class="bi bi-people"></i> Délégués : {% for d in delegues %}<strong>{{ d.etudiant.prenom }} {{ d.etudiant.nom }}</strong>{% if not d.etudiant.email %} (sans e-mail){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
@@ -98,24 +98,33 @@
         <input type="hidden" name="action" value="declarer">
         <div class="card-body">
           <div class="entete-carte"><span class="icone-carte"><i class="bi bi-journal-check"></i></span>
-            <div><h3>Déclarer un cours dispensé</h3><p>Ouvrez le chapitre, cochez ce que vous avez fait. Un contenu signé par vous et validé par un délégué reste coché et verrouillé <i class="bi bi-lock"></i> ; il ne se rouvre que si la Direction des Études réajuste ce cours.</p></div></div>
+            <div><h3>Déclarer un cours dispensé</h3><p>Ouvrez le chapitre, cochez ce que vous avez fait. Un contenu terminé, signé par vous et validé par un délégué, reste coché et verrouillé <i class="bi bi-lock"></i> ; il ne se rouvre que si la Direction des Études réajuste ce cours.</p>
+              <p class="mt-1"><i class="bi bi-arrow-repeat"></i> <strong>Contenu sur plusieurs jours :</strong> pour chaque contenu coché, choisissez <strong>« Suivre »</strong> tant qu'il n'est pas fini : il reste ouvert et se coche de nouveau aux cours suivants, sans limite de jours. Le jour où il est fini, laissez <strong>« Terminer »</strong> (choix par défaut).</p></div></div>
           <div class="chapitres-plan mb-3">
             {% for c in chapitres %}
               <details class="chapitre-plan"{% if c.ouvert %} open{% endif %}>
                 <summary>
                   <span class="titre">{{ forloop.counter }}. {{ c.titre }}</span>
                   {% if c.heures_prevues %}<span class="small text-secondary">{{ c.heures_prevues|floatformat:"-1" }} h prévues</span>{% endif %}
+                  {% if c.nb_en_cours %}<span class="pill pill-accent" title="Contenus commencés, pas encore terminés"><i class="bi bi-arrow-repeat"></i> {{ c.nb_en_cours }}</span>{% endif %}
                   <span class="pill {% if c.nb_faits == c.nb_total and c.nb_total %}pill-succes{% elif c.nb_faits %}pill-accent{% endif %}">{{ c.nb_faits }} / {{ c.nb_total }}</span>
                 </summary>
                 <div class="contenus">
                   <label class="form-check small text-secondary mb-1"><input type="checkbox" class="form-check-input" data-tout-cocher> <span class="form-check-label">Tout le chapitre</span></label>
                   {% for x in c.contenus %}
-                    <label class="form-check contenu-plan{% if x.etat == 'fait' %} fait{% elif x.etat == 'attente' %} attente{% endif %}">
-                      {% if x.etat == 'fait' %}<input type="checkbox" class="form-check-input" checked disabled aria-label="Contenu validé, verrouillé">{% else %}<input type="checkbox" class="form-check-input" name="elements" value="{{ x.e.pk }}"{% if x.coche %} checked{% endif %}>{% endif %}
-                      <span class="form-check-label">{{ x.e.texte }}
-                        {% if x.etat == 'fait' %}<span class="small"> · <i class="bi bi-lock"></i> validé le {{ x.seance.date|date:"d/m" }} ({{ x.seance.validee_par.prenom }} {{ x.seance.validee_par.nom }})</span>
-                        {% elif x.etat == 'attente' %}<span class="small"> · <i class="bi bi-hourglass-split"></i> {{ x.seance.date|date:"d/m" }}, en attente du délégué</span>{% endif %}</span>
-                    </label>
+                    <div class="contenu-plan contenu-declarer{% if x.etat == 'fait' %} fait{% elif x.etat == 'attente' %} attente{% elif x.etat == 'en_cours' %} en-cours{% endif %}{% if x.coche %} coche{% endif %}">
+                      <label class="form-check mb-0">
+                        {% if x.etat == 'fait' %}<input type="checkbox" class="form-check-input" checked disabled aria-label="Contenu validé, verrouillé">{% else %}<input type="checkbox" class="form-check-input" name="elements" value="{{ x.e.pk }}"{% if x.coche %} checked{% endif %} data-contenu>{% endif %}
+                        <span class="form-check-label">{{ x.e.texte }}
+                          {% if x.etat == 'fait' %}<span class="small"> · <i class="bi bi-lock"></i> {% if x.debut and x.debut != x.seance.date %}du {{ x.debut|date:"d/m" }} au {{ x.seance.date|date:"d/m" }}{% else %}validé le {{ x.seance.date|date:"d/m" }}{% endif %} ({{ x.seance.validee_par.prenom }} {{ x.seance.validee_par.nom }})</span>
+                          {% elif x.etat == 'attente' %}<span class="small"> · <i class="bi bi-hourglass-split"></i> {% if x.debut %}commencé le {{ x.debut|date:"d/m" }} · {% endif %}{{ x.seance.date|date:"d/m" }}, en attente du délégué</span>
+                          {% elif x.etat == 'en_cours' %}<span class="small"> · <i class="bi bi-arrow-repeat"></i> commencé le {{ x.debut|date:"d/m" }}, à suivre</span>{% endif %}</span>
+                      </label>
+                      {% if x.etat != 'fait' %}<span class="suite-contenu" role="radiogroup" aria-label="Contenu : à suivre ou terminé">
+                        <label title="Pas fini aujourd'hui : le contenu reste ouvert pour les cours suivants"><input type="radio" name="fin_{{ x.e.pk }}" value="suivre"{% if x.a_suivre %} checked{% endif %}><i class="bi bi-arrow-repeat"></i> Suivre</label>
+                        <label title="Contenu fini : il sera verrouillé après la validation du délégué"><input type="radio" name="fin_{{ x.e.pk }}" value="terminer"{% if not x.a_suivre %} checked{% endif %} data-terminer><i class="bi bi-check2"></i> Terminer</label>
+                      </span>{% endif %}
+                    </div>
                   {% endfor %}
                 </div>
               </details>
@@ -161,7 +170,17 @@
 <script>
 document.querySelectorAll('[data-tout-cocher]').forEach(function (c) {
   c.addEventListener('change', function () {
-    c.closest('.contenus').querySelectorAll('input[name="elements"]:not(:disabled)').forEach(function (x) { x.checked = c.checked; });
+    c.closest('.contenus').querySelectorAll('input[name="elements"]:not(:disabled)').forEach(function (x) {
+      x.checked = c.checked; x.dispatchEvent(new Event('change'));
+    });
+  });
+});
+// « Suivre / Terminer » ne s'affiche que pour un contenu coché ; décocher le contenu remet « Terminer »
+document.querySelectorAll('[data-contenu]').forEach(function (x) {
+  x.addEventListener('change', function () {
+    var ligne = x.closest('.contenu-declarer');
+    ligne.classList.toggle('coche', x.checked);
+    if (!x.checked) { var t = ligne.querySelector('[data-terminer]'); if (t) t.checked = true; }
   });
 });
 </script>{% endif %}

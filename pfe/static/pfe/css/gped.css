@@ -1073,6 +1073,24 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 .contenu-plan.fait { color: var(--discret); }
 .contenu-plan.fait i, .contenu-plan.fait .small { color: var(--succes); }
 .contenu-plan.attente .small, .contenu-plan.attente i { color: var(--attention); }
+.contenu-plan.en-cours .small, .contenu-plan.en-cours > i { color: var(--accent); }
+/* Déclaration d'un cours : « Suivre / Terminer » (contenu sur plusieurs jours) à droite, seulement quand le contenu est coché */
+.contenu-declarer { display: flex; align-items: flex-start; gap: .5rem; }
+.contenu-declarer > .form-check { flex: 1; min-width: 0; }
+.suite-contenu { display: none; flex: none; border: 1px solid var(--bord); border-radius: 999px; overflow: hidden; font-size: .8rem; }
+.suite-contenu label { display: inline-flex; align-items: center; gap: .25rem; padding: .15rem .6rem; cursor: pointer;
+  color: var(--discret); white-space: nowrap; }
+.suite-contenu label + label { border-left: 1px solid var(--bord); }
+.suite-contenu input { position: absolute; opacity: 0; pointer-events: none; }
+.suite-contenu label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.suite-contenu label:has(input[value="suivre"]:checked) { color: var(--attention); background: var(--attention-doux); font-weight: 600; }
+.suite-contenu label:has(input[value="terminer"]:checked) { color: var(--succes); background: var(--succes-doux); font-weight: 600; }
+.contenu-declarer.coche .suite-contenu { display: inline-flex; }
+@media (max-width: 575.98px) {                      /* téléphone : le choix passe sous le contenu */
+  .contenu-declarer { flex-wrap: wrap; row-gap: .2rem; }
+  .contenu-declarer > .form-check { flex-basis: 100%; }
+  .contenu-declarer .suite-contenu { margin: 0 0 .35rem 1.5rem; }
+}
 
 /* Heures : barres « prévu » (jaune foncé, emploi du temps) et « fait » (vert, réellement enseigné) */
 :root { --heures-prevu: #D9A400; --heures-prevu-doux: #fdf4d9; --heures-prevu-encre: #7a5c00;
