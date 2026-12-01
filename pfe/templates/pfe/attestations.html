@@ -144,7 +144,7 @@
       <div class="alert alert-success d-flex flex-wrap align-items-center gap-2">
         <i class="bi bi-check-circle-fill"></i>
         <span class="me-auto">Attestation n° <strong>{{ imprimer.num_ref }}</strong> prête : {{ imprimer.etudiant.prenom }} {{ imprimer.etudiant.nom }}, {% if type_url == 'soutenance' %}soutenance {{ imprimer.cycle }}{% else %}{{ imprimer.licence }}{% endif %} ({{ imprimer.session }}).</span>
-        <a class="btn btn-sm btn-primary" target="_blank" href="{% url 'attestation_pdf' imprimer.pk %}{% if forcer %}?forcer=1{% endif %}"><i class="bi bi-printer"></i> Imprimer{% if type_url == 'fin-etudes' %} (sans cachet ni signature){% endif %}</a>
+        <a class="btn btn-sm btn-primary" target="_blank" href="{% url 'attestation_pdf' imprimer.pk %}{% if forcer %}?forcer=1{% endif %}"><i class="bi bi-printer"></i> Imprimer</a>
         {% if type_url == 'fin-etudes' and user.is_superuser %}
           <a class="btn btn-sm btn-or-plein" target="_blank" href="{% url 'attestation_pdf' imprimer.pk %}?signature=1{% if forcer %}&amp;forcer=1{% endif %}"><i class="bi bi-pen"></i> Avec cachet et signature</a>
         {% endif %}
@@ -180,7 +180,7 @@
               <td>{{ a.session|default:"—" }}</td>
               <td class="text-end text-nowrap">
                 <a class="btn btn-sm btn-primary" target="_blank" href="{% url 'attestation_pdf' a.pk %}"
-                   title="Imprimer{% if type_url == 'fin-etudes' %} sans cachet ni signature{% endif %}"><i class="bi bi-printer"></i></a>
+                   title="Imprimer"><i class="bi bi-printer"></i></a>
                 {% if type_url == 'fin-etudes' and user.is_superuser %}
                   <a class="btn btn-sm btn-or-plein" target="_blank" href="{% url 'attestation_pdf' a.pk %}?signature=1"
                      title="Imprimer avec cachet et signature"><i class="bi bi-pen"></i></a>
