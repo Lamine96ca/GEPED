@@ -1048,6 +1048,9 @@ def attestations(request, type_url='inscription'):
                                                          origine.filiere_id if origine else None)
             if form.is_valid() and not exclusions_form:
                 attestation = form.save(session_actuelle=liste.session_par_defaut())
+                if getattr(form, 'sans_resultat', None):
+                    messages.info(request, "Moyenne et mention non imprimées sur l'attestation : "
+                                           f"{form.sans_resultat}.")
                 if getattr(form, 'manquants', None):
                     messages.warning(request, "Informations absentes de la fiche de l'étudiant, imprimées « — » : "
                                               f"{', '.join(form.manquants)}. Complétez la fiche puis réimprimez.")

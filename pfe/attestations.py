@@ -382,6 +382,57 @@ def _cours_suivis(attestation):
             else f"de la <b>{_echap(niveau_reel(lic))}</b>")
 
 
+def resultat_a_imprimer(attestation):
+    """
+    Moyenne et mention d'une attestation de niveau (résultat de l'ANNÉE : programme, session, licence) ou de
+    fin d'études (résultat du CYCLE dans le programme : moyenne générale), calculées par pfe/notes.py.
+    Seulement si l'année (pour la fin d'études : la dernière année du cycle) est délibérée : délibération
+    enregistrée pour chacun de ses semestres, ou année universitaire écoulée (même règle que les notes).
+    Renvoie (valeurs, '') ou (None, raison). Pas de rang (choix de l'établissement).
+    """
+    from . import notes
+    from .models import Matiere, Resultat
+    a = attestation
+    if a.type not in (Attestation.NIVEAU, Attestation.FIN_ETUDES) or not (a.etudiant_id and a.session_id):
+        return None, ''
+    matieres = list(Matiere.objects.filter(filiere_id=a.filiere_id, session_id=a.session_id, licence_id=a.licence_id))
+    if not notes.session_ecoulee(a.session):
+        cles = {(m.filiere_id, m.session_id, m.semestre_id) for m in matieres}
+        if not cles or notes.semestres_delibres(matieres) != cles:
+            return None, f"{a.licence} ({a.session}) n'est pas encore délibérée"
+    notes.recalculer([a.etudiant_id])                       # résultats à jour avant de les figer
+    if a.type == Attestation.NIVEAU:
+        r = Resultat.objects.filter(niveau=Resultat.ANNEE, etudiant_id=a.etudiant_id, filiere_id=a.filiere_id,
+                                    session_id=a.session_id, licence_id=a.licence_id).first()
+    else:
+        r = (Resultat.objects.filter(niveau=Resultat.CYCLE, etudiant_id=a.etudiant_id, filiere_id=a.filiere_id,
+                                     cycle=a.cycle).order_by('-session__annee').first())
+    moyenne = None if r is None else r.moyenne_generale if r.moyenne_generale is not None else r.moyenne
+    if moyenne is None:
+        return None, "aucun résultat calculé pour cet étudiant"
+    return {'moyenne': moyenne, 'mention': r.mention or ''}, ''
+
+
+def figer_resultat(attestation):
+    """Copie sur l'attestation (sans l'enregistrer) le résultat à imprimer ; renvoie la raison s'il n'y en a pas."""
+    valeurs, raison = resultat_a_imprimer(attestation)
+    valeurs = valeurs or {'moyenne': None, 'mention': ''}
+    for champ, v in valeurs.items():
+        setattr(attestation, champ, v)
+    return raison
+
+
+def phrase_resultat(attestation, quelle='annuelle'):
+    """« , avec une moyenne annuelle de 7,25/10, mention Bien » (ou '')."""
+    a = attestation
+    if a.moyenne is None:
+        return ''
+    morceaux = [f"avec une moyenne {quelle} de <b>{a.moyenne:.2f}/10</b>".replace('.', ',')]
+    if a.mention:
+        morceaux.append(f"mention <b>{_echap(a.mention)}</b>")
+    return ', ' + ', '.join(morceaux)
+
+
 def contenu_niveau(attestation):
     """Cours suivis (semestres de la licence, année du Master) dans une année universitaire."""
     e = attestation.etudiant
@@ -390,7 +441,8 @@ def contenu_niveau(attestation):
     texte = (
         f"Je soussigné, atteste que l’étudiant·e : <b>{_echap(e.prenom.upper())} {_echap(e.nom.upper())}</b>, "
         f"Matricule : <b>{_echap(e.matricule or '—')}</b>{departement}, a suivi les cours théoriques et "
-        f"pratiques {_cours_suivis(attestation)} au compte de l'année universitaire <b>{_echap(attestation.session.annee)}</b>."
+        f"pratiques {_cours_suivis(attestation)} au compte de l'année universitaire <b>{_echap(attestation.session.annee)}</b>"
+        f"{phrase_resultat(attestation, 'annuelle')}."
     )
     fin = "En foi de quoi, la présente attestation lui est délivrée pour servir et valoir ce que de droit."
     return "ATTESTATION DE NIVEAU", [texte, fin]
@@ -445,7 +497,8 @@ def contenu_fin_etudes(attestation):
         f"Je soussigné {_echap(_signataire(attestation).nom)},  {_echap(_signataire(attestation).fonction)} ,  atteste  que M ou Mme :  "
         f"<b>{_echap(e.prenom.upper())} {_echap(e.nom.upper())}</b>, Matricule : <b>{_echap(e.matricule or '—')}</b>, "
         f"INE : <b>{_echap(e.ine or '—')}</b>{departement}, a effectivement suivi et validé tous les cours "
-        f"théoriques et pratiques {('du <b>' + _echap(cycle) + '</b> ') if cycle else ''}de notre institution."
+        f"théoriques et pratiques {('du <b>' + _echap(cycle) + '</b> ') if cycle else ''}de notre institution"
+        f"{phrase_resultat(attestation, 'générale')}."
     )
     fin = "En foi de quoi, la présente attestation lui est délivrée pour servir et valoir ce que de droit."
     return "ATTESTATION DE FIN D'ETUDES SUPERIEURES", [texte, fin]
@@ -563,6 +616,7 @@ def infos_publiques(attestation):
             infos.append(('Programme', _programme_reel(attestation.filiere)))
         if attestation.cycle:
             infos.append(('Cycle validé', libelle_cycle(attestation.cycle, 'texte')))
+        infos += _infos_resultat(attestation, 'Moyenne générale')
     elif attestation.type == Attestation.SOUTENANCE:
         from .attestation_soutenance import soutenance_de
         s = soutenance_de(attestation)
@@ -586,4 +640,17 @@ def infos_publiques(attestation):
             infos.append(('Programme', _programme_reel(attestation.filiere)))
         if attestation.session:
             infos.append(('Année universitaire', attestation.session.annee))
+        if attestation.type == Attestation.NIVEAU:
+            infos += _infos_resultat(attestation, 'Moyenne annuelle')
+    return infos
+
+
+def _infos_resultat(attestation, libelle):
+    """Moyenne et mention imprimées sur l'attestation (page publique du QR code)."""
+    a = attestation
+    if a.moyenne is None:
+        return []
+    infos = [(libelle, f"{a.moyenne:.2f}/10".replace('.', ','))]
+    if a.mention:
+        infos.append(('Mention', a.mention))
     return infos

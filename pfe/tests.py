@@ -349,6 +349,15 @@ class GpedTests(TestCase):
         notes[systemes].rattrapage = 6
         notes[systemes].calculer()
         notes[systemes].save()
+        # Un camarade de la même classe (aucun rang n'est imprimé)
+        from .notes import recalculer
+        e1 = Etudiant.objects.get(matricule='M1')
+        Inscription.objects.create(etudiant=e1, session=self.s2425, licence=self.l2, filiere=self.info)
+        for m in (reseaux, systemes):
+            n = Note.objects.create(etudiant=e1, matiere=m, moyenne=9, moyenne_deposee=True)
+            n.calculer()
+            n.save()
+        recalculer([e1.pk])
         r = self.client.post(url, {'matricule': 'M0', 'licence': self.l2.pk})
         a = Attestation.objects.get(type=Attestation.NIVEAU)
         self.assertRedirects(r, f'{url}?imprimer={a.pk}', fetch_redirect_response=False)
@@ -360,6 +369,11 @@ class GpedTests(TestCase):
         for attendu in ('Je soussigné, atteste', '<b>P N0</b>', 'Matricule : <b>M0</b>', 'Programme : <b>Informatique</b>',
                         'cours théoriques et pratiques des Semestres <b>S3 et S4</b> (Licence 2)', '<b>2024-2025</b>'):
             self.assertIn(attendu, texte)
+        # Année écoulée (donc délibérée) : moyenne annuelle et mention figées sur l'attestation, pas de rang
+        self.assertEqual((a.moyenne, a.mention), (6.5, 'Assez bien'))
+        self.assertIn('<b>2024-2025</b>, avec une moyenne annuelle de <b>6,50/10</b>, mention <b>Assez bien</b>.',
+                      texte)
+        self.assertNotIn('rang', texte)
         self.assertEqual(self.client.get(reverse('attestation_pdf', args=[a.pk])).content[:4], b'%PDF')
 
         # Doublon de niveau refusé ; page publique de vérification
@@ -368,6 +382,20 @@ class GpedTests(TestCase):
         r = self.client.get(reverse('verifier_document', args=[a.code_verification]))
         self.assertContains(r, 'ATTESTATION DE NIVEAU')
         self.assertContains(r, 'Semestres S3 et S4 (Licence 2)')
+        self.assertContains(r, '6,50/10')
+        self.assertNotContains(r, 'Rang')
+
+        # Attestation délivrée avant l'ajout du résultat : la commande la complète (simulation d'abord : rien)
+        from io import StringIO
+        from django.core.management import call_command
+        Attestation.objects.filter(pk=a.pk).update(moyenne=None, mention='')
+        sortie = StringIO()
+        call_command('gped_resultats_attestations', '--simuler', stdout=sortie)
+        self.assertIn('1 attestation(s) seraient complétées', sortie.getvalue())
+        self.assertIsNone(Attestation.objects.get(pk=a.pk).moyenne)
+        call_command('gped_resultats_attestations', stdout=StringIO())
+        a.refresh_from_db()
+        self.assertEqual((a.moyenne, a.mention), (6.5, 'Assez bien'))
 
     def test_attestation_fin_etudes_avec_cycle(self):
         from pfe.attestations import contenu_fin_etudes, placer_texte, titre_document
@@ -410,6 +438,10 @@ class GpedTests(TestCase):
         r = self.client.post(url, {'matricule': 'M0', 'cycle': ''})
         a = Attestation.objects.get(type=Attestation.FIN_ETUDES)
         self.assertRedirects(r, f'{url}?imprimer={a.pk}', fetch_redirect_response=False)
+        # Dernière année (2025-2026, en cours) pas encore délibérée : ni moyenne, ni mention, ni rang
+        self.assertIsNone(a.moyenne)
+        self.assertIn('2025-2026) n&#x27;est pas encore délibérée',
+                      self.client.get(f'{url}?imprimer={a.pk}').content.decode())
         self.assertEqual((a.cycle, a.filiere, a.session), ('Licence', self.info, self.session))
         self.assertTrue(a.num_ref.startswith('0001/ISTM/SC/'))
 
@@ -419,6 +451,17 @@ class GpedTests(TestCase):
                         'pratiques du <b>Premier cycle LMD (Licence)</b> de notre institution'):
             self.assertIn(attendu, texte)
         self.assertEqual(titre_document(a), "ATTESTATION DE FIN D'ETUDES SUPERIEURES (Premier cycle LMD)")
+        self.assertIn('de notre institution.', texte)
+        # Une fois la dernière année délibérée : moyenne générale du cycle et mention
+        from pfe.attestations import figer_resultat
+        from .models import Deliberation
+        for m in Matiere.objects.filter(filiere=a.filiere, session=a.session, licence=a.licence):
+            Deliberation.objects.create(filiere=m.filiere, session=m.session, semestre=m.semestre)
+        self.assertEqual(figer_resultat(a), '')
+        a.save()
+        self.assertEqual((a.moyenne, a.mention), (8.0, 'Très bien'))
+        self.assertIn('de notre institution, avec une moyenne générale de <b>8,00/10</b>, mention <b>Très bien</b>.',
+                      contenu_fin_etudes(a)[1][0])
         self.assertEqual(self.client.get(reverse('attestation_pdf', args=[a.pk])).content[:4], b'%PDF')
 
         # Un seul par cycle ; un autre cycle sans inscription est refusé

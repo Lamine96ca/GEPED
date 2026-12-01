@@ -276,6 +276,10 @@ class Attestation(models.Model):
     # un autre exemplaire est délivré par la scolarité)
     telechargee_par_etudiant_le = models.DateTimeField(null=True, blank=True, editable=False,
                                                        verbose_name="Téléchargée par l'étudiant le")
+    # Attestations de niveau (année) et de fin d'études (cycle) : moyenne et mention FIGÉES à la délivrance (pfe/attestations.py,
+    # resultat_a_imprimer), seulement si l'année est délibérée ; vide sinon (rien n'est imprimé)
+    moyenne = models.FloatField('Moyenne (sur 10)', null=True, blank=True, editable=False)
+    mention = models.CharField('Mention', max_length=20, blank=True, default='', editable=False)
 
     # Suffixe du n° selon le type (l'orientation est en DG, les autres en SC, ou en SEA pour le Master).
     # Le NUMÉRO, lui, est continu pour tous : 0139/ISTM/SC/26, 0140/ISTM/DG/26, 0141/ISTM/SEA/26, etc.

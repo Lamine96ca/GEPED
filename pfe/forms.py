@@ -718,6 +718,15 @@ class AttestationNiveauForm(AttestationInscriptionForm):
                                  f"les matières.")
         return donnees
 
+    def save(self, session_actuelle=None, commit=True):
+        attestation = super().save(session_actuelle=session_actuelle, commit=False)
+        attestation.licence = self.inscription.licence
+        from .attestations import figer_resultat
+        self.sans_resultat = figer_resultat(attestation)     # moyenne et mention de l'année (si délibérée)
+        if commit:
+            attestation.save()
+        return attestation
+
 
 class AttestationOrientationForm(BootstrapMixin, forms.ModelForm):
     """
@@ -871,6 +880,8 @@ class AttestationFinEtudesForm(BootstrapMixin, forms.ModelForm):
         attestation.filiere = self.inscription.filiere
         if not attestation.pk:
             attestation.session_actuelle = session_actuelle
+        from .attestations import figer_resultat
+        self.sans_resultat = figer_resultat(attestation)     # moyenne générale et mention du cycle
         if commit:
             attestation.save()
         return attestation
