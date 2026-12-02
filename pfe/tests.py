@@ -5566,11 +5566,15 @@ class EspaceEnseignantTests(TestCase):
         self.assertContains(r, '08:15 – 10:00')
         self.assertContains(r, '1 h 45')
         self.assertContains(self.client.get(reverse('enseignant_heures')), '1 h 45 sur')
-        # Suivi : la scolarité voit le plan et les cours
-        self.connecter('scol')
+        # Suivi : le directeur du programme voit le plan et les cours ; plus la scolarité (ni menu, ni page)
+        self.connecter('info')
         r = self.client.get(reverse('plan_detail', args=[plan.pk]))
         self.assertContains(r, '2 contenus dispensés')
         self.assertContains(r, '08:15 – 10:00')
+        self.connecter('scol')
+        self.assertEqual(self.client.get(reverse('plan_detail', args=[plan.pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse('plans_liste')).status_code, 403)
+        self.assertNotContains(self.client.get(reverse('tableau_de_bord')), reverse('plans_liste'))
 
 
 class SuiviCoursTests(TestCase):
@@ -6124,16 +6128,18 @@ class SallesBatimentsTests(TestCase):
 
     def test_droits(self):
         from .models import Batiment
-        for login in ('dg', 'scol'):                                  # consultation
+        for login in ('dg',):                                         # consultation
             self.connecter(login)
             r = self.client.get(reverse('salles'))
             self.assertEqual(r.status_code, 200, login)
             self.assertNotContains(r, 'data-salle-nouvelle')
             self.assertEqual(self.client.post(reverse('batiment_enregistrer'), {'nom': 'X'}).status_code, 403, login)
             self.assertEqual(self.client.get(reverse('salles_importer')).status_code, 403, login)
-        for login in ('info', 'dep'):                                 # pas d'accès
+        for login in ('info', 'dep', 'scol'):                         # pas d'accès (scolarité : retiré de son espace)
             self.connecter(login)
             self.assertEqual(self.client.get(reverse('salles')).status_code, 403, login)
+        self.connecter('scol')
+        self.assertNotContains(self.client.get(reverse('tableau_de_bord')), reverse('salles'))
         self.assertFalse(Batiment.objects.exists())
 
 

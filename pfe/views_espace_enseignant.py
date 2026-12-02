@@ -670,7 +670,9 @@ def _seances_du_plan_une(seance):
 def _plans_visibles(profil):
     qs = PlanCours.objects.select_related('matiere__filiere', 'matiere__licence', 'matiere__semestre',
                                           'matiere__session', 'enseignant', 'decide_par')
-    if profil.est_scolarite or profil.est_direction or profil.superuser or profil.est_ciaq:
+    if not profil.voit_plans:                               # ex. la scolarité : plans retirés de son espace
+        return qs.none()
+    if profil.est_direction or profil.superuser or profil.est_ciaq:
         return qs
     return qs.filter(matiere__filiere_id__in=profil.programme_ids)
 
@@ -704,6 +706,8 @@ def plan_detail(request, pk):
         'matiere__filiere', 'matiere__licence', 'matiere__semestre', 'matiere__session', 'enseignant', 'decide_par'),
         pk=pk)
     proprietaire = profil.enseignant is not None and plan.enseignant_id == profil.enseignant.pk
+    if not proprietaire and not profil.voit_plans:
+        raise PermissionDenied("Plans de cours : réservé aux départements, aux programmes, à la Direction et à la CIAQ.")
     if not proprietaire and not _plans_visibles(profil).filter(pk=pk).exists():
         raise Http404
     if request.method == 'POST':

@@ -161,8 +161,9 @@ class Profil:
 
     @property
     def voit_plans(self):
-        """Plans de cours et avancement : ceux qui approuvent, la scolarité et la Direction (consultation)."""
-        return self.approuve_plans or self.est_scolarite or self.est_direction or self.est_ciaq
+        """Plans de cours et avancement : ceux qui approuvent, la Direction et la CIAQ (consultation) ; pas la
+        scolarité (retiré de son espace)."""
+        return self.approuve_plans or self.est_direction or self.est_ciaq
 
     @property
     def a_perimetre(self):
@@ -289,8 +290,8 @@ class Profil:
 
     @property
     def voit_salles(self):
-        """Salles et bâtiments en consultation : la Direction Générale et la scolarité."""
-        return self.gere_salles or self.est_direction or self.est_scolarite
+        """Salles et bâtiments en consultation : la Direction (plus la scolarité : retiré de son espace)."""
+        return self.gere_salles or self.est_direction
 
     @property
     def gere_emplois(self):
@@ -581,8 +582,8 @@ etudiants_lecture_requise = _exige('voit_etudiants', "Étudiants : réservé à 
 heures_lecture_requise = _exige('voit_heures', "Heures des enseignants : réservé à la CIAQ et à la Direction.")
 parametres_heures_requis = _exige('gere_parametres_heures', "Paramètres des heures : définis par la CIAQ.")
 reajustement_requis = _exige('reajuste_cours', "Réservé à la Direction des Études.")
-salles_lecture_requise = _exige('voit_salles', "Salles et bâtiments : réservé à la Direction des Études, à la "
-                                                 "Direction Générale et à la scolarité.")
+salles_lecture_requise = _exige('voit_salles', "Salles et bâtiments : réservé à la Direction des Études et à la "
+                                                 "Direction Générale.")
 salles_gestion_requise = _exige('gere_salles', "Gestion des salles et des bâtiments : réservée à la Direction "
                                                "Générale des Études.")
 emplois_lecture_requise = _exige('voit_emplois', "Emplois du temps : réservé au personnel concerné.")
@@ -597,7 +598,7 @@ saisie_notes_requise = _exige('saisit_notes', "Saisie des notes : réservée à 
 delegues_requis = _exige('designe_delegues', "Délégués de classe : désignés par le directeur du programme ou le chef "
                                              "de département.")
 plans_lecture_requise = _exige('voit_plans', "Plans de cours : réservé aux départements, aux programmes, à la "
-                                             "scolarité et à la Direction.")
+                                             "Direction et à la CIAQ.")
 suivi_notes_requis = _exige('voit_suivi_notes', "Réservé à la scolarité, à l'administrateur et à la Direction.")
 lecture_conges_requise = _exige('voit_conges', "Congés académiques : réservé à la scolarité et à la Direction.")
 chef_scolarite_requis = _exige('est_chef_scolarite', "Réservé au chef de la scolarité et à l'administrateur.")
