@@ -476,6 +476,48 @@ class GpedTests(TestCase):
         self.assertContains(r, 'Premier cycle LMD (Licence)')
         self.assertContains(r, 'DIHO0807698329')
 
+    def test_commande_annuler_import_p10_2022(self):
+        """Notes S6 de la P10 importées par erreur en 2022 - 2023 : la commande retire ces notes et inscriptions."""
+        import datetime
+        from io import StringIO
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+        from .models import Matiere, Note, Promotion, Semestre
+        gi = Service.objects.create(nom='Génie informatique', code='04', programme=True)
+        p10, p15 = Promotion.objects.create(nom='P10'), Promotion.objects.create(nom='P15')
+        s1617, s2223 = Session.objects.create(annee='2016 - 2017'), Session.objects.create(annee='2022 - 2023')
+        ancien, vrai_p15 = Etudiant.objects.get(matricule='M0'), Etudiant.objects.get(matricule='M1')
+        Inscription.objects.create(etudiant=ancien, session=s1617, licence=self.l3, filiere=gi, promotion=p10)
+        fausse = Inscription.objects.create(etudiant=ancien, session=s2223, licence=self.l3, filiere=gi, promotion=p15)
+        vraie = Inscription.objects.create(etudiant=vrai_p15, session=s2223, licence=self.l3, filiere=gi, promotion=p15)
+        Inscription.objects.filter(pk__in=[fausse.pk, vraie.pk]).update(date_inscription=datetime.date(2026, 10, 26))
+        sem = Semestre.objects.create(nom='Semestre 6', abrege='S6X', licence=self.l3)
+        m = Matiere.objects.create(nom='Windev', filiere=gi, semestre=sem, licence=self.l3, session=s2223, credit=6)
+        for e in (ancien, vrai_p15):
+            Note.objects.create(etudiant=e, matiere=m, moyenne=7, moyenne_deposee=True)
+        le_26 = datetime.datetime(2026, 10, 26, 23, 42, tzinfo=datetime.timezone.utc)
+        Note.objects.update(date_maj=le_26)
+
+        def lancer(*options):
+            sortie = StringIO()
+            call_command('gped_annuler_import_p10_2022', *options, stdout=sortie)
+            return sortie.getvalue()
+        # Simulation : rien ne change
+        self.assertIn('1 inscription(s) LICENCE 3 2022 - 2023 et 1 note(s) à supprimer', lancer('--simuler'))
+        self.assertEqual(Note.objects.count(), 2)
+        # Une note modifiée un autre jour : arrêt, rien n'est supprimé
+        Note.objects.filter(etudiant=ancien).update(date_maj=le_26 + datetime.timedelta(days=6))
+        with self.assertRaises(CommandError):
+            lancer()
+        self.assertTrue(Inscription.objects.filter(pk=fausse.pk).exists())
+        Note.objects.filter(etudiant=ancien).update(date_maj=le_26)
+        # Correction : seule l'inscription et la note de l'ancien P10 disparaissent ; le vrai P15 est intact
+        self.assertIn('Supprimé : 1 note(s) et 1 inscription(s)', lancer())
+        self.assertFalse(Inscription.objects.filter(pk=fausse.pk).exists())
+        self.assertTrue(Inscription.objects.filter(pk=vraie.pk).exists())
+        self.assertEqual(list(Note.objects.values_list('etudiant__matricule', flat=True)), ['M1'])
+        self.assertIn('Rien à corriger', lancer())
+
     def test_fin_etudes_cachet_signature_reserves_au_super_utilisateur(self):
         from .models import Attestation
         e = Etudiant.objects.get(matricule='M0')
