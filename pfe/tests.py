@@ -91,6 +91,19 @@ class GpedTests(TestCase):
         # un programme ne peut pas élargir son périmètre via les filtres
         self.assertEqual(self.donnees(programme=self.gc.id)['total'], 0)
 
+    def test_guide_du_directeur_de_master(self):
+        """Le directeur d'un Master a son guide ; les autres directeurs de programme gardent le leur."""
+        from .guides import public_du_profil
+        from .models import GuideUtilisation
+        from .roles import _calculer_profil
+        master = Service.objects.create(nom='MASTER EN ENERGIE', code='M03', programme=True, cycle='Master')
+        p = Personnel.objects.create(utilisateur=User.objects.create_user('directeur', password='x'), prenom='Awa',
+                                     nom='Bah', telephone='901', email='dir@t.local', fonc='Directeur', chef=True)
+        p.service.add(master)
+        self.assertEqual(public_du_profil(_calculer_profil(p.utilisateur)), GuideUtilisation.MASTER)
+        self.assertEqual(public_du_profil(_calculer_profil(User.objects.get(username='info'))),
+                         GuideUtilisation.DIRECTEUR)
+
     def test_recherche_des_fonctionnalites_selon_les_droits(self):
         """Chacun ne trouve que ce qu'il peut ouvrir : tout ce qui est proposé s'ouvre, le reste est refusé."""
         from .fonctionnalites import CATALOGUE
@@ -6053,6 +6066,15 @@ class SuiviCoursTests(TestCase):
         # Les heures des enseignants restent par semaine type (pas de « toute l'année »)
         self.assertEqual(self.client.get(url, {'vue': 'heures', 'periode': 'annee'}).context['sel']['periode'],
                          'impair')
+
+    def test_guide_de_la_ciaq(self):
+        """La CIAQ a son propre guide d'utilisation ; la Direction des Études garde le sien."""
+        from .guides import public_du_profil
+        from .models import GuideUtilisation
+        from .roles import _calculer_profil
+        self.assertIn(GuideUtilisation.CIAQ, dict(GuideUtilisation.PUBLICS))
+        self.assertEqual(public_du_profil(_calculer_profil(User.objects.get(username='ciaq'))), GuideUtilisation.CIAQ)
+        self.assertEqual(public_du_profil(_calculer_profil(User.objects.get(username='dge'))), GuideUtilisation.DGE)
 
     def test_ciaq_consulte_et_definit_les_parametres(self):
         from .models import ParametresHeures

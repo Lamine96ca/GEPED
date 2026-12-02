@@ -26,12 +26,16 @@ def public_du_profil(profil, espace_enseignant=False):
         return GuideUtilisation.ENSEIGNANT
     if profil.est_scolarite:
         return GuideUtilisation.SCOLARITE
+    if profil.masters_diriges:                  # directeur d'un Master : il gère aussi ses étudiants
+        return GuideUtilisation.MASTER
     if profil.est_chef_departement:
         return GuideUtilisation.CHEF_DEPARTEMENT
     if profil.role == 'programme':
         return GuideUtilisation.DIRECTEUR
     if profil.est_direction:                    # Direction Générale et Direction Générale des Études
         return GuideUtilisation.DGE
+    if profil.est_ciaq:
+        return GuideUtilisation.CIAQ
     return ''
 
 
