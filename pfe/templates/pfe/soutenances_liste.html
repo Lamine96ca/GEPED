@@ -12,6 +12,7 @@
   {% endif %}
 {% endblock %}
 {% block contenu %}
+{% include 'pfe/_onglets.html' %}
 <div class="card carte-gped liste">
   {% include 'pfe/_filtres_soutenances.html' with avec_recherche=True %}
   <div class="px-4 pt-3 small text-secondary"><i class="bi bi-mortarboard text-primary"></i> {{ page.paginator.count|intcomma }} soutenance{{ page.paginator.count|pluralize }}</div>

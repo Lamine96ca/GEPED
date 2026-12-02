@@ -113,27 +113,15 @@
           <span class="chevron bi bi-chevron-down"></span>
         </button>
         <div class="collapse sous-menu {{ etu_ouvert }}" id="sous-menu-etudiants">
-          <a class="nav-link {% if actif == 'etudiants' %}active{% endif %}" href="{% url 'etudiants_liste' %}">Liste</a>
-          <a class="nav-link {% if actif == 'preinscriptions' %}active{% endif %}" href="{% url 'preinscriptions_liste' %}">Préinscription{% if nb_preinscrits %}<span class="compteur" title="Préinscrits en attente">{{ nb_preinscrits }}</span>{% endif %}</a>
-          {% if profil.gere_etudiants %}
-            <a class="nav-link {% if actif == 'inscrire' %}active{% endif %}" href="{% url 'inscription_creer' %}">Inscription</a>
+          {# Une entrée par groupe, annoncée par un séparateur ; ses pages sont des onglets (voir _onglets.html) #}
+          <div class="separateur-menu" role="presentation"><i class="bi bi-eye"></i><span>Consulter</span></div>
+          <a class="nav-link {% if actif == 'etudiants' or actif == 'statistiques' %}active{% endif %}" href="{% url 'etudiants_liste' %}">Liste et statistiques</a>
+          <div class="separateur-menu" role="presentation"><i class="bi bi-person-plus"></i><span>Inscrire</span></div>
+          <a class="nav-link {% if actif == 'preinscriptions' or actif == 'inscrire' or actif == 'importer' or actif == 'demandes' %}active{% endif %}" href="{% url 'preinscriptions_liste' %}">Inscriptions{% if nb_preinscrits %}<span class="compteur" title="Préinscrits en attente">{{ nb_preinscrits }}</span>{% endif %}{% if nb_demandes and profil.est_scolarite %}<span class="compteur" title="Demandes en ligne en attente">{{ nb_demandes }}</span>{% endif %}</a>
+          {% if profil.voit_conges or profil.voit_exclusions or profil.designe_delegues %}
+            <div class="separateur-menu" role="presentation"><i class="bi bi-clipboard-pulse"></i><span>Suivre</span></div>
+            <a class="nav-link {% if actif == 'conges' or actif == 'exclusions' or actif == 'delegues' %}active{% endif %}" href="{% if profil.voit_conges %}{% url 'conges_liste' %}{% elif profil.voit_exclusions %}{% url 'exclusions_liste' %}{% else %}{% url 'delegues' %}{% endif %}">Congés, exclusions, délégués</a>
           {% endif %}
-          {% if profil.est_scolarite %}
-            <a class="nav-link {% if actif == 'importer' %}active{% endif %}" href="{% url 'importer' %}">Importer une liste</a>
-          {% endif %}
-          {% if profil.consulte_demandes %}
-            <a class="nav-link {% if actif == 'demandes' %}active{% endif %}" href="{% url 'demandes_liste' %}">Demandes en ligne{% if nb_demandes and profil.est_scolarite %}<span class="compteur" title="Demandes en attente">{{ nb_demandes }}</span>{% endif %}</a>
-          {% endif %}
-          {% if profil.voit_conges %}
-            <a class="nav-link {% if actif == 'conges' %}active{% endif %}" href="{% url 'conges_liste' %}">Congés académiques</a>
-          {% endif %}
-          {% if profil.voit_exclusions %}
-            <a class="nav-link {% if actif == 'exclusions' %}active{% endif %}" href="{% url 'exclusions_liste' %}">Exclusions</a>
-          {% endif %}
-          {% if profil.designe_delegues %}
-            <a class="nav-link {% if actif == 'delegues' %}active{% endif %}" href="{% url 'delegues' %}">Délégués de classe</a>
-          {% endif %}
-          <a class="nav-link {% if actif == 'statistiques' %}active{% endif %}" href="{% url 'statistiques' %}">Statistiques</a>
         </div>
       </div>
       {% endif %}{# fin du groupe Étudiants #}
@@ -164,7 +152,7 @@
             <i class="bi bi-123"></i> Notes <span class="chevron bi bi-chevron-down"></span>
           </button>
           <div class="collapse sous-menu {{ notes_ouvert }}" id="sous-menu-notes">
-            {# Une entrée par groupe, annoncée par un séparateur ; ses pages sont des onglets (voir _onglets_notes.html) #}
+            {# Une entrée par groupe, annoncée par un séparateur ; ses pages sont des onglets (voir _onglets.html) #}
             <div class="separateur-menu" role="presentation"><i class="bi bi-eye"></i><span>Consulter</span></div>
             <a class="nav-link {% if actif|slice:':11' == 'notes_liste' %}active{% endif %}" href="{% url 'notes_liste' %}">Listes des notes</a>
             {% if profil.gere_matieres or profil.voit_autorisations %}
@@ -196,14 +184,11 @@
             <i class="bi bi-mortarboard"></i> Soutenances <span class="chevron bi bi-chevron-down"></span>
           </button>
           <div class="collapse sous-menu {{ sout_ouvert }}" id="sous-menu-soutenances">
-            <a class="nav-link {% if actif == 'sout_liste' %}active{% endif %}" href="{% url 'soutenances' %}">Liste des soutenances</a>
-            <a class="nav-link {% if actif == 'sout_projets' %}active{% endif %}" href="{% url 'projets_liste' %}">Projets de soutenance</a>
+            <div class="separateur-menu" role="presentation"><i class="bi bi-eye"></i><span>Consulter</span></div>
+            <a class="nav-link {% if actif == 'sout_liste' or actif == 'sout_projets' or actif == 'sout_calendrier' %}active{% endif %}" href="{% url 'soutenances' %}">Soutenances et projets</a>
             {% if profil.gere_matieres %}
-            <a class="nav-link {% if actif == 'sout_notes' %}active{% endif %}" href="{% url 'soutenances_notes' %}">Saisie des notes</a>
-            {% endif %}
-            <a class="nav-link {% if actif == 'sout_calendrier' %}active{% endif %}" href="{% url 'soutenances_calendrier' %}">Calendrier</a>
-            {% if profil.gere_matieres %}
-            <a class="nav-link {% if actif == 'sout_importer' %}active{% endif %}" href="{% url 'soutenances_importer' %}">Importer</a>
+              <div class="separateur-menu" role="presentation"><i class="bi bi-pencil-square"></i><span>Saisir</span></div>
+              <a class="nav-link {% if actif == 'sout_notes' or actif == 'sout_importer' %}active{% endif %}" href="{% url 'soutenances_notes' %}">Notes et import</a>
             {% endif %}
           </div>
         </div>
@@ -234,16 +219,11 @@
             <i class="bi bi-clipboard-data"></i> Suivi des cours <span class="chevron bi bi-chevron-down"></span>
           </button>
           <div class="collapse sous-menu {{ suivi_ouvert }}" id="sous-menu-suivi">
-            {% if profil.voit_heures %}
-            <a class="nav-link {% if actif == 'suivi_avancement' %}active{% endif %}" href="{% url 'ciaq_avancement' %}">Avancement</a>
-            <a class="nav-link {% if actif == 'suivi_situation' %}active{% endif %}" href="{% url 'ciaq_situation' %}">Situation des enseignants</a>
-            {% endif %}
-            <a class="nav-link {% if actif == 'suivi_cours' %}active{% endif %}" href="{% url 'cours_dispenses' %}">Cours dispensés</a>
-            {% if profil.reajuste_cours %}
-            <a class="nav-link {% if actif == 'suivi_dates' %}active{% endif %}" href="{% url 'dates_semestres' %}">Dates des semestres</a>
-            {% endif %}
-            {% if profil.voit_heures %}
-            <a class="nav-link {% if actif == 'suivi_parametres' %}active{% endif %}" href="{% url 'ciaq_parametres' %}">Paramètres des heures</a>
+            <div class="separateur-menu" role="presentation"><i class="bi bi-graph-up-arrow"></i><span>Suivre</span></div>
+            <a class="nav-link {% if actif == 'suivi_avancement' or actif == 'suivi_situation' or actif == 'suivi_cours' %}active{% endif %}" href="{% if profil.voit_heures %}{% url 'ciaq_avancement' %}{% else %}{% url 'cours_dispenses' %}{% endif %}">Avancement et cours</a>
+            {% if profil.voit_heures or profil.reajuste_cours %}
+              <div class="separateur-menu" role="presentation"><i class="bi bi-sliders"></i><span>Paramétrer</span></div>
+              <a class="nav-link {% if actif == 'suivi_dates' or actif == 'suivi_parametres' %}active{% endif %}" href="{% if profil.reajuste_cours %}{% url 'dates_semestres' %}{% else %}{% url 'ciaq_parametres' %}{% endif %}">Dates et paramètres</a>
             {% endif %}
           </div>
         </div>

@@ -3,7 +3,7 @@
 {% block titre_page %}Validation des semestres{% endblock %}
 {% block sous_titre %}<div class="sous-titre">{% if session %}Session {{ session.annee }} · {% endif %}le directeur de programme saisit, le chef de département valide, le chef de la scolarité délibère</div>{% endblock %}
 {% block contenu %}
-{% include 'pfe/_onglets_notes.html' with groupe='resultats' %}
+{% include 'pfe/_onglets.html' %}
 <div class="card carte-gped liste mb-3">
   <form method="get" class="barre-filtres">
     <div class="row g-2 align-items-end">

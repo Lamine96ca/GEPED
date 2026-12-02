@@ -6,6 +6,7 @@
   <a href="?{{ request.GET.urlencode }}{% if request.GET %}&amp;{% endif %}imprimer=pdf" target="_blank" rel="noopener" class="btn btn-light"><i class="bi bi-printer"></i> <span class="d-none d-sm-inline">Imprimer</span></a>
 {% endblock %}
 {% block contenu %}
+{% include 'pfe/_onglets.html' %}
 <form method="get" class="card carte-gped mb-3">
   <input type="hidden" name="vue" value="{{ vue }}">
   <div class="card-body">

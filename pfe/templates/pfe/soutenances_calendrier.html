@@ -7,6 +7,7 @@
   {% if profil.gere_matieres %}<a href="{% url 'projet_creer' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> <span class="d-none d-sm-inline">Nouveau projet</span></a>{% endif %}
 {% endblock %}
 {% block contenu %}
+{% include 'pfe/_onglets.html' %}
 {% if nb_conflits %}
   <div class="alert alert-danger d-flex gap-2 align-items-start"><i class="bi bi-exclamation-triangle-fill mt-1"></i>
     <div><strong>{{ nb_conflits }} projet{{ nb_conflits|pluralize }} en conflit</strong> : même salle ou même membre du jury au même créneau (signalés en rouge ci-dessous).</div></div>

@@ -1561,6 +1561,18 @@ class GpedTests(TestCase):
             for onglet in onglets:
                 self.assertContains(r, f'<span>{onglet}</span></a>', msg_prefix=nom)
         self.assertNotContains(self.client.get(reverse('notes_resultats')), '<span>Validation des semestres</span>')
+        # Autres sous-menus regroupés de la même façon : Étudiants, Soutenances (onglets des pages voisines)
+        r = self.client.get(reverse('etudiants_liste'))
+        for entree in ('Liste et statistiques', 'Inscriptions', 'Congés, exclusions, délégués'):
+            self.assertContains(r, entree)
+        for onglet in ('Liste des étudiants', 'Statistiques'):
+            self.assertContains(r, f'<span>{onglet}</span>')
+        r = self.client.get(reverse('inscription_creer'))
+        for onglet in ('Préinscription', 'Inscription', 'Importer une liste', 'Demandes en ligne'):
+            self.assertContains(r, f'<span>{onglet}</span>')
+        r = self.client.get(reverse('soutenances_importer'))
+        self.assertContains(r, '<span>Saisie des notes</span>')
+        self.assertContains(r, 'class="onglet active" href="' + reverse('soutenances_importer'))
 
     def test_saisie_des_notes_par_matiere(self):
         import shutil, tempfile

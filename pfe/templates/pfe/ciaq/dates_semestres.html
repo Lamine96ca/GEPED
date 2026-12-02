@@ -3,6 +3,7 @@
 {% block titre_page %}Dates des semestres{% endblock %}
 {% block sous_titre %}<div class="sous-titre">Début et fin des semestres : les heures prévues « à ce jour » en dépendent{% if session %} · {{ session.annee }}{% endif %}</div>{% endblock %}
 {% block contenu %}
+{% include 'pfe/_onglets.html' %}
 {% for e in erreurs %}<div class="alert alert-danger py-2"><i class="bi bi-exclamation-circle"></i> {{ e }}</div>{% endfor %}
 <form method="get" class="card carte-gped mb-3"><div class="card-body"><div class="row g-2 align-items-end">{% include 'pfe/ciaq/_filtres.html' with periodes=None %}</div></div></form>
 {% if session %}

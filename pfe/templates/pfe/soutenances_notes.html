@@ -3,6 +3,7 @@
 {% block titre_page %}Saisie des notes de soutenance{% endblock %}
 {% block sous_titre %}<div class="sous-titre">Sur 10 · ABS = 0 · validée à partir de {{ regles.seuil_validation }} · la note de session remplace la note si elle est meilleure (« Session »)</div>{% endblock %}
 {% block contenu %}
+{% include 'pfe/_onglets.html' %}
 <div class="card carte-gped liste mb-3">
   {% include 'pfe/_filtres_soutenances.html' with programme_requis=True avec_projet=projets_du_filtre %}
   {% if not filtres.programme or not filtres.session %}

@@ -7,7 +7,7 @@
   {% if semestre %}<a href="?{{ request.GET.urlencode }}{% if request.GET %}&amp;{% endif %}imprimer=pdf" target="_blank" rel="noopener" class="btn btn-light" title="Imprimer (PDF, avec l'en-tête de l'IST)"><i class="bi bi-printer"></i> <span class="d-none d-sm-inline">Imprimer</span></a>{% endif %}
 {% endblock %}
 {% block contenu %}
-{% include 'pfe/_onglets_notes.html' with groupe='resultats' %}
+{% include 'pfe/_onglets.html' %}
 
 <div class="card carte-gped liste mb-3">
   {% include 'pfe/_filtres_notes.html' with semestre_requis=True avec_promotion=True %}

@@ -9,7 +9,7 @@
   {% if profil.gere_matieres %}<a href="{% url 'notes_matieres' %}" class="btn btn-primary"><i class="bi bi-pencil-square"></i> <span class="d-none d-sm-inline">Saisir des notes</span></a>{% endif %}
 {% endblock %}
 {% block contenu %}
-{% include 'pfe/_onglets_notes.html' with groupe='listes' %}
+{% include 'pfe/_onglets.html' %}
 <div class="card carte-gped liste">
   {% include 'pfe/_filtres_notes.html' with avec_licence=True avec_recherche=True avec_statut=True avec_promotion=True placeholder='Matricule, nom ou matière' %}
   <div class="table-responsive">

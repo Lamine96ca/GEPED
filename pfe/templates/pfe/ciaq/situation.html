@@ -7,6 +7,7 @@
   <a href="{% url 'ciaq_parametres' %}" class="btn btn-light"><i class="bi bi-sliders"></i> <span class="d-none d-sm-inline">Paramètres</span></a>
 {% endblock %}
 {% block contenu %}
+{% include 'pfe/_onglets.html' %}
 <form method="get" class="card carte-gped mb-3">
   <input type="hidden" name="onglet" value="{{ onglet }}">
   <div class="card-body">

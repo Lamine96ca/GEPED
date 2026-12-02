@@ -6,6 +6,7 @@
   <a href="?{{ request.GET.urlencode }}{% if request.GET %}&amp;{% endif %}imprimer=pdf" target="_blank" rel="noopener" class="btn btn-light" title="Imprimer la liste (PDF, avec l'en-tête de l'IST)"><i class="bi bi-printer"></i> <span class="d-none d-sm-inline">Imprimer</span></a>
 {% endblock %}
 {% block contenu %}
+{% include 'pfe/_onglets.html' %}
 {% load humanize %}
 <div class="row g-3 mb-3">
   <div class="col-md-6">

@@ -8,6 +8,7 @@
   <a href="?{{ params }}{% if params %}&{% endif %}export=xlsx" class="btn btn-or"><i class="bi bi-file-earmark-excel"></i> <span class="d-none d-sm-inline">Exporter (Excel)</span></a>
 {% endblock %}
 {% block contenu %}
+{% include 'pfe/_onglets.html' %}
 {% with t=niveaux.1 %}
 <div class="card carte-gped liste mb-3 non-imprime">
   <form method="get" class="barre-filtres" id="filtres-stat">

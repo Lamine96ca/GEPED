@@ -3,7 +3,7 @@
 {% block titre_page %}Autorisations de modification des notes{% endblock %}
 {% block sous_titre %}<div class="sous-titre">Un semestre délibéré ou une année écoulée est fermé aux programmes ; le chef de la scolarité peut le rouvrir pour une durée limitée</div>{% endblock %}
 {% block contenu %}
-{% include 'pfe/_onglets_notes.html' with groupe='saisie' %}
+{% include 'pfe/_onglets.html' %}
 <div class="row g-3">
   {% if profil.est_chef_scolarite %}
   <div class="col-xl-5">

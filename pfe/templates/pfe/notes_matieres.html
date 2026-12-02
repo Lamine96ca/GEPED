@@ -7,7 +7,7 @@
   <a href="{% url 'notes_importer' %}" class="btn btn-or"><i class="bi bi-upload"></i> <span class="d-none d-sm-inline">Importer des notes</span></a>
 {% endblock %}
 {% block contenu %}
-{% include 'pfe/_onglets_notes.html' with groupe='saisie' %}
+{% include 'pfe/_onglets.html' %}
 <div class="card carte-gped liste">
   {% include 'pfe/_cascade_matiere.html' %}
   <div class="table-responsive">

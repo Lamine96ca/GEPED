@@ -1,0 +1,11 @@
+{% comment %}Onglets des pages voisines (groupe d'une entrée du menu, voir pfe/templatetags/gped_onglets.py). Le groupe
+vient de la page active ; rien n'est affiché s'il n'y a qu'un onglet pour cet utilisateur.{% endcomment %}
+{% load gped_onglets %}
+{% onglets_page as onglets %}
+{% if onglets|length > 1 %}
+<nav class="onglets-gped" aria-label="Pages du groupe">
+  {% for o in onglets %}
+    <a class="onglet{% if o.actif %} active{% endif %}" href="{{ o.url }}"{% if o.actif %} aria-current="page"{% endif %}><i class="bi {{ o.icone }}"></i><span>{{ o.titre }}</span>{% if o.compteur %}<span class="compteur">{{ o.compteur }}</span>{% endif %}</a>
+  {% endfor %}
+</nav>
+{% endif %}

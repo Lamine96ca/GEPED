@@ -3,6 +3,7 @@
 {% block titre_page %}Paramètres des heures{% endblock %}
 {% block sous_titre %}<div class="sous-titre">Arrêté A/2024/108/MESRSI/SGG et décret D/2024/0027{% if params.modifie_par %} · modifiés le {{ params.modifie_le|date:"d/m/Y à H:i" }} par {{ params.modifie_par.get_full_name|default:params.modifie_par.username }}{% endif %}{% if not modifiable %} · consultation{% endif %}</div>{% endblock %}
 {% block contenu %}
+{% include 'pfe/_onglets.html' %}
 {% if form.errors %}<div class="alert alert-danger py-2"><i class="bi bi-exclamation-circle"></i> Vérifiez les champs en rouge.</div>{% endif %}
 <div class="alert alert-light border small"><i class="bi bi-journal-text"></i> GePed applique ces deux textes et rien d'autre. Les valeurs ci-dessous sont celles des textes ; ne les changez que si un nouveau texte les modifie.</div>
 <form method="post">{% csrf_token %}
