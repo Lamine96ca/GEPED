@@ -518,6 +518,49 @@ class GpedTests(TestCase):
         self.assertEqual(list(Note.objects.values_list('etudiant__matricule', flat=True)), ['M1'])
         self.assertIn('Rien à corriger', lancer())
 
+    def test_commande_stage_vers_soutenance(self):
+        """Matière « STAGE » d'un programme : ses notes deviennent des soutenances, la matière est retirée."""
+        from io import StringIO
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+        from .models import Matiere, Note, Resultat, Semestre, Soutenance
+        Service.objects.filter(pk=self.info.pk).update(code='99')
+        Inscription.objects.filter(filiere=self.info).update(cycle='Licence', promotion=self.p18)
+        sem = Semestre.objects.create(nom='SEMESTRE 8', abrege='S8X', licence=self.licence)
+        stage = Matiere.objects.create(nom='Stage ', filiere=self.info, semestre=sem, licence=self.licence,
+                                       session=self.session, credit=6)
+        python = Matiere.objects.create(nom='Python', filiere=self.info, semestre=sem, licence=self.licence,
+                                        session=self.session, credit=6)
+        e0, e1 = Etudiant.objects.get(matricule='M0'), Etudiant.objects.get(matricule='M1')
+        for e, v in ((e0, 8.5), (e1, 7)):
+            Note.objects.create(etudiant=e, matiere=stage, moyenne=v, moyenne_deposee=True)
+            Note.objects.create(etudiant=e, matiere=python, moyenne=6, moyenne_deposee=True)
+
+        def lancer(*options):
+            sortie = StringIO()
+            call_command('gped_stage_vers_soutenance', '--programme', '99', *options, stdout=sortie)
+            return sortie.getvalue()
+        self.assertIn('2 soutenance(s) à créer (0 sans note), 2 note(s) et 1 matière(s)', lancer('--simuler'))
+        self.assertTrue(Matiere.objects.filter(pk=stage.pk).exists())
+        # Déjà une soutenance dans ce cycle : arrêt, rien n'est changé
+        deja = Soutenance.objects.create(etudiant=e1, cycle='Licence', filiere=self.info, session=self.session,
+                                         promotion=self.p18, note=5)
+        with self.assertRaises(CommandError):
+            lancer()
+        self.assertEqual(Note.objects.filter(matiere=stage).count(), 2)
+        deja.delete()
+        self.assertIn('Fait : 2 soutenance(s) créée(s)', lancer())
+        self.assertFalse(Matiere.objects.filter(pk=stage.pk).exists())
+        self.assertEqual(Note.objects.filter(matiere=python).count(), 2)          # les autres matières restent
+        s = Soutenance.objects.get(etudiant=e0)
+        self.assertEqual((s.note_finale, s.session, s.promotion, s.cycle, s.verrouillee),
+                         (8.5, self.session, self.p18, 'Licence', True))
+        # Le semestre 8 ne compte plus le stage ; la soutenance entre dans la moyenne générale
+        self.assertEqual(Resultat.objects.get(etudiant=e0, niveau=Resultat.SEMESTRE, semestre=sem).moyenne, 6)
+        self.assertEqual(Resultat.objects.get(etudiant=e0, niveau=Resultat.CYCLE).soutenance, 8.5)
+        self.assertIn('Rien à faire', lancer())
+
+
     def test_commande_supprimer_fiches_fausses(self):
         """Fiches créées par erreur à la reprise (matricule négatif, ligne d'en-tête) : supprimées si rien n'en dépend."""
         from io import StringIO
