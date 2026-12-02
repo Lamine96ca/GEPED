@@ -28,6 +28,8 @@ PERMISES = {'logout', 'login', 'connexion_code', 'connexion_recommencer', 'mon_c
 GESTION_COURS = {'dates_semestres', 'cours_dispenses', 'cours_dispense'}
 GESTION_PARAMETRES = {'ciaq_parametres'}
 GESTION_EMPLOIS = {'seance_enregistrer', 'seance_supprimer'}
+# Messagerie entre collègues : les comptes en consultation (Direction, CIAQ) y écrivent aussi
+MESSAGERIE = {'messages_nouvelle', 'conversation', 'message_supprimer', 'conversation_membres', 'conversation_quitter'}
 GESTION_SALLES = {'batiment_enregistrer', 'batiment_supprimer', 'salle_enregistrer', 'salle_supprimer',
                   'salles_importer'}
 
@@ -43,7 +45,8 @@ class LectureSeuleMiddleware:
                 return reponse
         if request.method not in METHODES_SURES and request.user.is_authenticated:
             profil, nom = get_profil(request), _nom_url(request)
-            permise = (nom in PERMISES or (nom in GESTION_COURS and profil.reajuste_cours)
+            permise = (nom in PERMISES or (nom in MESSAGERIE and profil.utilise_messagerie)
+                       or (nom in GESTION_COURS and profil.reajuste_cours)
                        or (nom in GESTION_PARAMETRES and profil.gere_parametres_heures)
                        or (nom in GESTION_SALLES and profil.gere_salles)
                        or (nom in GESTION_EMPLOIS and profil.gere_emplois))

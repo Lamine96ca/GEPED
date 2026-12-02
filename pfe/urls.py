@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (views, views_conges, views_demandes, views_diplomes, views_exclusions, views_emplois, views_enseignants, views_espace_enseignant, views_ciaq, views_etudiant, views_guides, views_salles, views_notes, views_listes_notes, views_personnel, views_releves,
+from . import (views, views_conges, views_demandes, views_diplomes, views_exclusions, views_emplois, views_enseignants, views_espace_enseignant, views_ciaq, views_etudiant, views_guides, views_salles, views_notes, views_listes_notes, views_messages, views_personnel, views_releves,
                views_soutenances,
                views_suivi_notes)
 
@@ -50,6 +50,17 @@ urlpatterns = [
     path('matieres/<int:pk>/supprimer/', views.matiere_supprimer, name='matiere_supprimer'),
     path('matieres/importer/', views.matieres_importer, name='matieres_importer'),
     path('matieres/importer/modele/', views.matieres_modele, name='matieres_modele'),
+    # Messagerie entre collègues (personnel)
+    path('messages/', views_messages.messages_liste, name='messages_liste'),
+    path('messages/nouvelle/', views_messages.messages_nouvelle, name='messages_nouvelle'),
+    path('messages/non-lus/', views_messages.messages_compteur, name='messages_compteur'),
+    path('messages/<int:pk>/', views_messages.conversation, name='conversation'),
+    path('messages/<int:pk>/nouveaux/', views_messages.conversation_nouveaux, name='conversation_nouveaux'),
+    path('messages/<int:pk>/fichiers/', views_messages.conversation_fichiers, name='conversation_fichiers'),
+    path('messages/<int:pk>/membres/', views_messages.conversation_membres, name='conversation_membres'),
+    path('messages/<int:pk>/quitter/', views_messages.conversation_quitter, name='conversation_quitter'),
+    path('messages/piece-jointe/<int:pk>/', views_messages.message_fichier, name='message_fichier'),
+    path('messages/message/<int:pk>/supprimer/', views_messages.message_supprimer, name='message_supprimer'),
     path('notes/', views_notes.notes_matieres, name='notes_matieres'),
     path('notes/liste/', views_notes.notes_liste, name='notes_liste'),
     path('notes/listes/<str:vue>/', views_listes_notes.notes_listes, name='notes_listes'),   # semestre, licence…

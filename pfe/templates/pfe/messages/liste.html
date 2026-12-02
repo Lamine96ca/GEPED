@@ -1,0 +1,31 @@
+{% extends 'pfe/base.html' %}
+{% block titre %}Messages{% endblock %}
+{% block titre_page %}Messages{% endblock %}
+{% block sous_titre %}<div class="sous-titre">Échanges et fichiers entre collègues (Excel des notes, PDF…), visibles des seuls membres de chaque conversation</div>{% endblock %}
+{% block actions %}<a class="btn btn-primary" href="{% url 'messages_nouvelle' %}"><i class="bi bi-plus-lg"></i> <span class="d-none d-sm-inline">Nouvelle conversation</span></a>{% endblock %}
+{% block contenu %}
+<form method="get" class="mb-3" role="search" style="max-width:420px">
+  <div class="input-group"><span class="input-group-text"><i class="bi bi-search"></i></span>
+    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Rechercher une conversation (nom, groupe)" aria-label="Rechercher une conversation"></div>
+</form>
+<div class="conversations">
+  {% for l in lignes %}
+    <a class="conversation-carte{% if l.non_lus %} non-lue{% endif %}" href="{% url 'conversation' l.c.pk %}#bas">
+      <span class="conversation-avatar{% if l.c.est_groupe %} groupe{% endif %}"><i class="bi {% if l.c.est_groupe %}bi-people-fill{% else %}bi-person-fill{% endif %}"></i></span>
+      <span class="conversation-corps">
+        <span class="conversation-titre">{{ l.titre }}{% if l.c.est_groupe %} <small class="text-secondary">· {{ l.membres }} membres</small>{% endif %}</span>
+        <span class="conversation-apercu">{% if l.dernier %}<b>{{ l.auteur_dernier }} :</b> {% if l.dernier.fichier %}<i class="bi bi-paperclip"></i> {{ l.dernier.nom_fichier }}{% if l.dernier.texte %} · {% endif %}{% endif %}{{ l.dernier.texte|truncatechars:90 }}{% else %}<i>Pas encore de message</i>{% endif %}</span>
+      </span>
+      <span class="conversation-meta">
+        {% if l.dernier %}<span class="small text-secondary">{{ l.dernier.date|date:"d/m H:i" }}</span>{% endif %}
+        {% if l.non_lus %}<span class="compteur">{{ l.non_lus }}</span>{% endif %}
+      </span>
+    </a>
+  {% empty %}
+    <div class="card carte-gped"><div class="card-body"><div class="etat-vide py-4"><i class="bi bi-chat-dots"></i>
+      {% if q %}Aucune conversation ne correspond à « {{ q }} ».{% else %}Aucune conversation pour l'instant. Écrivez à un collègue ou créez un groupe pour partager vos fichiers.{% endif %}
+      <div class="mt-3"><a class="btn btn-primary" href="{% url 'messages_nouvelle' %}"><i class="bi bi-plus-lg"></i> Nouvelle conversation</a></div>
+    </div></div></div>
+  {% endfor %}
+</div>
+{% endblock %}

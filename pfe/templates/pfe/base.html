@@ -96,6 +96,10 @@
       {% else %}
       {% if profil.a_acces %}
       <a class="nav-link {% if actif == 'tableau' %}active{% endif %}" href="{% url 'tableau_de_bord' %}"><i class="bi bi-grid-1x2"></i> Tableau de bord</a>
+      {% if profil.utilise_messagerie %}
+        <!-- Messagerie entre collègues (personnel) : compteur des non-lus, mis à jour toutes les minutes -->
+        <a class="nav-link {% if actif == 'messages' %}active{% endif %}" href="{% url 'messages_liste' %}" data-url-compteur="{% url 'messages_compteur' %}"><i class="bi bi-chat-dots"></i> Messages<span class="compteur" data-compteur-messages{% if not nb_messages_non_lus %} hidden{% endif %}>{{ nb_messages_non_lus|default:'' }}</span></a>
+      {% endif %}
 
       <!-- 1. Étudiants : sous-menu, ouvert quand on est sur l'une de ses pages -->
       {% if profil.voit_etudiants %}
@@ -285,6 +289,30 @@
 <script src="{% static 'pfe/vendor/bootstrap/bootstrap.bundle.min.js' %}?v={{ version_statique }}"></script>
 <script src="{% static 'pfe/js/gped-reseau.js' %}?v={{ version_statique }}"></script>
 {% if fonctionnalites %}<script src="{% static 'pfe/js/gped-recherche.js' %}?v={{ version_statique }}"></script>{% endif %}
+{% if profil.utilise_messagerie and actif != 'messages' %}
+{# Bouton flottant (bas droite) : accès direct à la messagerie, avec le nombre de messages non lus #}
+<a class="bouton-messages non-imprime" href="{% url 'messages_liste' %}" title="Messages entre collègues"
+   aria-label="Messages entre collègues{% if nb_messages_non_lus %} : {{ nb_messages_non_lus }} non lu{{ nb_messages_non_lus|pluralize }}{% endif %}">
+  <i class="bi bi-chat-dots-fill"></i><span class="compteur" data-compteur-messages{% if not nb_messages_non_lus %} hidden{% endif %}>{{ nb_messages_non_lus|default:'' }}</span>
+</a>
+{% endif %}
+{% if profil.utilise_messagerie %}
+<script>
+  // Messages entre collègues : compteur des non-lus dans le menu, relevé toutes les minutes (page visible)
+  (function () {
+    var lien = document.querySelector('[data-url-compteur]');
+    if (!lien) return;
+    setInterval(function () {
+      if (document.hidden) return;
+      fetch(lien.dataset.urlCompteur, {credentials: 'same-origin'}).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d) return;
+          document.querySelectorAll('[data-compteur-messages]').forEach(function (c) { c.textContent = d.non_lus || ''; c.hidden = !d.non_lus; });
+        }).catch(function () {});
+    }, 60000);
+  })();
+</script>
+{% endif %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

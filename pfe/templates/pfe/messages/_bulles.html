@@ -1,0 +1,23 @@
+{% comment %}Bulles des messages d'une conversation. Paramètres : fil (messages préparés : de_moi, nom_auteur,
+initiales, taille_txt, libelle_jour), c (conversation). Vos messages à droite (bleu, « Vous »), ceux des collègues à
+gauche (blanc, nom et initiales) ; un séparateur à chaque nouveau jour.{% endcomment %}
+{% for m in fil %}
+  {% if m.libelle_jour %}<div class="fil-jour"><span>{{ m.libelle_jour }}</span></div>{% endif %}
+  <div class="bulle-ligne{% if m.de_moi %} moi{% else %} autre{% endif %}" id="m{{ m.pk }}" data-id="{{ m.pk }}">
+    {% if not m.de_moi %}<span class="bulle-avatar" title="{{ m.nom_auteur }}" aria-hidden="true">{{ m.initiales }}</span>{% endif %}
+    <div class="bulle">
+      <div class="bulle-auteur">{% if m.de_moi %}Vous{% else %}{{ m.nom_auteur }}{% endif %}</div>
+      {% if m.fichier %}
+        <a class="piece-jointe" href="{% url 'message_fichier' m.pk %}" title="Télécharger {{ m.nom_fichier }}">
+          <i class="bi {% if m.extension in 'xlsx xls xlsm csv ods' %}bi-file-earmark-excel{% elif m.extension == 'pdf' %}bi-file-earmark-pdf{% elif m.extension in 'doc docx odt' %}bi-file-earmark-word{% elif m.extension in 'png jpg jpeg gif webp' %}bi-file-earmark-image{% elif m.extension == 'zip' %}bi-file-earmark-zip{% else %}bi-file-earmark{% endif %}"></i>
+          <span><b>{{ m.nom_fichier }}</b><small>{{ m.taille_txt }} · télécharger</small></span>
+        </a>
+      {% endif %}
+      {% if m.texte %}<div class="bulle-texte">{{ m.texte|linebreaksbr|urlize }}</div>{% endif %}
+      <div class="bulle-pied">
+        <span>{{ m.date|time:"H:i" }}</span>
+        {% if m.de_moi %}<form method="post" action="{% url 'message_supprimer' m.pk %}" class="d-inline" onsubmit="return confirm('Supprimer ce message{% if m.fichier %} et son fichier{% endif %} pour tout le monde ?');">{% csrf_token %}<button class="btn-lien" title="Supprimer"><i class="bi bi-trash"></i></button></form>{% endif %}
+      </div>
+    </div>
+  </div>
+{% endfor %}

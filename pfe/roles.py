@@ -240,6 +240,12 @@ class Profil:
         return self.voit_etudiants
 
     @property
+    def utilise_messagerie(self):
+        """Messagerie entre collègues : le personnel (fiche Personnel) et le super utilisateur ; ni les étudiants, ni
+        les enseignants sans fiche de personnel, ni le compte de présentation."""
+        return (self.personnel is not None and not self.est_presentation) or self.superuser
+
+    @property
     def a_acces(self):
         """Pages du personnel : tout rôle de service (pas un compte seulement enseignant ou étudiant)."""
         return self.role not in (AUCUN, ENSEIGNANT, ETUDIANT)
@@ -593,6 +599,7 @@ espace_enseignant_requis = _exige('est_enseignant', "Espace réservé aux enseig
 soutenances_lecture_requise = _exige('voit_soutenances', "Soutenances : réservé au personnel de l'établissement.")
 fiches_requises = _exige('telecharge_fiches', "Fiche de notes de l'enseignant : réservé aux chefs de département, "
                                               "aux directeurs de programme et aux enseignants de la matière.")
+messagerie_requise = _exige('utilise_messagerie', "Messagerie réservée au personnel.")
 saisie_notes_requise = _exige('saisit_notes', "Saisie des notes : réservée à la scolarité, aux départements, aux "
                                               "programmes et aux enseignants de la matière.")
 delegues_requis = _exige('designe_delegues', "Délégués de classe : désignés par le directeur du programme ou le chef "

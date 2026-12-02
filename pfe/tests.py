@@ -518,6 +518,94 @@ class GpedTests(TestCase):
         self.assertEqual(list(Note.objects.values_list('etudiant__matricule', flat=True)), ['M1'])
         self.assertIn('Rien à corriger', lancer())
 
+    def test_messagerie_entre_collegues(self):
+        """Conversations du personnel, fichiers privés aux membres, non-lus, groupes, suppression de ses messages."""
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from .models import Conversation, MessageCollegue, Participation
+        self.addCleanup(lambda: [m.fichier.delete(save=False) for m in MessageCollegue.objects.exclude(fichier='')])
+        scol, info, dep = (User.objects.get(username=x) for x in ('scol', 'info', 'dep'))
+        # Pas de messagerie sans fiche de personnel
+        self.connecter('sans_service')
+        self.assertNotEqual(self.client.get(reverse('messages_liste')).status_code, 200)
+        self.assertNotIn('class="bouton-messages', self.client.get(reverse('tableau_de_bord')).content.decode())
+        # Bouton flottant d'accès à la messagerie sur les pages du personnel (pas sur la messagerie elle-même)
+        self.connecter('scol')
+        self.assertContains(self.client.get(reverse('etudiants_liste')), 'class="bouton-messages')
+        self.assertNotContains(self.client.get(reverse('messages_liste')), 'class="bouton-messages')
+        # La scolarité écrit à un collègue et lui envoie un Excel de notes
+        r = self.client.get(reverse('messages_nouvelle'))
+        self.assertContains(r, 'info T')
+        self.assertNotContains(r, 'scol T</b>')                                    # pas soi-même
+        r = self.client.post(reverse('messages_nouvelle'), {'membres': [info.pk]})
+        c = Conversation.objects.get()
+        self.assertRedirects(r, reverse('conversation', args=[c.pk]))
+        self.assertFalse(c.est_groupe)
+        # Rouvrir avec le même collègue : la même conversation
+        self.client.post(reverse('messages_nouvelle'), {'membres': [info.pk]})
+        self.assertEqual(Conversation.objects.count(), 1)
+        excel = SimpleUploadedFile('notes S5.xlsx', b'PK fichier excel', content_type='application/vnd.ms-excel')
+        self.client.post(reverse('conversation', args=[c.pk]), {'texte': 'Voici les notes du S5', 'fichier': excel})
+        m = MessageCollegue.objects.get()
+        self.assertEqual((m.nom_fichier, m.auteur, m.texte), ('notes S5.xlsx', scol, 'Voici les notes du S5'))
+        self.assertTrue(m.fichier.name.startswith('messages/'))
+        # Type de fichier refusé, message vide refusé
+        self.client.post(reverse('conversation', args=[c.pk]), {'fichier': SimpleUploadedFile('virus.exe', b'MZ')})
+        self.client.post(reverse('conversation', args=[c.pk]), {'texte': '   '})
+        self.assertEqual(MessageCollegue.objects.count(), 1)
+        # Le destinataire : 1 non lu dans le menu, puis plus rien après lecture ; il télécharge le fichier
+        self.connecter('info')
+        self.assertContains(self.client.get(reverse('messages_liste')), 'data-compteur-messages>1</span>')
+        r = self.client.get(reverse('conversation', args=[c.pk]))
+        self.assertContains(r, 'Voici les notes du S5')
+        self.assertContains(r, 'notes S5.xlsx')
+        self.assertEqual(self.client.get(reverse('messages_compteur')).json(), {'non_lus': 0})
+        r = self.client.get(reverse('message_fichier', args=[m.pk]))
+        self.assertEqual(b''.join(r.streaming_content), b'PK fichier excel')
+        self.assertIn('attachment', r['Content-Disposition'])
+        # Nouveaux messages (actualisation) : ceux après le dernier connu
+        self.client.post(reverse('conversation', args=[c.pk]), {'texte': 'Bien reçu, merci'})
+        d = self.client.get(reverse('conversation_nouveaux', args=[c.pk]), {'apres': m.pk}).json()
+        self.assertIn('Bien reçu, merci', d['html'])
+        # Un collègue qui n'est pas membre : ni la conversation, ni le fichier
+        self.connecter('dep')
+        self.assertEqual(self.client.get(reverse('conversation', args=[c.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('message_fichier', args=[m.pk])).status_code, 404)
+        # On ne supprime que ses propres messages
+        self.connecter('info')
+        self.assertEqual(self.client.post(reverse('message_supprimer', args=[m.pk])).status_code, 403)
+        self.connecter('scol')
+        self.assertContains(self.client.get(reverse('conversation_fichiers', args=[c.pk])), 'notes S5.xlsx')
+        nom = m.fichier.name
+        self.client.post(reverse('message_supprimer', args=[m.pk]))
+        self.assertFalse(MessageCollegue.objects.filter(pk=m.pk).exists())
+        self.assertFalse(m.fichier.storage.exists(nom))
+        # Groupe : un nom obligatoire ; le créateur gère les membres ; quitter transmet la gestion
+        self.assertContains(self.client.post(reverse('messages_nouvelle'), {'membres': [info.pk, dep.pk]}),
+                            'Donnez un nom au groupe')
+        self.client.post(reverse('messages_nouvelle'), {'membres': [info.pk, dep.pk], 'titre': 'Notes S5'})
+        g = Conversation.objects.get(est_groupe=True)
+        self.assertEqual(set(g.participations.values_list('utilisateur__username', flat=True)), {'scol', 'info', 'dep'})
+        self.client.post(reverse('conversation_membres', args=[g.pk]), {'action': 'retirer', 'utilisateur': dep.pk})
+        self.assertFalse(Participation.objects.filter(conversation=g, utilisateur=dep).exists())
+        self.connecter('info')
+        self.assertEqual(self.client.post(reverse('conversation_membres', args=[g.pk]),
+                                          {'action': 'ajouter', 'membres': [dep.pk]}).status_code, 403)
+        self.connecter('scol')
+        self.client.post(reverse('conversation_quitter', args=[g.pk]))
+        g.refresh_from_db()
+        self.assertEqual(g.cree_par, info)
+        # Compte en consultation seule (Direction Générale des Études) : il écrit aussi
+        dge = Service.objects.create(nom='Direction Générale Des Etudes', code='0000')
+        u = User.objects.create_user('dge_msg', password='x')
+        Personnel.objects.create(utilisateur=u, prenom='D', nom='GE', telephone='77', email='dge@t.local',
+                                 fonc='Directeur').service.add(dge)
+        self.connecter('dge_msg')
+        self.client.post(reverse('messages_nouvelle'), {'membres': [scol.pk]})
+        c2 = Conversation.objects.get(est_groupe=False, participations__utilisateur=u)
+        self.assertEqual(self.client.post(reverse('conversation', args=[c2.pk]), {'texte': 'Bonjour'}).status_code, 302)
+        self.assertTrue(MessageCollegue.objects.filter(conversation=c2, texte='Bonjour').exists())
+
+
     def test_commande_marquer_redoublants(self):
         """Même niveau et même programme une année plus tard : « Redoublant » ; pas après un congé académique."""
         import datetime

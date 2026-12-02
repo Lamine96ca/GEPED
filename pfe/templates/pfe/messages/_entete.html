@@ -1,0 +1,6 @@
+{% comment %}En-tête commun d'une conversation : onglets Messages / Fichiers partagés. Paramètres : c, onglet,
+nb_fichiers.{% endcomment %}
+<nav class="onglets-gped" aria-label="Conversation">
+  <a class="onglet{% if onglet == 'messages' %} active{% endif %}" href="{% url 'conversation' c.pk %}#bas"><i class="bi bi-chat-dots"></i><span>Messages</span></a>
+  <a class="onglet{% if onglet == 'fichiers' %} active{% endif %}" href="{% url 'conversation_fichiers' c.pk %}"><i class="bi bi-folder2-open"></i><span>Fichiers partagés</span>{% if nb_fichiers %}<span class="compteur">{{ nb_fichiers }}</span>{% endif %}</a>
+</nav>

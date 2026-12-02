@@ -1,0 +1,99 @@
+{% extends 'pfe/base.html' %}
+{% block titre %}{{ titre }} · Messages{% endblock %}
+{% block titre_page %}<a href="{% url 'messages_liste' %}" class="text-decoration-none text-secondary me-1" title="Retour aux messages"><i class="bi bi-arrow-left"></i></a> {{ titre }}{% endblock %}
+{% block sous_titre %}<div class="sous-titre">{% if c.est_groupe %}Groupe · {{ membres|length }} membres{% else %}Conversation à deux{% endif %} · visible des seuls membres</div>{% endblock %}
+{% block actions %}{% if c.est_groupe %}<button type="button" class="btn btn-light" data-bs-toggle="collapse" data-bs-target="#membres"><i class="bi bi-people"></i> <span class="d-none d-sm-inline">Membres</span></button>{% endif %}{% endblock %}
+{% block contenu %}
+{% include 'pfe/messages/_entete.html' %}
+{% if c.est_groupe %}
+<div class="collapse mb-3" id="membres">
+  <div class="card carte-gped"><div class="card-body">
+    <div class="d-flex flex-wrap gap-2 mb-2">
+      {% for m in membres %}
+        <span class="pill">{{ m.nom }}{% if m.u.pk == c.cree_par_id %} · créateur{% endif %}
+          {% if gere_membres and m.u.pk != request.user.pk %}<form method="post" action="{% url 'conversation_membres' c.pk %}" class="d-inline" onsubmit="return confirm('Retirer {{ m.nom|escapejs }} du groupe ?');">{% csrf_token %}<input type="hidden" name="action" value="retirer"><input type="hidden" name="utilisateur" value="{{ m.u.pk }}"><button class="btn-lien" title="Retirer"><i class="bi bi-x"></i></button></form>{% endif %}
+        </span>
+      {% endfor %}
+    </div>
+    {% if gere_membres and a_ajouter %}
+      <form method="post" action="{% url 'conversation_membres' c.pk %}" class="d-flex flex-wrap gap-2 align-items-end">{% csrf_token %}
+        <input type="hidden" name="action" value="ajouter">
+        <div style="min-width:260px;flex:1"><label class="form-label small mb-1" for="ajout-membres">Ajouter des collègues</label>
+          <select id="ajout-membres" name="membres" class="form-select" multiple size="4">{% for p in a_ajouter %}<option value="{{ p.utilisateur_id }}">{{ p.prenom }} {{ p.nom }} · {{ p.fonc }}</option>{% endfor %}</select></div>
+        <button class="btn btn-light"><i class="bi bi-person-plus"></i> Ajouter</button>
+      </form>
+    {% endif %}
+    <form method="post" action="{% url 'conversation_quitter' c.pk %}" class="mt-2" onsubmit="return confirm('Quitter ce groupe ? Vous ne verrez plus ses messages ni ses fichiers.');">{% csrf_token %}
+      <button class="btn btn-sm btn-outline-danger"><i class="bi bi-box-arrow-right"></i> Quitter le groupe</button>
+    </form>
+  </div></div>
+</div>
+{% endif %}
+
+<div class="card carte-gped fil-carte">
+  <div class="fil-entete">
+    <span class="conversation-avatar{% if c.est_groupe %} groupe{% endif %}"><i class="bi {% if c.est_groupe %}bi-people-fill{% else %}bi-person-fill{% endif %}"></i></span>
+    <div class="flex-grow-1" style="min-width:0">
+      <div class="fil-titre">{{ titre }}</div>
+      <div class="fil-membres">{% for m in membres %}{% if m.u.pk == request.user.pk %}Vous{% else %}{{ m.nom }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+    </div>
+    <span class="fil-legende d-none d-md-flex"><span class="pastille autre"></span> Collègues <span class="pastille moi ms-2"></span> Vous</span>
+  </div>
+  <div class="fil-messages" data-fil data-url="{% url 'conversation_nouveaux' c.pk %}" data-dernier="{{ dernier }}">
+    {% if tronque %}<div class="text-center small text-secondary py-2">Seuls les 200 derniers messages sont affichés ; tous les fichiers restent dans « Fichiers partagés ».</div>{% endif %}
+    {% include 'pfe/messages/_bulles.html' %}
+    <div class="etat-vide py-4" data-fil-vide{% if fil %} hidden{% endif %}><i class="bi bi-chat-dots"></i>Pas encore de message. Écrivez le premier ou joignez un fichier.</div>
+    <div id="bas"></div>
+  </div>
+  <form method="post" enctype="multipart/form-data" class="fil-saisie" data-saisie>{% csrf_token %}
+    <label class="btn btn-light piece-bouton" title="Joindre un fichier (15 Mo au plus)">
+      <i class="bi bi-paperclip"></i><input type="file" name="fichier" accept="{{ extensions }}" hidden data-fichier>
+    </label>
+    <div class="flex-grow-1">
+      <div class="fichier-choisi small" data-fichier-nom hidden></div>
+      <textarea name="texte" class="form-control" rows="1" maxlength="5000" placeholder="Écrire un message… (Ctrl + Entrée pour envoyer)" data-texte></textarea>
+    </div>
+    <button class="btn btn-primary" title="Envoyer"><i class="bi bi-send"></i><span class="d-none d-sm-inline"> Envoyer</span></button>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var fil = document.querySelector('[data-fil]'), form = document.querySelector('[data-saisie]');
+  var texte = form.querySelector('[data-texte]'), fichier = form.querySelector('[data-fichier]');
+  var nomFichier = form.querySelector('[data-fichier-nom]');
+  function enBas() { fil.scrollTop = fil.scrollHeight; }
+  enBas();
+  // Zone de saisie : grandit avec le texte ; Ctrl + Entrée envoie
+  texte.addEventListener('input', function () { texte.style.height = 'auto'; texte.style.height = Math.min(texte.scrollHeight, 180) + 'px'; });
+  texte.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); } });
+  fichier.addEventListener('change', function () {
+    var f = fichier.files[0];
+    nomFichier.hidden = !f;
+    nomFichier.innerHTML = f ? '<i class="bi bi-paperclip"></i> ' + f.name.replace(/[<>&]/g, '') + ' (' + Math.max(1, Math.round(f.size / 1024)) + ' Ko)' : '';
+    if (f && f.size > 15 * 1024 * 1024) { alert('Fichier trop lourd : 15 Mo au plus.'); fichier.value = ''; nomFichier.hidden = true; }
+  });
+  form.addEventListener('submit', function () { form.querySelector('button.btn-primary').disabled = true; });
+  // Nouveaux messages toutes les 15 s (seulement quand la page est visible)
+  function relever() {
+    if (document.hidden) return;
+    fetch(fil.dataset.url + '?apres=' + fil.dataset.dernier, {credentials: 'same-origin'})
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d) return;
+        if (d.html.trim()) {
+          var enFin = fil.scrollHeight - fil.scrollTop - fil.clientHeight < 80;
+          document.getElementById('bas').insertAdjacentHTML('beforebegin', d.html);
+          fil.dataset.dernier = d.dernier;
+          document.querySelector('[data-fil-vide]').hidden = true;
+          if (enFin) enBas();
+        }
+        document.querySelectorAll('[data-compteur-messages]').forEach(function (c) { c.textContent = d.non_lus || ''; c.hidden = !d.non_lus; });
+      }).catch(function () {});
+  }
+  setInterval(relever, 15000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) relever(); });
+})();
+</script>
+{% endblock %}

@@ -1788,3 +1788,65 @@ class ParametresHeures(models.Model):
         """Équivalent TD d'une heure (arrêté, art. 3). Un contrôle et une séance mêlant CM, TD et TP : 1 h de TD."""
         c = float({SeanceCours.CM: self.coef_cm, SeanceCours.TP: self.coef_tp}.get(type_cours, 1))
         return 2 / 3 if abs(c - 2 / 3) < 0.001 else c          # 0,667 saisi : exactement 2/3 (3 h de TP = 2 h)
+
+
+# ------------------------------------------------------------------ messagerie entre collègues (personnel)
+
+def _chemin_piece_jointe(instance, nom):
+    from django.utils import timezone
+    from django.utils.text import get_valid_filename
+    return f"messages/{timezone.now():%Y/%m}/{get_valid_filename(nom)[:120]}"
+
+
+class Conversation(models.Model):
+    """
+    Conversation entre collègues du personnel (pas les étudiants, ni les enseignants sans fiche de personnel) : à
+    deux, ou en groupe (titre, membres ajoutés par son créateur). Voir pfe/views_messages.py.
+    """
+    titre = models.CharField('Titre du groupe', max_length=120, blank=True, default='')
+    est_groupe = models.BooleanField('Groupe', default=False)
+    cree_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                 verbose_name='Créée par')
+    date_creation = models.DateTimeField('Créée le', auto_now_add=True)
+    derniere_activite = models.DateTimeField('Dernier message', auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = 'Conversation'
+        ordering = ['-derniere_activite']
+
+    def __str__(self):
+        return self.titre or f"Conversation {self.pk}"
+
+
+class Participation(models.Model):
+    """Membre d'une conversation ; « lu jusqu'au » : dernier message lu (pour les non-lus)."""
+    conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name='participations')
+    utilisateur = models.ForeignKey(User, on_delete=models.CASCADE, related_name='participations_messages')
+    ajoute_le = models.DateTimeField(auto_now_add=True)
+    dernier_lu = models.PositiveBigIntegerField('Dernier message lu (id)', default=0)
+
+    class Meta:
+        verbose_name = 'Membre de conversation'
+        constraints = [models.UniqueConstraint(fields=['conversation', 'utilisateur'], name='participation_unique')]
+
+
+class MessageCollegue(models.Model):
+    """Message d'une conversation : texte et / ou pièce jointe (stockage privé, téléchargée par ses seuls membres)."""
+    conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name='messages')
+    auteur = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='messages_collegues')
+    texte = models.TextField('Message', blank=True, default='')
+    fichier = models.FileField('Pièce jointe', upload_to=_chemin_piece_jointe, storage=stockage_prive, blank=True)
+    nom_fichier = models.CharField('Nom du fichier', max_length=200, blank=True, default='')
+    taille = models.PositiveIntegerField('Taille (octets)', default=0)
+    date = models.DateTimeField('Envoyé le', auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = 'Message entre collègues'
+        ordering = ['pk']
+
+    def __str__(self):
+        return f"{self.auteur} · {self.date:%d/%m/%Y %H:%M}"
+
+    @property
+    def extension(self):
+        return self.nom_fichier.rsplit('.', 1)[-1].lower() if '.' in self.nom_fichier else ''
