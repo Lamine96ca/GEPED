@@ -5351,6 +5351,24 @@ class EspaceEnseignantTests(TestCase):
         self.assertContains(r, 'N0')
         self.assertContains(r, 'href="tel:620000007"')
         self.assertNotContains(r, 'N2')                                # Génie civil : autre classe
+        # Recherche d'un étudiant de la matière : nom, matricule ou téléphone, sans majuscules ni accents
+        self.assertContains(r, 'placeholder="Nom, prénom, matricule ou téléphone"')
+        tous = len(r.context['inscrits'])
+        self.assertGreater(tous, 1)
+        for q in ('n0', 'M0', '620 00', 'p N0'):
+            r = self.client.get(reverse('enseignant_etudiants', args=[self.algo.pk]), {'q': q})
+            self.assertEqual([i.etudiant.matricule for i in r.context['affiches']], ['M0'], msg=q)
+            self.assertContains(r, f'1 sur {tous}')
+        Etudiant.objects.filter(matricule='M0').update(nom='Diallo Bérété')
+        r = self.client.get(reverse('enseignant_etudiants', args=[self.algo.pk]), {'q': 'BERETE'})
+        self.assertEqual([i.etudiant.matricule for i in r.context['affiches']], ['M0'])
+        r = self.client.get(reverse('enseignant_etudiants', args=[self.algo.pk]), {'q': 'introuvable'})
+        self.assertEqual(r.context['affiches'], [])
+        self.assertContains(r, 'Aucun étudiant de cette matière ne correspond')
+        # Saisie des notes : la recherche accepte aussi le nom
+        r = self.client.get(reverse('notes_saisie', args=[self.algo.pk]), {'matricule': 'berete'})
+        self.assertContains(r, 'placeholder="Matricule, nom ou prénom"')
+        self.assertContains(r, '1 étudiant inscrit')
         self.assertEqual(self.client.get(reverse('enseignant_etudiants', args=[self.algo.pk]), {'imprimer': 'pdf'})
                          .content[:4], b'%PDF')
         self.assertEqual(self.client.get(reverse('enseignant_etudiants', args=[self.autre.pk])).status_code, 404)

@@ -60,10 +60,10 @@
       </div>
       {% if not seul %}
         <div>
-          <label class="form-label small text-secondary mb-1" for="f-matricule-saisie">Matricule</label>
-          <div class="input-group input-group-sm" style="width:210px">
-            <input type="search" id="f-matricule-saisie" class="form-control" value="{{ matricule }}" maxlength="25"
-                   placeholder="Un seul étudiant" autocomplete="off" data-filtre-matricule>
+          <label class="form-label small text-secondary mb-1" for="f-matricule-saisie">Rechercher un étudiant</label>
+          <div class="input-group input-group-sm" style="width:250px">
+            <input type="search" id="f-matricule-saisie" class="form-control" value="{{ matricule }}" maxlength="60"
+                   placeholder="Matricule, nom ou prénom" autocomplete="off" data-filtre-matricule>
             <button type="button" class="btn btn-light" title="Afficher cet étudiant" data-filtre-matricule-ok><i class="bi bi-search"></i></button>
             {% if matricule %}<button type="button" class="btn btn-light" title="Afficher tous les étudiants" data-filtre-matricule-effacer><i class="bi bi-x-lg"></i></button>{% endif %}
           </div>
@@ -187,7 +187,7 @@
       for (var i = 0; i < r.mentions.length; i++) { if (m >= r.mentions[i][0]) return r.mentions[i][1]; }
       return '';
     }
-    // Filtre matricule : recharge la grille avec les seuls étudiants trouvés (Entrée ou loupe)
+    // Recherche (matricule, nom ou prénom) : recharge la grille avec les seuls étudiants trouvés (Entrée ou loupe)
     var champMatricule = document.querySelector('[data-filtre-matricule]');
     function filtrerMatricule(valeur) {
       var u = new URL(location.href);

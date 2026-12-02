@@ -209,10 +209,12 @@ def notes_saisie(request, pk):
     promotion = _entier(request.GET.get('promotion'))
     if promotion:
         inscrits = inscrits.filter(promotion_id=promotion)
-    # Filtre par matricule (saisir un seul étudiant) : seuls les étudiants trouvés sont affichés et enregistrés
-    matricule = (request.GET.get('matricule') or '').strip()[:25]
-    if matricule:
-        inscrits = inscrits.filter(etudiant__matricule__icontains=matricule)
+    # Recherche d'un étudiant (matricule, nom ou prénom ; chaque mot doit se retrouver) : seuls les étudiants
+    # trouvés sont affichés et enregistrés
+    matricule = (request.GET.get('matricule') or '').strip()[:60]
+    for terme in matricule.split()[:4]:
+        inscrits = inscrits.filter(Q(etudiant__matricule__icontains=terme) | Q(etudiant__nom__icontains=terme)
+                                   | Q(etudiant__prenom__icontains=terme))
     # Depuis la liste des notes (crayon) : seulement cet étudiant, puis retour à la liste après l'enregistrement
     seul = _entier(request.GET.get('etudiant'))
     if seul:

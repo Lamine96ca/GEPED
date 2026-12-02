@@ -305,8 +305,21 @@ def enseignant_etudiants(request, pk):
         return imprimer_tableau(request, 'liste_appel', "LISTE D'APPEL", filtres, colonnes, lignes,
                                 total=f"{len(lignes)} étudiant{'s' if len(lignes) > 1 else ''}",
                                 vide='Aucun étudiant inscrit dans cette classe.')
-    return render(request, 'pfe/enseignant_etudiants.html', {'matiere': matiere, 'inscrits': inscrits,
-                                                             'actif': 'ens_etudiants'})
+    # Recherche d'un étudiant de la matière : nom, prénom, matricule ou téléphone, sans tenir compte des accents ni
+    # des majuscules ; filtrée en direct pendant la frappe (data-texte), et ici pour un lien ?q= ou sans JavaScript
+    for i in inscrits:
+        e = i.etudiant
+        i.texte = _sans_accents(' '.join(filter(None, [e.nom, e.prenom, e.matricule, (e.telephone or '').replace(' ', '')])))
+    q = (request.GET.get('q') or '').strip()[:60]
+    termes = _sans_accents(q).split()
+    affiches = [i for i in inscrits if all(t in i.texte for t in termes)]
+    return render(request, 'pfe/enseignant_etudiants.html', {'matiere': matiere, 'inscrits': inscrits, 'q': q,
+                                                             'affiches': affiches, 'actif': 'ens_etudiants'})
+
+
+def _sans_accents(texte):
+    import unicodedata
+    return ''.join(c for c in unicodedata.normalize('NFD', texte or '') if not unicodedata.combining(c)).lower()
 
 
 # ------------------------------------------------------------------ plan de cours (enseignant)
