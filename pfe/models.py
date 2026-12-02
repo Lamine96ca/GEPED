@@ -1819,10 +1819,12 @@ class Conversation(models.Model):
 
 
 class Participation(models.Model):
-    """Membre d'une conversation ; « lu jusqu'au » : dernier message lu (pour les non-lus)."""
+    """Membre d'une conversation. Pour les coches (comme WhatsApp) : « dernier reçu » (il a ouvert GePed depuis) et
+    « dernier lu » (il a ouvert la conversation) ; « dernier lu » sert aussi aux non-lus."""
     conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name='participations')
     utilisateur = models.ForeignKey(User, on_delete=models.CASCADE, related_name='participations_messages')
     ajoute_le = models.DateTimeField(auto_now_add=True)
+    dernier_recu = models.PositiveBigIntegerField('Dernier message reçu (id)', default=0)
     dernier_lu = models.PositiveBigIntegerField('Dernier message lu (id)', default=0)
 
     class Meta:

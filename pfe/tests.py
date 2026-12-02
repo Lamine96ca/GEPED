@@ -552,10 +552,21 @@ class GpedTests(TestCase):
         self.client.post(reverse('conversation', args=[c.pk]), {'fichier': SimpleUploadedFile('virus.exe', b'MZ')})
         self.client.post(reverse('conversation', args=[c.pk]), {'texte': '   '})
         self.assertEqual(MessageCollegue.objects.count(), 1)
+        # Coches comme WhatsApp chez l'auteur : ✓ envoyé, puis ✓✓ reçu (le collègue ouvre GePed), ✓✓ bleu lu
+        coches = lambda etat: f'moi etat-{etat}" id="m{m.pk}"'                      # noqa: E731
+        self.assertContains(self.client.get(reverse('conversation', args=[c.pk])), coches('envoye'))
         # Le destinataire : 1 non lu dans le menu, puis plus rien après lecture ; il télécharge le fichier
         self.connecter('info')
         self.assertContains(self.client.get(reverse('messages_liste')), 'data-compteur-messages>1</span>')
+        self.connecter('scol')
+        self.assertContains(self.client.get(reverse('conversation', args=[c.pk])), coches('recu'))
+        self.connecter('info')
         r = self.client.get(reverse('conversation', args=[c.pk]))
+        self.connecter('scol')
+        self.assertContains(self.client.get(reverse('conversation', args=[c.pk])), coches('lu'))
+        d = self.client.get(reverse('conversation_nouveaux', args=[c.pk]), {'apres': m.pk}).json()
+        self.assertEqual((d['recu'], d['lu']), (m.pk, m.pk))
+        self.connecter('info')
         self.assertContains(r, 'Voici les notes du S5')
         self.assertContains(r, 'notes S5.xlsx')
         self.assertEqual(self.client.get(reverse('messages_compteur')).json(), {'non_lus': 0})

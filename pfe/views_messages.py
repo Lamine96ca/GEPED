@@ -52,6 +52,25 @@ def _participation(request, pk):
                              utilisateur=request.user)
 
 
+def marquer_recus(user):
+    """L'utilisateur a ouvert GePed : tous les messages déjà arrivés dans ses conversations sont « reçus » (deux
+    coches grises chez l'auteur). Une seule requête ; rien ne change s'il n'y a rien de nouveau."""
+    from django.db.models import OuterRef, Subquery
+    dernier = (MessageCollegue.objects.filter(conversation=OuterRef('conversation')).order_by('-pk')
+               .values('pk')[:1])
+    (Participation.objects.filter(utilisateur=user, dernier_recu__lt=Subquery(dernier))
+     .update(dernier_recu=Subquery(dernier)))
+
+
+def etat_lecture(conversation, user):
+    """(reçu jusqu'au, lu jusqu'au) : plus petits « dernier reçu » et « dernier lu » des AUTRES membres. Un message
+    de l'utilisateur est reçu (lu) quand TOUS les autres l'ont reçu (lu)."""
+    autres = [p for p in conversation.participations.all() if p.utilisateur_id != user.pk]
+    if not autres:
+        return 0, 0
+    return (min(max(p.dernier_recu, p.dernier_lu) for p in autres), min(p.dernier_lu for p in autres))
+
+
 def non_lus(user):
     """Nombre de messages reçus et pas encore lus, toutes conversations."""
     return (MessageCollegue.objects.filter(conversation__participations__utilisateur=user,
@@ -86,11 +105,13 @@ def _initiales(nom):
     return ''.join(m[0] for m in mots[:2]).upper() or '?'
 
 
-def _preparer(messages_, user, jour_avant=None):
+def _preparer(messages_, user, jour_avant=None, recu=0, lu=0):
     """Pour l'affichage : de_moi, nom et initiales de l'auteur, taille du fichier, séparateur de jour (le premier
-    message d'un jour, sauf s'il suit `jour_avant`, jour du dernier message déjà affiché)."""
+    message d'un jour, sauf s'il suit `jour_avant`, jour du dernier message déjà affiché) et, pour ses propres
+    messages, l'état comme WhatsApp : envoyé (✓), reçu (✓✓ gris), lu (✓✓ bleu)."""
     for m in messages_:
         m.de_moi = m.auteur_id == user.pk
+        m.etat = ('lu' if m.pk <= lu else 'recu' if m.pk <= recu else 'envoye') if m.de_moi else ''
         m.nom_auteur = nom_de(m.auteur)
         m.initiales = _initiales(m.nom_auteur)
         m.taille_txt = _taille(m.taille) if m.fichier else ''
@@ -202,10 +223,11 @@ def conversation(request, pk):
         return redirect(f"{reverse('conversation', args=[c.pk])}#bas")
     fil = list(c.messages.select_related('auteur__profil_personnel').order_by('-pk')[:NB_MESSAGES])[::-1]
     if fil and fil[-1].pk > p.dernier_lu:
-        Participation.objects.filter(pk=p.pk).update(dernier_lu=fil[-1].pk)
+        Participation.objects.filter(pk=p.pk).update(dernier_lu=fil[-1].pk, dernier_recu=fil[-1].pk)
     membres = list(c.participations.select_related('utilisateur__profil_personnel').order_by('ajoute_le'))
+    recu, lu = etat_lecture(c, request.user)
     return render(request, 'pfe/messages/conversation.html', {
-        'c': c, 'titre': _titre(c, request.user), 'fil': _preparer(fil, request.user),
+        'c': c, 'titre': _titre(c, request.user), 'fil': _preparer(fil, request.user, recu=recu, lu=lu),
         'tronque': c.messages.count() > NB_MESSAGES, 'dernier': fil[-1].pk if fil else 0,
         'membres': [{'u': x.utilisateur, 'nom': nom_de(x.utilisateur)} for x in membres],
         'gere_membres': c.est_groupe and (c.cree_par_id == request.user.pk or request.user.is_superuser),
@@ -227,17 +249,20 @@ def conversation_nouveaux(request, pk):
     precedent = p.conversation.messages.filter(pk__lte=apres).order_by('-pk').values_list('date', flat=True).first()
     jour_avant = timezone.localtime(precedent).date() if precedent else None
     if nouveaux:
-        Participation.objects.filter(pk=p.pk, dernier_lu__lt=nouveaux[-1].pk).update(dernier_lu=nouveaux[-1].pk)
-    html = render_to_string('pfe/messages/_bulles.html', {'fil': _preparer(nouveaux, request.user, jour_avant),
-                                                          'c': p.conversation},
-                            request=request)
+        Participation.objects.filter(pk=p.pk, dernier_lu__lt=nouveaux[-1].pk).update(
+            dernier_lu=nouveaux[-1].pk, dernier_recu=nouveaux[-1].pk)
+    marquer_recus(request.user)
+    recu, lu = etat_lecture(p.conversation, request.user)
+    html = render_to_string('pfe/messages/_bulles.html', {
+        'fil': _preparer(nouveaux, request.user, jour_avant, recu=recu, lu=lu), 'c': p.conversation}, request=request)
     return JsonResponse({'html': html, 'dernier': nouveaux[-1].pk if nouveaux else apres,
-                         'non_lus': non_lus(request.user)})
+                         'non_lus': non_lus(request.user), 'recu': recu, 'lu': lu})
 
 
 @login_required
 @messagerie_requise
 def messages_compteur(request):
+    marquer_recus(request.user)
     return JsonResponse({'non_lus': non_lus(request.user)})
 
 

@@ -1411,3 +1411,8 @@ a.hs-carte:hover, a.hs-carte:focus-visible { transform: translateY(-2px); box-sh
 @media (min-width: 992px) { .bouton-messages { right: 26px; bottom: 24px; } }
 @media (prefers-reduced-motion: reduce) { .bouton-messages { animation: none !important; transition: none; } }
 body:has(.bouton-messages) .gped-contenu { padding-bottom: 90px; }   /* le bouton ne cache pas le bas de la page */
+/* Coches de vos messages, comme WhatsApp : ✓ envoyé, ✓✓ gris reçu, ✓✓ bleu lu */
+.coches { display: inline-flex; font-size: 1.05rem; line-height: 1; }
+.bulle-ligne.moi .bulle-pied { opacity: 1; color: rgba(255, 255, 255, .75); }
+.bulle-ligne.moi.etat-envoye .coches, .bulle-ligne.moi.etat-recu .coches { color: rgba(255, 255, 255, .75); }
+.bulle-ligne.moi.etat-lu .coches { color: #53bdeb; filter: drop-shadow(0 0 1px rgba(255, 255, 255, .6)); }

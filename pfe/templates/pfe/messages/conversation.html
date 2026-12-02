@@ -90,9 +90,19 @@
           if (enFin) enBas();
         }
         document.querySelectorAll('[data-compteur-messages]').forEach(function (c) { c.textContent = d.non_lus || ''; c.hidden = !d.non_lus; });
+        // Coches de vos messages (comme WhatsApp) : ✓ envoyé, ✓✓ gris reçu, ✓✓ bleu lu
+        document.querySelectorAll('.bulle-ligne.moi').forEach(function (l) {
+          var id = +l.dataset.id, etat = id <= d.lu ? 'lu' : (id <= d.recu ? 'recu' : 'envoye');
+          if (l.classList.contains('etat-' + etat)) return;
+          l.classList.remove('etat-envoye', 'etat-recu', 'etat-lu'); l.classList.add('etat-' + etat);
+          var c = l.querySelector('[data-coches]');
+          if (c) { c.querySelector('i').className = 'bi ' + (etat === 'envoye' ? 'bi-check2' : 'bi-check2-all');
+                   c.title = {envoye: 'Envoyé', recu: 'Reçu', lu: 'Lu'}[etat]; }
+        });
       }).catch(function () {});
   }
   setInterval(relever, 15000);
+  setTimeout(relever, 3000);                    // premières coches à jour vite après l'ouverture
   document.addEventListener('visibilitychange', function () { if (!document.hidden) relever(); });
 })();
 </script>

@@ -34,7 +34,8 @@ def gped(request):
         if profil.a_acces:
             contexte['nb_preinscrits'] = _nb_preinscrits(profil)
         if profil.utilise_messagerie:              # messagerie entre collègues : messages non lus
-            from .views_messages import non_lus
+            from .views_messages import marquer_recus, non_lus
+            marquer_recus(request.user)              # ses collègues voient ✓✓ : messages reçus
             contexte['nb_messages_non_lus'] = non_lus(request.user)
         if profil.est_scolarite:
             from .views_demandes import nb_demandes_en_attente
