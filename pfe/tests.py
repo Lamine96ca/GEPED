@@ -518,6 +518,36 @@ class GpedTests(TestCase):
         self.assertEqual(list(Note.objects.values_list('etudiant__matricule', flat=True)), ['M1'])
         self.assertIn('Rien à corriger', lancer())
 
+    def test_commande_marquer_redoublants(self):
+        """Même niveau et même programme une année plus tard : « Redoublant » ; pas après un congé académique."""
+        import datetime
+        from io import StringIO
+        from django.core.management import call_command
+        from .models import CongeAcademique
+        Inscription.objects.all().delete()
+        e0, e1, e2 = (Etudiant.objects.get(matricule=m) for m in ('M0', 'M1', 'M2'))
+        cree = lambda e, s, licence=None, **x: Inscription.objects.create(          # noqa: E731
+            etudiant=e, session=s, licence=licence or self.licence, filiere=self.info, **x)
+        premiere, reprise = cree(e0, self.s2425), cree(e0, self.session)         # redouble la Licence 1
+        suivante = cree(e1, self.s2425)
+        cree(e1, self.session, licence=self.l2)                                  # passe en Licence 2 : rien
+        en_conge, apres_conge = cree(e2, self.s2425), cree(e2, self.session)     # reprise après un congé : rien
+        CongeAcademique.objects.create(inscription=en_conge, date_debut=datetime.date(2024, 11, 1))
+        autre = Inscription.objects.create(etudiant=e1, session=self.session, licence=self.licence, filiere=self.gc)
+
+        def lancer(*options):
+            sortie = StringIO()
+            call_command('gped_marquer_redoublants', *options, stdout=sortie)
+            return sortie.getvalue()
+        self.assertIn('1 inscription(s) à marquer', lancer('--simuler'))
+        self.assertFalse(Inscription.objects.get(pk=reprise.pk).redouble)
+        self.assertIn('Fait : 1 inscription(s)', lancer())
+        etats = {i.pk: i.redouble for i in Inscription.objects.all()}
+        self.assertEqual((etats[premiere.pk], etats[reprise.pk], etats[suivante.pk], etats[apres_conge.pk],
+                          etats[autre.pk]), (False, True, False, False, False))   # autre programme : pas un redoublement
+        self.assertIn('0 inscription(s) à marquer', lancer())
+
+
     def test_commande_stage_vers_soutenance(self):
         """Matière « STAGE » d'un programme : ses notes deviennent des soutenances, la matière est retirée."""
         from io import StringIO
