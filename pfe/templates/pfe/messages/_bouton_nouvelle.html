@@ -1,0 +1,7 @@
+{% comment %}Bouton flottant « Nouvelle conversation » des pages de la messagerie (le bouton du haut reste). Paramètre :
+a_cote_du_fil (page d'une conversation) : le bouton reste HORS de la carte du fil, pour ne cacher aucun message ;
+sur grand écran il flotte à droite de la carte, sur téléphone il se place sous la carte.{% endcomment %}
+<a class="bouton-nouvelle-conversation non-imprime{% if a_cote_du_fil %} a-cote-du-fil{% endif %}" href="{% url 'messages_nouvelle' %}"
+   title="Nouvelle conversation" aria-label="Nouvelle conversation" data-nouvelle-conversation>
+  <i class="bi bi-pencil-square"></i>
+</a>

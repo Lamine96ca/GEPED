@@ -553,6 +553,12 @@ class GpedTests(TestCase):
         c = Conversation.objects.get()
         self.assertRedirects(r, reverse('conversation', args=[c.pk]))
         self.assertFalse(c.est_groupe)
+        # Bouton flottant « Nouvelle conversation » : sur la liste, et dans une conversation (hors de la carte du fil)
+        nouvelle = 'class="bouton-nouvelle-conversation non-imprime'
+        self.assertContains(self.client.get(reverse('messages_liste')), nouvelle)
+        r = self.client.get(reverse('conversation', args=[c.pk]))
+        self.assertContains(r, nouvelle + ' a-cote-du-fil" href="' + reverse('messages_nouvelle'))
+        self.assertNotContains(self.client.get(reverse('messages_nouvelle')), nouvelle)
         # Rouvrir avec le même collègue : la même conversation
         self.client.post(reverse('messages_nouvelle'), {'membres': [info.pk]})
         self.assertEqual(Conversation.objects.count(), 1)

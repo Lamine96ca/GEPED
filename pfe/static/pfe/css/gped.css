@@ -1411,6 +1411,27 @@ a.hs-carte:hover, a.hs-carte:focus-visible { transform: translateY(-2px); box-sh
 @media (min-width: 992px) { .bouton-messages { right: 26px; bottom: 24px; } }
 @media (prefers-reduced-motion: reduce) { .bouton-messages { animation: none !important; transition: none; } }
 body:has(.bouton-messages) .gped-contenu { padding-bottom: 90px; }   /* le bouton ne cache pas le bas de la page */
+/* Bouton flottant « Nouvelle conversation » des pages de la messagerie, en bas à droite de l'écran. Dans une
+   conversation, il reste hors de la carte du fil (aucun message caché) : sur grand écran la carte lui laisse la place
+   à droite ; sur téléphone et tablette, il se place sous la carte, à droite. */
+.bouton-nouvelle-conversation { position: fixed; right: 16px; bottom: 16px; z-index: 1030; width: 56px; height: 56px;
+  border-radius: 50%; display: grid; place-items: center; background: var(--or); color: #fff; font-size: 1.35rem;
+  border: 3px solid #fff; box-shadow: 0 6px 18px rgba(47, 63, 78, .35); text-decoration: none;
+  transition: transform .15s, background .15s; }
+.bouton-nouvelle-conversation:hover, .bouton-nouvelle-conversation:focus-visible { transform: scale(1.07);
+  background: var(--or-fonce); color: #fff; }
+@media (min-width: 992px) { .bouton-nouvelle-conversation { right: 26px; bottom: 24px; } }
+body:has(.bouton-nouvelle-conversation) .gped-contenu { padding-bottom: 90px; }
+@media (min-width: 992px) {
+  body:has(.bouton-nouvelle-conversation.a-cote-du-fil) .fil-carte { max-width: min(980px, calc(100% - 84px)); }
+}
+@media (max-width: 991.98px) {
+  .bouton-nouvelle-conversation.a-cote-du-fil { position: static; margin: .75rem 0 0 auto; }
+  body:has(.bouton-nouvelle-conversation.a-cote-du-fil) .gped-contenu { padding-bottom: 24px; }
+  /* fil un peu plus court : la zone de saisie et le bouton restent visibles sans faire défiler la page */
+  body:has(.bouton-nouvelle-conversation.a-cote-du-fil) .fil-messages { height: calc(100vh - 470px); min-height: 260px; }
+}
+@media (prefers-reduced-motion: reduce) { .bouton-nouvelle-conversation { transition: none; } }
 /* Coches de vos messages, comme WhatsApp : ✓ envoyé, ✓✓ gris reçu, ✓✓ bleu lu */
 .coches { display: inline-flex; font-size: 1.05rem; line-height: 1; }
 .bulle-ligne.moi .bulle-pied { opacity: 1; color: rgba(255, 255, 255, .75); }
