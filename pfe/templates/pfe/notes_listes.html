@@ -1,0 +1,65 @@
+{% extends 'pfe/base.html' %}
+{% block titre %}Liste {{ titre_vue|lower }}{% endblock %}
+{% block titre_page %}Listes des notes{% endblock %}
+{% block sous_titre %}<div class="sous-titre">{% if resultats is not None %}{{ programme_choisi }} · {% if vue == 'semestre' %}{{ objet.nom }} ({{ objet.licence.nom }}) · {% elif vue == 'licence' %}{{ objet.nom }} · {% endif %}{{ session_choisie.annee }}{% else %}{{ titre_vue }} : choisissez {% if vue == 'semestre' %}la session, le programme et le semestre{% elif vue == 'licence' %}la session, le programme et la licence{% else %}le programme et la session de fin de cycle{% endif %}{% endif %}</div>{% endblock %}
+{% block actions %}
+  {% if resultats is not None %}<a href="?{{ request.GET.urlencode }}{% if request.GET %}&amp;{% endif %}imprimer=pdf" target="_blank" rel="noopener" class="btn btn-light" title="Imprimer (PDF, avec l'en-tête de l'IST)"><i class="bi bi-printer"></i> <span class="d-none d-sm-inline">Imprimer</span></a>{% endif %}
+{% endblock %}
+{% block contenu %}
+{% include 'pfe/_onglets_notes.html' with groupe='listes' %}
+
+<div class="card carte-gped liste mb-3">
+  {% if vue == 'semestre' %}
+    {% include 'pfe/_filtres_notes.html' with semestre_requis=True avec_promotion=True %}
+  {% elif vue == 'licence' %}
+    {% include 'pfe/_filtres_notes.html' with semestre_requis=True avec_licence=True avec_promotion=True semestres_visibles=False %}
+  {% else %}
+    {% include 'pfe/_filtres_notes.html' with semestre_requis=True avec_promotion=True semestres_visibles=False %}
+    <div class="px-3 pb-2 small text-secondary"><i class="bi bi-info-circle"></i> Session : la <strong>dernière année</strong> du cycle (année de sortie). {% if vue == 'generale' %}Moyenne générale = moyenne du cycle et note de soutenance, selon le règlement du cycle.{% else %}Moyenne du cycle, sans la soutenance.{% endif %}</div>
+  {% endif %}
+</div>
+
+{% if resultats is None %}
+  <div class="card carte-gped"><div class="card-body"><div class="etat-vide"><i class="bi {{ info_vue.1 }}"></i>
+    {{ info_vue.2 }} : sélectionnez {% if vue == 'semestre' %}une <strong>session</strong>, un <strong>programme</strong> et un <strong>semestre</strong>{% elif vue == 'licence' %}une <strong>session</strong>, un <strong>programme</strong> et une <strong>licence</strong>{% else %}un <strong>programme</strong> et la <strong>session</strong> de fin de cycle{% endif %}.
+  </div></div></div>
+{% else %}
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="kpi carte-gped bg-white"><div class="haut"><span class="tuile tuile-bleu"><i class="bi bi-people"></i></span><div><div class="lib">Étudiants</div><div class="val">{{ resultats|length }}</div></div></div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi carte-gped bg-white"><div class="haut"><span class="tuile tuile-vert"><i class="bi bi-check2-circle"></i></span><div><div class="lib">Moyenne ≥ {{ seuil|floatformat:"-2" }}</div><div class="val">{{ nb_admis }}</div></div></div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi carte-gped bg-white"><div class="haut"><span class="tuile tuile-or"><i class="bi bi-graph-up"></i></span><div><div class="lib">Moyenne de la liste</div><div class="val">{{ moyenne_promo|default:"—" }}</div></div></div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi carte-gped bg-white"><div class="haut"><span class="tuile tuile-bleu"><i class="bi bi-trophy"></i></span><div><div class="lib">Meilleure moyenne</div><div class="val">{{ meilleure|default:"—" }}</div></div></div></div></div>
+  </div>
+  <div class="card carte-gped liste">
+    <div class="table-responsive">
+      <table class="table table-etudiants mb-0">
+        <thead><tr><th style="width:4rem">Rang</th><th>Étudiant</th><th>Promotion</th>
+          {% if vue == 'generale' %}<th class="text-end">Moyenne du cycle</th><th class="text-end">Soutenance</th><th class="text-end">Moyenne générale</th><th>Mention</th>
+          {% else %}<th class="text-end">Moyenne /10</th><th class="text-end">Crédits validés</th>{% if vue != 'cycle' %}<th>Mention</th>{% endif %}<th class="text-end">Manquantes</th>{% endif %}</tr></thead>
+        <tbody>
+        {% for r in resultats %}
+          <tr style="cursor:default">
+            <td class="fw-semibold">{{ r.rang_liste|default:"—" }}</td>
+            <td><b style="color:var(--encre);font-weight:600">{{ r.etudiant.nom }}</b> {{ r.etudiant.prenom }}<div class="matricule text-secondary">{{ r.etudiant.matricule|default:"" }}</div></td>
+            <td>{{ r.promotion_nom|default:"—" }}</td>
+            {% if vue == 'generale' %}
+              <td class="text-end">{% if r.moyenne is not None %}{{ r.moyenne|floatformat:"-2" }}{% else %}—{% endif %}</td>
+              <td class="text-end">{% if r.soutenance is not None %}{{ r.soutenance|floatformat:"-2" }}{% else %}<span class="text-secondary">—</span>{% endif %}</td>
+              <td class="text-end"><span class="resultat-moy {% if r.generale is not None %}{% if r.generale >= seuil %}ok{% else %}ko{% endif %}{% endif %}">{% if r.generale is not None %}{{ r.generale|floatformat:"-2" }}{% else %}—{% endif %}</span></td>
+              <td>{{ r.mention|default:"—" }}</td>
+            {% else %}
+              <td class="text-end"><span class="resultat-moy {% if r.moyenne is not None %}{% if r.moyenne >= seuil %}ok{% else %}ko{% endif %}{% endif %}">{% if r.moyenne is not None %}{{ r.moyenne|floatformat:"-2" }}{% else %}—{% endif %}</span></td>
+              <td class="text-end">{{ r.credits_valides }} / {{ r.credits_total }}</td>
+              {% if vue != 'cycle' %}<td>{{ r.mention|default:"—" }}</td>{% endif %}
+              <td class="text-end">{% if r.notes_manquantes %}<span class="pill pill-attention">{{ r.notes_manquantes }}</span>{% else %}<span class="text-secondary">0</span>{% endif %}</td>
+            {% endif %}
+          </tr>
+        {% empty %}
+          <tr><td colspan="8"><div class="etat-vide"><i class="bi bi-bar-chart"></i>Aucun résultat pour ces choix (pas d'étudiant inscrit ou pas de note).</div></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

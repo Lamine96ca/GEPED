@@ -6,9 +6,9 @@
 {% block contenu %}
 
 <!-- Types d'attestation -->
-<div class="onglets-attestation mb-3">
+<div class="onglets-gped" role="navigation" aria-label="Types d'attestation">
   {% for cle, code, nom, dispo in types %}
-    <a href="{% url 'attestations_type' cle %}" class="onglet {% if cle == type_url %}actif{% endif %} {% if not dispo %}bientot{% endif %}">
+    <a href="{% url 'attestations_type' cle %}" class="onglet {% if cle == type_url %}active{% endif %} {% if not dispo %}bientot{% endif %}"{% if cle == type_url %} aria-current="page"{% endif %}>
       <i class="bi {% if cle == 'orientation' %}bi-compass{% elif cle == 'inscription' %}bi-journal-check{% elif cle == 'niveau' %}bi-bar-chart-steps{% elif cle == 'soutenance' %}bi-award{% else %}bi-mortarboard{% endif %}"></i>
       {{ nom }}{% if not dispo %} <span class="pill">bientôt</span>{% endif %}
     </a>

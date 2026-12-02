@@ -22,7 +22,7 @@
     </div>
   </div>
 </form>
-<ul class="nav nav-pills onglets-stat mb-3">
+<ul class="nav onglets-gped onglets-stat">
   <li class="nav-item"><a class="nav-link {% if onglet == 'permanents' %}active{% endif %}" href="?session={{ session.pk }}&amp;departement={{ departement_id|default_if_none:'' }}&amp;onglet=permanents">Permanents ({{ nb_permanents }})</a></li>
   <li class="nav-item"><a class="nav-link {% if onglet == 'vacataires' %}active{% endif %}" href="?session={{ session.pk }}&amp;departement={{ departement_id|default_if_none:'' }}&amp;onglet=vacataires">Vacataires ({{ nb_vacataires }})</a></li>
 </ul>

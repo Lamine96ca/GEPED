@@ -33,7 +33,7 @@
 
 <div class="card carte-gped liste">
   <div class="card-header d-flex flex-wrap align-items-center gap-2">
-    <ul class="nav nav-pills me-auto">
+    <ul class="nav onglets-gped me-auto">
       {% for code, libelle in types %}
         <li class="nav-item"><a class="nav-link {% if code == type_demande %}active{% endif %}" href="?type={{ code }}&statut={{ statut }}">{{ libelle }}s{% for cle, n in compteurs.items %}{% if cle.0 == code and cle.1 == 'en_attente' %} <span class="compteur">{{ n }}</span>{% endif %}{% endfor %}</a></li>
       {% endfor %}

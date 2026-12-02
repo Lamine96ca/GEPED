@@ -7,6 +7,7 @@
   <a href="{% url 'notes_historique' %}" class="btn btn-light"><i class="bi bi-clock-history"></i> <span class="d-none d-sm-inline">Historique des notes</span></a>
 {% endblock %}
 {% block contenu %}
+{% include 'pfe/_onglets_notes.html' with groupe='suivi' %}
 <div class="card carte-gped liste">
   <div class="card-header">
     <form method="get" class="d-flex flex-wrap gap-2">

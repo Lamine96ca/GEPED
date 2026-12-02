@@ -1,7 +1,7 @@
 {% extends 'pfe/base.html' %}
 {% load humanize %}
-{% block titre %}Liste des notes{% endblock %}
-{% block titre_page %}Liste des notes{% endblock %}
+{% block titre %}Notes par matière{% endblock %}
+{% block titre_page %}Listes des notes{% endblock %}
 {% block sous_titre %}<div class="sous-titre">{{ page.paginator.count|intcomma }} note{{ page.paginator.count|pluralize }} · sur 10, validée à partir de {{ seuil }}{% if profil.a_perimetre %} · {{ profil.structure }}{% endif %}</div>{% endblock %}
 {% block actions %}
   <a href="?{{ request.GET.urlencode }}{% if request.GET %}&amp;{% endif %}imprimer=pdf" target="_blank" rel="noopener" class="btn btn-light" title="Imprimer (PDF, avec l'en-tête de l'IST)"><i class="bi bi-printer"></i> <span class="d-none d-sm-inline">Imprimer</span></a>
@@ -9,6 +9,7 @@
   {% if profil.gere_matieres %}<a href="{% url 'notes_matieres' %}" class="btn btn-primary"><i class="bi bi-pencil-square"></i> <span class="d-none d-sm-inline">Saisir des notes</span></a>{% endif %}
 {% endblock %}
 {% block contenu %}
+{% include 'pfe/_onglets_notes.html' with groupe='listes' %}
 <div class="card carte-gped liste">
   {% include 'pfe/_filtres_notes.html' with avec_licence=True avec_recherche=True avec_statut=True avec_promotion=True placeholder='Matricule, nom ou matière' %}
   <div class="table-responsive">

@@ -518,6 +518,41 @@ class GpedTests(TestCase):
         self.assertEqual(list(Note.objects.values_list('etudiant__matricule', flat=True)), ['M1'])
         self.assertIn('Rien à corriger', lancer())
 
+    def test_commande_supprimer_fiches_fausses(self):
+        """Fiches créées par erreur à la reprise (matricule négatif, ligne d'en-tête) : supprimées si rien n'en dépend."""
+        from io import StringIO
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+        from .models import Matiere, Note, Semestre
+        fausses = [Etudiant.objects.create(matricule=m, nom=nom, prenom=prenom, email=f'f{k}@t.local')
+                   for k, (m, nom, prenom) in enumerate((('-11111111', 'FICTIF', 'UN'), ('-22222222', 'FICTIF', 'DEUX'),
+                                                         ('MATRICULE', 'NOM', 'PRENOMS')))]
+        for e in fausses:
+            Inscription.objects.create(etudiant=e, session=self.session, licence=self.licence, filiere=self.info)
+        # Pas des fiches fausses : un matricule « MATRICULE » avec un vrai nom, un matricule ordinaire
+        autre = Etudiant.objects.create(matricule='MATRICULES', nom='EXEMPLE', prenom='VRAI', email='v@t.local')
+
+        def lancer(*options):
+            sortie = StringIO()
+            call_command('gped_supprimer_fiches_fausses', *options, stdout=sortie)
+            return sortie.getvalue()
+        self.assertIn('3 fiche(s) et 3 inscription(s) à supprimer', lancer('--simuler'))
+        self.assertEqual(Etudiant.objects.filter(pk__in=[e.pk for e in fausses]).count(), 3)
+        # Une note sur une fiche : arrêt, rien n'est supprimé
+        sem = Semestre.objects.create(nom='Semestre X', abrege='SXF', licence=self.licence)
+        m = Matiere.objects.create(nom='Matière X', filiere=self.info, semestre=sem, licence=self.licence,
+                                   session=self.session, credit=6)
+        note = Note.objects.create(etudiant=fausses[0], matiere=m, moyenne=6, moyenne_deposee=True)
+        with self.assertRaises(CommandError):
+            lancer()
+        self.assertEqual(Etudiant.objects.filter(pk__in=[e.pk for e in fausses]).count(), 3)
+        note.delete()
+        self.assertIn('Supprimé : 3 fiche(s) et 3 inscription(s)', lancer())
+        self.assertFalse(Etudiant.objects.filter(pk__in=[e.pk for e in fausses]).exists())
+        self.assertTrue(Etudiant.objects.filter(pk=autre.pk).exists())
+        self.assertTrue(Etudiant.objects.filter(matricule='M0').exists())
+        self.assertIn('Rien à supprimer', lancer())
+
     def test_fin_etudes_cachet_signature_reserves_au_super_utilisateur(self):
         from .models import Attestation
         e = Etudiant.objects.get(matricule='M0')
@@ -1427,6 +1462,62 @@ class GpedTests(TestCase):
         algo = self._matiere('Algorithmique', self.info, s1, credit=6, code='ALG1')
         anglais = self._matiere('Anglais', self.info, s1, credit=4)
         return s1, algo, anglais
+
+    def test_listes_par_semestre_licence_cycle_et_moyenne_generale(self):
+        """Menu Notes > Listes : semestre, licence, cycle (sans soutenance) et moyenne générale (avec), rangs, PDF."""
+        from .models import Note, Soutenance
+        s1, _ = self._semestres()
+        Inscription.objects.filter(filiere=self.info).update(cycle='Licence')
+        e0, e1 = Etudiant.objects.get(matricule='M0'), Etudiant.objects.get(matricule='M1')
+        m = self._matiere('Algorithmique', self.info, s1, credit=6)
+        Note.objects.create(etudiant=e0, matiere=m, moyenne=7, moyenne_deposee=True)
+        Note.objects.create(etudiant=e1, matiere=m, moyenne=8, moyenne_deposee=True)
+        # Soutenances : e0 passe devant e1 à la moyenne générale (7 × 0,87 + 10 × 0,13 = 7,39 > 8 × 0,87 + 2 × 0,13
+        # = 7,22)
+        for e, note in ((e0, 10), (e1, 2)):
+            Soutenance.objects.create(etudiant=e, cycle='Licence', filiere=self.info, session=self.session,
+                                      promotion=self.p18, note=note)
+        self.connecter('scol')
+        base = {'session': self.session.pk, 'programme': self.info.pk}
+
+        def ordre(vue, **f):
+            r = self.client.get(reverse('notes_listes', args=[vue]), {**base, **f})
+            self.assertEqual(r.status_code, 200, vue)
+            return [(x.etudiant.matricule, x.rang_liste) for x in r.context['resultats']]
+        self.assertEqual(ordre('semestre', semestre=s1.pk), [('M1', 1), ('M0', 2)])
+        self.assertEqual(ordre('licence', licence=self.licence.pk), [('M1', 1), ('M0', 2)])
+        self.assertEqual(ordre('cycle'), [('M1', 1), ('M0', 2)])              # sans la soutenance
+        self.assertEqual(ordre('generale'), [('M0', 1), ('M1', 2)])           # avec la soutenance
+        r = self.client.get(reverse('notes_listes', args=['generale']), base)
+        self.assertContains(r, '7,39')
+        # Choix incomplet : invitation à choisir ; vue inconnue : 404 ; PDF
+        self.assertContains(self.client.get(reverse('notes_listes', args=['semestre']), base), 'sélectionnez')
+        self.assertEqual(self.client.get(reverse('notes_listes', args=['autre'])).status_code, 404)
+        for vue, f in (('semestre', {'semestre': s1.pk}), ('licence', {'licence': self.licence.pk}), ('cycle', {}),
+                       ('generale', {})):
+            r = self.client.get(reverse('notes_listes', args=[vue]), {**base, **f, 'imprimer': 'pdf'})
+            self.assertEqual(r.content[:4], b'%PDF', vue)
+        # Menu Notes : une entrée par groupe (Consulter, Saisir, Délibérer, Suivre) ; les pages du groupe en onglets
+        r = self.client.get(reverse('notes_listes', args=['cycle']), base)
+        for separateur in ('Consulter', 'Saisir', 'Délibérer', 'Suivre'):
+            self.assertContains(r, f'<span>{separateur}</span>')
+        for entree, nom in (('Listes des notes', 'notes_liste'), ('Saisie et import', 'notes_matieres'),
+                            ('Résultats et délibération', 'notes_resultats'), ('Historique et fichiers', 'notes_historique')):
+            self.assertContains(r, f'href="{reverse(nom)}">{entree}</a>', count=1)
+        for onglet in ('Par matière', 'Par semestre', 'Par licence', 'Par cycle', 'Par moyenne générale'):
+            self.assertContains(r, f'<span>{onglet}</span></a>')
+        self.assertContains(r, 'class="onglet active" href="', count=1)
+        # Les onglets gardent la session et le programme choisis
+        self.assertContains(r, f'href="{reverse("notes_listes", args=["generale"])}?session={self.session.pk}'
+                               f'&amp;programme={self.info.pk}"')
+        # Autres groupes : saisie (saisie, import, autorisations), résultats (résultats, délibération), suivi
+        for nom, onglets in (('notes_matieres', ('Saisie des notes', 'Importer des notes', 'Autorisations')),
+                             ('notes_resultats', ('Résultats', 'Espace de délibération')),
+                             ('notes_historique', ('Historique des notes', 'Fichiers importés'))):
+            r = self.client.get(reverse(nom))
+            for onglet in onglets:
+                self.assertContains(r, f'<span>{onglet}</span></a>', msg_prefix=nom)
+        self.assertNotContains(self.client.get(reverse('notes_resultats')), '<span>Validation des semestres</span>')
 
     def test_saisie_des_notes_par_matiere(self):
         import shutil, tempfile

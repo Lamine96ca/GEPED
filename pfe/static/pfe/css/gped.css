@@ -278,6 +278,13 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 .gped-nav .sous-menu .nav-link { font-size: .95rem; padding: .38rem .6rem; margin-bottom: 2px; color: rgba(255, 255, 255, .78); }
 .gped-nav .sous-menu .nav-link:hover { color: #fff; }
 .gped-nav .sous-menu .nav-link.active { color: #fff; }
+/* Séparateur descriptif d'un sous-menu (ex. Notes : Listes · Saisie et import · Résultats · Historique) */
+.gped-nav .separateur-menu { display: flex; align-items: center; gap: .4rem; margin: .7rem 0 .2rem .6rem;
+  font-size: .68rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: #f5c451; }
+.gped-nav .separateur-menu:first-child { margin-top: .25rem; }
+.gped-nav .separateur-menu i { font-size: .78rem; opacity: .9; }
+.gped-nav .separateur-menu::after { content: ""; flex: 1; height: 1px; margin-right: .4rem;
+  background: linear-gradient(90deg, rgba(245, 196, 81, .55), rgba(255, 255, 255, 0)); }
 .gped-nav .separateur { height: 1px; background: rgba(255, 255, 255, .12); margin: .75rem .25rem; }
 .menu-pied { padding: .8rem 1rem; border-top: 1px solid rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .55); font-size: .75rem; text-align: center; }
 
@@ -590,9 +597,6 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 .completude .jauge span { display: block; height: 100%; }
 .completude.faible .jauge span { background: #f97316; } .completude.moyenne .jauge span { background: var(--or); }
 .completude.bonne .jauge span { background: #22c55e; }
-.onglets-stat { gap: .35rem; flex-wrap: wrap; }
-.onglets-stat .nav-link { border: 1px solid var(--bord); background: var(--surface); color: var(--encre); font-size: .85rem; padding: .35rem .8rem; }
-.onglets-stat .nav-link.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 /* Connexion faible (static/pfe/js/gped-reseau.js) : barre de chargement, « connexion lente », hors connexion */
 .gped-barre { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 2000; pointer-events: none; opacity: 0; transition: opacity .2s; }
@@ -732,17 +736,6 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 .etapes-import li { counter-increment: e; position: relative; padding: 0 0 .9rem 2.6rem; color: var(--texte); }
 .etapes-import li::before { content: counter(e); position: absolute; left: 0; top: -2px; width: 28px; height: 28px; border-radius: 50%; background: var(--or-doux); color: var(--or-fonce); font-weight: 700; font-size: .8rem; display: grid; place-items: center; }
 
-/* Onglets des types d'attestation */
-.onglets-attestation { display: flex; flex-wrap: wrap; gap: .5rem; }
-.onglets-attestation .onglet {
-  display: inline-flex; align-items: center; gap: .5rem; padding: .6rem 1rem; border-radius: 12px;
-  background: var(--surface); color: var(--texte); text-decoration: none; font-weight: 600;
-  box-shadow: 0 1px 3px rgba(47, 63, 78, .07); border: 1px solid transparent;
-}
-.onglets-attestation .onglet:hover { border-color: var(--accent-bord); color: var(--accent); }
-.onglets-attestation .onglet.actif { background: var(--or); color: #fff; }
-.onglets-attestation .onglet.bientot { opacity: .7; }
-.onglets-attestation .onglet .pill { font-size: .68rem; padding: 0 .4rem; }
 
 /* Notification flottante (inscription d'un préinscrit, etc.) */
 .notif-gped {
@@ -1306,3 +1299,22 @@ a.hs-carte:hover, a.hs-carte:focus-visible { transform: translateY(-2px); box-sh
     margin-left: calc(46px + .8rem); text-align: left; }
 }
 @media (max-width: 575.98px) { .btn-pleine-mobile { width: 100%; padding-top: .75rem; padding-bottom: .75rem; } }
+
+/* Onglets de GePed (partout : Notes, Attestations, Statistiques, Demandes, CIAQ…) : barre de boutons bien visible,
+   sur une ligne qui défile au besoin. Les onglets sont des liens .onglet, ou des .nav-link de Bootstrap (onglets
+   qui changent sans recharger la page) */
+.onglets-gped { display: flex; flex-wrap: nowrap; gap: .35rem; padding: .35rem; margin: 0 0 1rem; list-style: none;
+  background: #fff; border: 1px solid var(--bord); border-radius: 14px; box-shadow: 0 1px 2px rgba(16, 24, 40, .05);
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.onglets-gped .nav-item { display: flex; flex: none; }
+.onglets-gped .onglet, .onglets-gped .nav-link { display: inline-flex; align-items: center; gap: .45rem;
+  padding: .55rem 1rem; border: 0; border-radius: 10px; background: transparent; color: var(--encre); font-weight: 600;
+  font-size: .92rem; text-decoration: none; white-space: nowrap; transition: background .15s, color .15s, box-shadow .15s; }
+.onglets-gped .onglet i, .onglets-gped .nav-link i { color: var(--accent); font-size: 1rem; }
+.onglets-gped .onglet:hover, .onglets-gped .nav-link:hover { background: var(--accent-doux); color: var(--accent-fonce); }
+.onglets-gped .onglet.active, .onglets-gped .nav-link.active { background: var(--accent); color: #fff;
+  box-shadow: 0 2px 8px rgba(65, 98, 124, .35); }
+.onglets-gped .onglet.active i, .onglets-gped .nav-link.active i { color: #f5c451; }
+.onglets-gped .bientot { opacity: .65; }
+.onglets-gped .pill { font-size: .68rem; padding: 0 .4rem; }
+.card-header .onglets-gped { margin: 0; box-shadow: none; }

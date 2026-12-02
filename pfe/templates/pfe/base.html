@@ -152,7 +152,7 @@
 
       <!-- Notes : scolarité et chefs de programme ; Direction Générale des Études en consultation -->
       {% if profil.lit_notes %}
-        {% if actif == 'notes_liste' or actif == 'notes_saisie' or actif == 'notes_importer' or actif == 'notes_resultats' or actif == 'notes_deliberation' or actif == 'notes_validations' or actif == 'notes_historique' or actif == 'notes_imports' or actif == 'notes_autorisations' %}
+        {% if actif|slice:':6' == 'notes_' %}
           {% firstof 'show' as notes_ouvert %}
         {% else %}
           {% firstof '' as notes_ouvert %}
@@ -164,22 +164,18 @@
             <i class="bi bi-123"></i> Notes <span class="chevron bi bi-chevron-down"></span>
           </button>
           <div class="collapse sous-menu {{ notes_ouvert }}" id="sous-menu-notes">
-            <a class="nav-link {% if actif == 'notes_liste' %}active{% endif %}" href="{% url 'notes_liste' %}">Liste des notes</a>
-            {% if profil.gere_matieres %}
-              <a class="nav-link {% if actif == 'notes_saisie' %}active{% endif %}" href="{% url 'notes_matieres' %}">Saisie des notes</a>
-              <a class="nav-link {% if actif == 'notes_importer' %}active{% endif %}" href="{% url 'notes_importer' %}">Importer des notes</a>
+            {# Une entrée par groupe, annoncée par un séparateur ; ses pages sont des onglets (voir _onglets_notes.html) #}
+            <div class="separateur-menu" role="presentation"><i class="bi bi-eye"></i><span>Consulter</span></div>
+            <a class="nav-link {% if actif|slice:':11' == 'notes_liste' %}active{% endif %}" href="{% url 'notes_liste' %}">Listes des notes</a>
+            {% if profil.gere_matieres or profil.voit_autorisations %}
+              <div class="separateur-menu" role="presentation"><i class="bi bi-pencil-square"></i><span>Saisir</span></div>
+              <a class="nav-link {% if actif == 'notes_saisie' or actif == 'notes_importer' or actif == 'notes_autorisations' %}active{% endif %}" href="{% if profil.gere_matieres %}{% url 'notes_matieres' %}{% else %}{% url 'notes_autorisations' %}{% endif %}">Saisie et import</a>
             {% endif %}
-            <a class="nav-link {% if actif == 'notes_resultats' %}active{% endif %}" href="{% url 'notes_resultats' %}">Résultats{% if profil.est_scolarite %} et délibérations{% endif %}</a>
-            {% if profil.voit_validations %}
-              <a class="nav-link {% if actif == 'notes_validations' %}active{% endif %}" href="{% url 'notes_validations' %}">Validation des semestres</a>
-            {% endif %}
-            <a class="nav-link {% if actif == 'notes_deliberation' %}active{% endif %}" href="{% url 'notes_deliberation' %}">Espace de délibération</a>
+            <div class="separateur-menu" role="presentation"><i class="bi bi-hammer"></i><span>Délibérer</span></div>
+            <a class="nav-link {% if actif == 'notes_resultats' or actif == 'notes_validations' or actif == 'notes_deliberation' %}active{% endif %}" href="{% url 'notes_resultats' %}">Résultats et délibération</a>
             {% if profil.voit_suivi_notes %}
-              <a class="nav-link {% if actif == 'notes_historique' %}active{% endif %}" href="{% url 'notes_historique' %}">Historique des notes</a>
-              <a class="nav-link {% if actif == 'notes_imports' %}active{% endif %}" href="{% url 'notes_imports' %}">Fichiers importés</a>
-            {% endif %}
-            {% if profil.voit_autorisations %}
-              <a class="nav-link {% if actif == 'notes_autorisations' %}active{% endif %}" href="{% url 'notes_autorisations' %}">Autorisations</a>
+              <div class="separateur-menu" role="presentation"><i class="bi bi-clock-history"></i><span>Suivre</span></div>
+              <a class="nav-link {% if actif == 'notes_historique' or actif == 'notes_imports' %}active{% endif %}" href="{% url 'notes_historique' %}">Historique et fichiers</a>
             {% endif %}
           </div>
         </div>

@@ -11,6 +11,7 @@
   {% endif %}
 {% endblock %}
 {% block contenu %}
+{% include 'pfe/_onglets_notes.html' with groupe='resultats' %}
 <style>
   .jury-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem; }
   .jury-stat { display: block; text-decoration: none; color: inherit; border: 1px solid var(--bordure, #e5e7eb); border-radius: .75rem; padding: .75rem 1rem; background: #fff; }

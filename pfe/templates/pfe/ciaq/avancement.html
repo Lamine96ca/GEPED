@@ -21,7 +21,7 @@
     </div>
   </div>
 </form>
-<ul class="nav nav-pills onglets-stat mb-3">
+<ul class="nav onglets-gped onglets-stat">
   {% for code, lib in vues %}<li class="nav-item"><a class="nav-link {% if vue == code %}active{% endif %}" href="?session={{ session.pk }}&amp;periode={{ periode }}&amp;programme={{ programme_id|default_if_none:'' }}&amp;vue={{ code }}">{{ lib }}</a></li>{% endfor %}
 </ul>
 <div class="row g-3">

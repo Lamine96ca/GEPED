@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (views, views_conges, views_demandes, views_diplomes, views_exclusions, views_emplois, views_enseignants, views_espace_enseignant, views_ciaq, views_etudiant, views_guides, views_salles, views_notes, views_personnel, views_releves,
+from . import (views, views_conges, views_demandes, views_diplomes, views_exclusions, views_emplois, views_enseignants, views_espace_enseignant, views_ciaq, views_etudiant, views_guides, views_salles, views_notes, views_listes_notes, views_personnel, views_releves,
                views_soutenances,
                views_suivi_notes)
 
@@ -52,6 +52,7 @@ urlpatterns = [
     path('matieres/importer/modele/', views.matieres_modele, name='matieres_modele'),
     path('notes/', views_notes.notes_matieres, name='notes_matieres'),
     path('notes/liste/', views_notes.notes_liste, name='notes_liste'),
+    path('notes/listes/<str:vue>/', views_listes_notes.notes_listes, name='notes_listes'),   # semestre, licence…
     path('notes/saisie/<int:pk>/', views_notes.notes_saisie, name='notes_saisie'),        # pk = matière
     path('notes/saisie/<int:pk>/fiche.xlsx', views_notes.notes_fiche_enseignant, name='notes_fiche_enseignant'),
     path('notes/importer/', views_notes.notes_importer, name='notes_importer'),
