@@ -3,6 +3,7 @@
 {% block titre %}Attestations{% endblock %}
 {% block titre_page %}Attestations{% endblock %}
 {% block sous_titre %}<div class="sous-titre">Même cadre et numérotation continue pour tous les types · prochain n° <strong>{{ prochaine_ref }}</strong>{% if ref_aussi_master %} (SEA pour le Master){% endif %}</div>{% endblock %}
+{% block actions %}{% if type_url == 'inscription' %}<a class="btn btn-primary" href="{% url 'attestations_groupees' %}" title="Attestations d'inscription des premières années, par programme"><i class="bi bi-printer"></i> <span class="d-none d-sm-inline">Impression groupée</span></a>{% endif %}{% endblock %}
 {% block contenu %}
 
 <!-- Types d'attestation -->

@@ -2150,6 +2150,68 @@ class GpedTests(TestCase):
                                                       self.session.annee, 4, 'Master']]), scol, simulation=True)
         self.assertIn("créez-le pour MASTER 3", r.erreurs[0][1])
 
+    def test_impression_groupee_des_attestations_d_inscription(self):
+        """Premières années d'un programme : écartés (autre programme, redoublant, préinscrit) avec leur motif ;
+        une attestation déjà délivrée garde son numéro ; un seul PDF (ou un ZIP pour tous les programmes)."""
+        import zipfile
+        from .models import Attestation
+        url = reverse('attestations_groupees')
+        m0, m1 = Etudiant.objects.get(matricule='M0'), Etudiant.objects.get(matricule='M1')
+        # M1 a aussi été inscrit en Génie civil : ce n'est pas sa première inscription
+        Inscription.objects.create(etudiant=m1, session=self.s2425, licence=self.licence, filiere=self.gc)
+        red = Etudiant.objects.create(matricule='R1', prenom='Red', nom='OUBLANT', email='r1@t.local')
+        Inscription.objects.create(etudiant=red, session=self.session, licence=self.licence, filiere=self.info,
+                                   redouble=True)
+        pre = Etudiant.objects.create(matricule='P1', prenom='Pre', nom='INSCRIT', email='p1@t.local', preinscrit=True)
+        Inscription.objects.create(etudiant=pre, session=self.session, licence=self.licence, filiere=self.info)
+        deja = Attestation.objects.create(type=Attestation.INSCRIPTION, etudiant=m0, licence=self.licence,
+                                          session=self.session, filiere=self.info)
+        # Réservé à ceux qui gèrent les attestations
+        self.connecter('dep')
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.connecter('scol')
+        self.assertContains(self.client.get(reverse('attestations_type', args=['inscription'])), url)
+        params = {'session': self.session.pk, 'programme': self.info.pk}
+        r = self.client.get(url, params)
+        g = r.context['groupes'][0]
+        self.assertEqual([i.etudiant.matricule for i in g.retenus], ['M0'])
+        self.assertEqual(dict((i.etudiant.matricule, m) for i, m in g.ecartes),
+                         {'M1': 'Inscrit aussi en Génie civil', 'R1': 'Redoublant',
+                          'P1': 'Préinscrit (inscription pas encore faite)'})
+        # Redoublants inclus sur demande ; délivrer : une seule nouvelle, M0 garde son numéro
+        params['redoublants'] = '1'
+        r = self.client.post(url, {**params, 'action': 'delivrer'})
+        self.assertRedirects(r, f"{url}?session={self.session.pk}&programme={self.info.pk}&redoublants=1&pret=1",
+                             fetch_redirect_response=False)
+        self.assertEqual(Attestation.objects.filter(type=Attestation.INSCRIPTION).count(), 2)
+        self.assertEqual(Attestation.objects.get(etudiant=m0).num_ref, deja.num_ref)
+        self.client.post(url, {**params, 'action': 'delivrer'})                 # jamais de doublon
+        self.assertEqual(Attestation.objects.filter(type=Attestation.INSCRIPTION).count(), 2)
+        r = self.client.get(url, {**params, 'pdf': '1'})
+        self.assertEqual(r['Content-Type'], 'application/pdf')
+        self.assertEqual(r.content.count(b'/Type /Page') - r.content.count(b'/Type /Pages'), 2)   # une page chacun
+        # Tous les programmes : un PDF par programme dans un ZIP
+        self.client.post(url, {'session': self.session.pk, 'programme': 'tous', 'action': 'delivrer'})
+        r = self.client.get(url, {'session': self.session.pk, 'programme': 'tous', 'pdf': '1'})
+        noms = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
+        self.assertEqual(len(noms), 2)
+        self.assertTrue(all(n.endswith('.pdf') for n in noms))
+        # Master : la Licence faite dans un autre programme ne l'écarte pas ; un autre Master, si
+        master = Service.objects.create(nom='MASTER EN ENERGIE', code='M03', programme=True, cycle='Master')
+        autre_master = Service.objects.create(nom='MASTER EN GENIE CIVIL', code='M04', programme=True, cycle='Master')
+        m1_niv = Licence.objects.create(nom='M1')
+        for mat, deux_masters in (('MA', False), ('MB', True)):
+            e = Etudiant.objects.create(matricule=mat, prenom='Ma', nom=f'STER{mat}', email=f'{mat}@t.local')
+            Inscription.objects.create(etudiant=e, session=self.s2425, licence=self.l3, filiere=self.info,
+                                       cycle='Licence')
+            Inscription.objects.create(etudiant=e, session=self.session, licence=m1_niv, filiere=master, cycle='Master')
+            if deux_masters:
+                Inscription.objects.create(etudiant=e, session=self.s2425, licence=m1_niv, filiere=autre_master,
+                                           cycle='Master')
+        g = self.client.get(url, {'session': self.session.pk, 'programme': master.pk}).context['groupes'][0]
+        self.assertEqual([i.etudiant.matricule for i in g.retenus], ['MA'])
+        self.assertEqual([m for _, m in g.ecartes], ['Inscrit aussi en MASTER EN GENIE CIVIL'])
+
     def test_attestations_annee_du_master(self):
         from .attestations import contenu_inscription, contenu_niveau, infos_publiques
         from .models import Attestation, Semestre

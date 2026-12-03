@@ -1,0 +1,91 @@
+{% extends 'pfe/base.html' %}
+{% block titre %}Impression groupée · Attestations{% endblock %}
+{% block titre_page %}<a href="{% url 'attestations_type' 'inscription' %}" class="text-decoration-none text-secondary me-1" title="Retour aux attestations"><i class="bi bi-arrow-left"></i></a> Impression groupée{% endblock %}
+{% block sous_titre %}<div class="sous-titre">Attestations d'inscription des étudiants de première inscription (Licence 1, 1ère Année, M1), par programme</div>{% endblock %}
+{% block contenu %}
+<div class="card carte-gped mb-3"><div class="card-body">
+  <form method="get" class="d-flex flex-wrap gap-2 align-items-end">
+    <div><label class="form-label small mb-1" for="g-session">Session</label>
+      <select id="g-session" name="session" class="form-select">
+        {% for s in sessions %}<option value="{{ s.pk }}"{% if s.pk == session.pk %} selected{% endif %}>{{ s.annee }}{% if s.en_cours %} (en cours){% endif %}</option>{% endfor %}
+      </select></div>
+    <div style="min-width:280px;flex:1"><label class="form-label small mb-1" for="g-programme">Programme</label>
+      <select id="g-programme" name="programme" class="form-select">
+        <option value="">Choisir…</option>
+        {% if programmes|length > 1 %}<option value="tous"{% if programme == 'tous' %} selected{% endif %}>Tous les programmes (un PDF par programme, dans un ZIP)</option>{% endif %}
+        {% for p in programmes %}<option value="{{ p.pk }}"{% if programme == p.pk|stringformat:'s' %} selected{% endif %}>{{ p.nom }}</option>{% endfor %}
+      </select></div>
+    <label class="form-check mb-2"><input type="checkbox" class="form-check-input" name="redoublants" value="1"{% if redoublants %} checked{% endif %}>
+      <span class="form-check-label">Inclure les redoublants</span></label>
+    <button class="btn btn-light"><i class="bi bi-funnel"></i> Afficher</button>
+  </form>
+</div></div>
+
+{% if not choisis %}
+  <div class="card carte-gped"><div class="card-body"><div class="etat-vide py-4"><i class="bi bi-printer"></i>
+    Choisissez la session et le programme. GePed affiche d'abord la liste des étudiants concernés, puis vous délivrez
+    et imprimez toutes leurs attestations en une fois (une page par étudiant).
+  </div></div></div>
+{% elif not groupes %}
+  <div class="card carte-gped"><div class="card-body"><div class="etat-vide py-4"><i class="bi bi-people"></i>
+    Aucun étudiant inscrit en première année pour ce choix ({{ session.annee }}).
+  </div></div></div>
+{% else %}
+  <div class="card carte-gped mb-3"><div class="card-body d-flex flex-wrap gap-3 align-items-center">
+    <div class="me-auto">
+      <div class="fw-semibold" style="color:var(--encre)">{{ total_retenus }} attestation{{ total_retenus|pluralize }} à imprimer
+        {% if total_nouvelles %}<span class="pill pill-attention ms-1">{{ total_nouvelles }} nouvelle{{ total_nouvelles|pluralize }}</span>{% endif %}
+        {% if total_deja %}<span class="pill pill-succes ms-1">{{ total_deja }} déjà délivrée{{ total_deja|pluralize }}</span>{% endif %}
+      </div>
+      <div class="small text-secondary">Les nouvelles reçoivent leur numéro et leur QR code, dans l'ordre alphabétique ; une attestation déjà délivrée garde son numéro.{% if total_ecartes %} {{ total_ecartes }} étudiant{{ total_ecartes|pluralize }} écarté{{ total_ecartes|pluralize }} (voir le motif sous chaque programme).{% endif %}</div>
+    </div>
+    {% if total_nouvelles %}
+      <form method="post" onsubmit="return confirm('Délivrer {{ total_nouvelles }} nouvelle(s) attestation(s) d\'inscription ? Chacune reçoit un numéro du registre ; l\'étudiant ne pourra plus la télécharger lui-même.');">{% csrf_token %}
+        <input type="hidden" name="action" value="delivrer"><input type="hidden" name="session" value="{{ session.pk }}">
+        <input type="hidden" name="programme" value="{{ programme }}">{% if redoublants %}<input type="hidden" name="redoublants" value="1">{% endif %}
+        <button class="btn btn-primary"><i class="bi bi-file-earmark-check"></i> Délivrer et imprimer ({{ total_retenus }})</button>
+      </form>
+    {% elif total_retenus %}
+      <a class="btn btn-primary" href="{{ retour }}&amp;pdf=1"{% if programme != 'tous' %} target="_blank" rel="noopener"{% endif %}>
+        <i class="bi {% if programme == 'tous' %}bi-file-earmark-zip{% else %}bi-printer{% endif %}"></i>
+        {% if programme == 'tous' %}Télécharger les PDF (ZIP){% else %}Imprimer ({{ total_retenus }}){% endif %}</a>
+    {% endif %}
+  </div></div>
+  {% if pret and not total_nouvelles and total_retenus and programme != 'tous' %}
+    <div class="alert alert-success d-flex align-items-center gap-2"><i class="bi bi-check-circle"></i>
+      <div class="me-auto">Les attestations sont délivrées : ouvrez le PDF pour les imprimer.</div>
+      <a class="btn btn-sm btn-success" href="{{ retour }}&amp;pdf=1" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Ouvrir le PDF</a>
+    </div>
+  {% endif %}
+
+  {% for g in groupes %}
+    <div class="card carte-gped mb-3"><div class="card-body">
+      <div class="entete-carte"><span class="icone-carte"><i class="bi bi-journal-check"></i></span>
+        <div><h3>{{ g.filiere.nom }}</h3>
+          <p>{{ g.retenus|length }} étudiant{{ g.retenus|length|pluralize }}{% if g.nouvelles %} · {{ g.nouvelles }} nouvelle{{ g.nouvelles|pluralize }} attestation{{ g.nouvelles|pluralize }}{% endif %}{% if g.deja %} · {{ g.deja }} déjà délivrée{{ g.deja|pluralize }}{% endif %}{% if g.ecartes %} · {{ g.ecartes|length }} écarté{{ g.ecartes|length|pluralize }}{% endif %}</p></div>
+      </div>
+      {% if g.retenus %}
+      <div class="table-responsive mt-2">
+        <table class="table table-etudiants mb-0">
+          <thead><tr><th>#</th><th>Matricule</th><th>Étudiant</th><th>Niveau</th><th>Attestation</th></tr></thead>
+          <tbody>
+            {% for i in g.retenus %}
+              <tr><td>{{ forloop.counter }}</td><td>{{ i.etudiant.matricule }}</td>
+                <td><b>{{ i.etudiant.nom }}</b> {{ i.etudiant.prenom }}</td><td>{{ i.licence.nom }}</td>
+                <td>{% if i.attestation %}<a href="{% url 'attestation_pdf' i.attestation.pk %}" target="_blank" rel="noopener">n° {{ i.attestation.num_ref }}</a>{% else %}<span class="pill pill-attention">nouvelle</span>{% endif %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+      {% if g.ecartes %}
+        <details class="mt-3"><summary class="small fw-semibold" style="color:var(--encre)">Écartés ({{ g.ecartes|length }}) : attestation à l'unité si besoin</summary>
+          <ul class="small mt-2 mb-0">
+            {% for i, motif in g.ecartes %}<li><b>{{ i.etudiant.nom }}</b> {{ i.etudiant.prenom }} ({{ i.etudiant.matricule }}) · {{ motif }}</li>{% endfor %}
+          </ul>
+        </details>
+      {% endif %}
+    </div></div>
+  {% endfor %}
+{% endif %}
+{% endblock %}

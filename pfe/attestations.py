@@ -237,12 +237,35 @@ def generer_pdf(attestation, titre, paragraphes, style=STYLE_TEXTE, url_verifica
     c = Canvas(flux, pagesize=(LARGEUR, HAUTEUR))
     c.setTitle(f"{' '.join(lignes_titre).title()} – {attestation.num_ref}")
     c.setAuthor('GePed – IST de Mamou')
+    dessiner_page(c, attestation, lignes_titre, paragraphes, style, url_verification)
+    c.save()
+    return flux.getvalue()
+
+
+def dessiner_page(c, attestation, titre, paragraphes, style=STYLE_TEXTE, url_verification=None):
+    """Une page d'attestation (cadre, titre, texte, QR) sur le canevas `c` : sert au PDF seul et au PDF groupé."""
+    lignes_titre = [titre] if isinstance(titre, str) else list(titre)
     dessiner_cadre(c, attestation, url_verification)
     for i, ligne in enumerate(lignes_titre):
         _centre(c, ligne, 206.1 + i * INTERLIGNE_TITRE, 'Times-Bold', 20, 720)
     haut_texte = 240 + (len(lignes_titre) - 1) * INTERLIGNE_TITRE + (4 if len(lignes_titre) > 1 else 0)
     placer_texte(c, paragraphes, style, MARGE_G + 5.6, haut_texte, MARGE_D - MARGE_G - 5.6, BAS_TEXTE)
     c.showPage()
+
+
+def pdf_attestations_groupees(attestations, url_verification, titre_document="Attestations d'inscription"):
+    """
+    Un seul PDF, une page par attestation (orientation, inscription, niveau), dans l'ordre donné : impression
+    groupée. `url_verification(attestation)` donne l'adresse du QR code de chaque page.
+    """
+    flux = io.BytesIO()
+    from reportlab.pdfgen.canvas import Canvas
+    c = Canvas(flux, pagesize=(LARGEUR, HAUTEUR))
+    c.setTitle(titre_document)
+    c.setAuthor('GePed – IST de Mamou')
+    for attestation in attestations:
+        titre, paragraphes, *style = CONTENUS[attestation.type](attestation)
+        dessiner_page(c, attestation, titre, paragraphes, *style, url_verification=url_verification(attestation))
     c.save()
     return flux.getvalue()
 

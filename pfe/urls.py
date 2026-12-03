@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (views, views_conges, views_demandes, views_diplomes, views_exclusions, views_emplois, views_enseignants, views_espace_enseignant, views_ciaq, views_etudiant, views_guides, views_salles, views_notes, views_listes_notes, views_messages, views_personnel, views_releves,
+from . import (views_attestations_groupees, views, views_conges, views_demandes, views_diplomes, views_exclusions, views_emplois, views_enseignants, views_espace_enseignant, views_ciaq, views_etudiant, views_guides, views_salles, views_notes, views_listes_notes, views_messages, views_personnel, views_releves,
                views_soutenances,
                views_suivi_notes)
 
@@ -166,6 +166,8 @@ urlpatterns = [
     # Public (QR code). <path:...> : même un code trafiqué contenant « / » arrive sur la page GePed
     path('verifier/<path:code>/', views.verifier_document, name='verifier_document'),
     path('scolarite/attestations/', views.attestations, name='attestations'),
+    path('scolarite/attestations/inscription/groupees/', views_attestations_groupees.attestations_groupees,
+         name='attestations_groupees'),
     path('scolarite/attestations/<int:pk>/supprimer/', views.attestation_supprimer, name='attestation_supprimer'),
     path('scolarite/attestations/<int:pk>/pdf/', views.attestation_pdf, name='attestation_pdf'),
     path('scolarite/attestations/<slug:type_url>/', views.attestations, name='attestations_type'),
