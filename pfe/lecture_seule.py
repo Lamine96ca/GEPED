@@ -29,7 +29,8 @@ GESTION_COURS = {'dates_semestres', 'cours_dispenses', 'cours_dispense'}
 GESTION_PARAMETRES = {'ciaq_parametres'}
 GESTION_EMPLOIS = {'seance_enregistrer', 'seance_supprimer'}
 # Messagerie entre collègues : les comptes en consultation (Direction, CIAQ) y écrivent aussi
-MESSAGERIE = {'messages_nouvelle', 'conversation', 'message_supprimer', 'conversation_membres', 'conversation_quitter'}
+MESSAGERIE = {'messages_nouvelle', 'conversation', 'message_supprimer', 'conversation_membres', 'conversation_quitter',
+              'conversation_supprimer'}
 GESTION_SALLES = {'batiment_enregistrer', 'batiment_supprimer', 'salle_enregistrer', 'salle_supprimer',
                   'salles_importer'}
 

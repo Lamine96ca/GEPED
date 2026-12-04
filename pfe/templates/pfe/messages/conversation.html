@@ -2,7 +2,10 @@
 {% block titre %}{{ titre }} · Messages{% endblock %}
 {% block titre_page %}<a href="{% url 'messages_liste' %}" class="text-decoration-none text-secondary me-1" title="Retour aux messages"><i class="bi bi-arrow-left"></i></a> {{ titre }}{% endblock %}
 {% block sous_titre %}<div class="sous-titre">{% if c.est_groupe %}Groupe · {{ membres|length }} membres{% else %}Conversation à deux{% endif %} · visible des seuls membres</div>{% endblock %}
-{% block actions %}{% if c.est_groupe %}<button type="button" class="btn btn-light" data-bs-toggle="collapse" data-bs-target="#membres"><i class="bi bi-people"></i> <span class="d-none d-sm-inline">Membres</span></button>{% endif %}{% endblock %}
+{% block actions %}{% if c.est_groupe %}<button type="button" class="btn btn-light" data-bs-toggle="collapse" data-bs-target="#membres"><i class="bi bi-people"></i> <span class="d-none d-sm-inline">Membres</span></button>
+{% if gere_membres %}<form method="post" action="{% url 'conversation_supprimer' c.pk %}" class="d-inline" onsubmit="return confirm('Supprimer le groupe « {{ c.titre|escapejs }} » pour tous ses membres ?
+
+Tous les messages et tous les fichiers partagés du groupe seront effacés définitivement.');">{% csrf_token %}<button class="btn btn-outline-danger" title="Supprimer le groupe pour tous ses membres"><i class="bi bi-trash"></i> <span class="d-none d-sm-inline">Supprimer le groupe</span></button></form>{% endif %}{% endif %}{% endblock %}
 {% block contenu %}
 {% include 'pfe/messages/_entete.html' %}
 {% if c.est_groupe %}

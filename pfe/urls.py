@@ -59,6 +59,7 @@ urlpatterns = [
     path('messages/<int:pk>/fichiers/', views_messages.conversation_fichiers, name='conversation_fichiers'),
     path('messages/<int:pk>/membres/', views_messages.conversation_membres, name='conversation_membres'),
     path('messages/<int:pk>/quitter/', views_messages.conversation_quitter, name='conversation_quitter'),
+    path('messages/<int:pk>/supprimer/', views_messages.conversation_supprimer, name='conversation_supprimer'),
     path('messages/piece-jointe/<int:pk>/', views_messages.message_fichier, name='message_fichier'),
     path('messages/message/<int:pk>/supprimer/', views_messages.message_supprimer, name='message_supprimer'),
     path('notes/', views_notes.notes_matieres, name='notes_matieres'),

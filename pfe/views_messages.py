@@ -351,3 +351,25 @@ def conversation_quitter(request, pk):
             Conversation.objects.filter(pk=c.pk).update(cree_par=suivant.utilisateur if suivant else None)
     alertes.success(request, f"Vous avez quitté le groupe « {c.titre} ».")
     return redirect('messages_liste')
+
+
+@login_required
+@messagerie_requise
+@require_POST
+def conversation_supprimer(request, pk):
+    """
+    Supprimer un groupe pour tous ses membres : son créateur (ou le super utilisateur) seulement. Tous les messages
+    et tous les fichiers partagés du groupe sont effacés définitivement (stockage privé compris).
+    """
+    p = _participation(request, pk)
+    c = p.conversation
+    if not c.est_groupe or not (c.cree_par_id == request.user.pk or request.user.is_superuser):
+        raise PermissionDenied("Seul le créateur du groupe peut le supprimer.")
+    titre = c.titre
+    with transaction.atomic():
+        fichiers = [m.fichier for m in c.messages.exclude(fichier='')]
+        c.delete()                              # messages et participations suivent (CASCADE)
+    for f in fichiers:                          # après la suppression en base : jamais de message sans son fichier
+        f.delete(save=False)
+    alertes.success(request, f"Groupe « {titre} » supprimé, avec ses messages et ses fichiers.")
+    return redirect('messages_liste')

@@ -624,6 +624,23 @@ class GpedTests(TestCase):
         self.client.post(reverse('conversation_quitter', args=[g.pk]))
         g.refresh_from_db()
         self.assertEqual(g.cree_par, info)
+        # Supprimer le groupe : seul son créateur ; messages et fichiers effacés pour tous
+        self.client.post(reverse('messages_nouvelle'), {'membres': [info.pk, dep.pk], 'titre': 'À supprimer'})
+        g2 = Conversation.objects.get(titre='À supprimer')
+        self.client.post(reverse('conversation', args=[g2.pk]), {
+            'texte': 'Fiche', 'fichier': SimpleUploadedFile('fiche.pdf', b'%PDF-1.4', content_type='application/pdf')})
+        piece = MessageCollegue.objects.get(conversation=g2)
+        self.assertContains(self.client.get(reverse('conversation', args=[g2.pk])), reverse('conversation_supprimer', args=[g2.pk]))
+        self.connecter('info')                                        # membre, pas créateur
+        self.assertNotContains(self.client.get(reverse('conversation', args=[g2.pk])), 'Supprimer le groupe')
+        self.assertEqual(self.client.post(reverse('conversation_supprimer', args=[g2.pk])).status_code, 403)
+        self.assertEqual(self.client.post(reverse('conversation_supprimer', args=[c.pk])).status_code, 403)  # à deux
+        self.connecter('scol')
+        r = self.client.post(reverse('conversation_supprimer', args=[g2.pk]))
+        self.assertRedirects(r, reverse('messages_liste'))
+        self.assertFalse(Conversation.objects.filter(pk=g2.pk).exists())
+        self.assertFalse(MessageCollegue.objects.filter(pk=piece.pk).exists())
+        self.assertFalse(piece.fichier.storage.exists(piece.fichier.name))
         # Compte en consultation seule (Direction Générale des Études) : il écrit aussi
         dge = Service.objects.create(nom='Direction Générale Des Etudes', code='0000')
         u = User.objects.create_user('dge_msg', password='x')
