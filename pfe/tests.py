@@ -593,6 +593,14 @@ class GpedTests(TestCase):
         self.assertEqual(b''.join(r.streaming_content), b'PK fichier excel')
         self.assertIn('attachment', r['Content-Disposition'])
         # Nouveaux messages (actualisation) : ceux après le dernier connu
+        # Mise en forme comme WhatsApp ; le HTML saisi reste du texte ; les liens ne sont pas touchés
+        self.client.post(reverse('conversation', args=[c.pk]), {
+            'texte': '*Notes* du _S5_ ~S6~ `REF-12` <b>x</b>\n- un\nhttps://exemple.org/a_b_c'})
+        r = self.client.get(reverse('conversation', args=[c.pk]))
+        self.assertContains(r, '<strong>Notes</strong> du <em>S5</em> <s>S6</s> <code>REF-12</code> &lt;b&gt;x&lt;/b&gt;'
+                               '<br>• un<br><a href="https://exemple.org/a_b_c"')
+        self.assertContains(r, 'data-forme="*"')                                 # la barre de mise en forme
+        self.assertContains(self.client.get(reverse('messages_liste')), 'Notes du S5 S6 REF-12')   # aperçu sans marques
         self.client.post(reverse('conversation', args=[c.pk]), {'texte': 'Bien reçu, merci'})
         d = self.client.get(reverse('conversation_nouveaux', args=[c.pk]), {'apres': m.pk}).json()
         self.assertIn('Bien reçu, merci', d['html'])

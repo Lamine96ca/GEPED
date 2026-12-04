@@ -1,4 +1,5 @@
 {% extends 'pfe/base.html' %}
+{% load gped_messages %}
 {% block titre %}Fichiers · {{ titre }}{% endblock %}
 {% block titre_page %}<a href="{% url 'messages_liste' %}" class="text-decoration-none text-secondary me-1" title="Retour aux messages"><i class="bi bi-arrow-left"></i></a> {{ titre }}{% endblock %}
 {% block sous_titre %}<div class="sous-titre">Fichiers partagés dans la conversation · du plus récent au plus ancien</div>{% endblock %}
@@ -11,7 +12,7 @@
         <i class="bi {% if m.extension in 'xlsx xls xlsm csv ods' %}bi-file-earmark-excel{% elif m.extension == 'pdf' %}bi-file-earmark-pdf{% elif m.extension in 'doc docx odt' %}bi-file-earmark-word{% elif m.extension in 'png jpg jpeg gif webp' %}bi-file-earmark-image{% elif m.extension == 'zip' %}bi-file-earmark-zip{% else %}bi-file-earmark{% endif %}"></i>
         <span><b>{{ m.nom_fichier }}</b><small>{{ m.taille_txt }} · {% if m.de_moi %}vous{% else %}{{ m.nom_auteur }}{% endif %} · {{ m.date|date:"d/m/Y H:i" }}</small></span>
       </a>
-      {% if m.texte %}<div class="small text-secondary mt-1">{{ m.texte|truncatechars:140 }}</div>{% endif %}
+      {% if m.texte %}<div class="small text-secondary mt-1">{{ m.texte|sans_mise_en_forme:140 }}</div>{% endif %}
       <div class="d-flex gap-2 mt-2">
         <a class="btn btn-sm btn-primary" href="{% url 'message_fichier' m.pk %}"><i class="bi bi-download"></i> Télécharger</a>
         <a class="btn btn-sm btn-light" href="{% url 'conversation' c.pk %}#m{{ m.pk }}"><i class="bi bi-chat-dots"></i> Voir le message</a>

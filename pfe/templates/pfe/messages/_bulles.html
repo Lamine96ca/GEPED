@@ -2,6 +2,7 @@
 initiales, taille_txt, libelle_jour), c (conversation). Vos messages à droite (bleu, « Vous »), ceux des collègues à
 gauche (blanc, nom et initiales) ; un séparateur à chaque nouveau jour. Coches comme WhatsApp sur vos messages :
 ✓ envoyé, ✓✓ gris reçu, ✓✓ bleu lu (par tous les membres dans un groupe).{% endcomment %}
+{% load gped_messages %}
 {% for m in fil %}
   {% if m.libelle_jour %}<div class="fil-jour"><span>{{ m.libelle_jour }}</span></div>{% endif %}
   <div class="bulle-ligne{% if m.de_moi %} moi etat-{{ m.etat }}{% else %} autre{% endif %}" id="m{{ m.pk }}" data-id="{{ m.pk }}">
@@ -14,7 +15,7 @@ gauche (blanc, nom et initiales) ; un séparateur à chaque nouveau jour. Coches
           <span><b>{{ m.nom_fichier }}</b><small>{{ m.taille_txt }} · télécharger</small></span>
         </a>
       {% endif %}
-      {% if m.texte %}<div class="bulle-texte">{{ m.texte|linebreaksbr|urlize }}</div>{% endif %}
+      {% if m.texte %}<div class="bulle-texte">{{ m.texte|mise_en_forme }}</div>{% endif %}
       <div class="bulle-pied">
         <span>{{ m.date|time:"H:i" }}</span>
         {% if m.de_moi %}<span class="coches" data-coches title="{% if m.etat == 'lu' %}Lu{% if c.est_groupe %} par tous{% endif %}{% elif m.etat == 'recu' %}Reçu{% if c.est_groupe %} par tous{% endif %}{% else %}Envoyé{% endif %}"><i class="bi {% if m.etat == 'envoye' %}bi-check2{% else %}bi-check2-all{% endif %}"></i></span>{% endif %}

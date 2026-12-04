@@ -54,7 +54,15 @@ Tous les messages et tous les fichiers partagés du groupe seront effacés défi
     </label>
     <div class="flex-grow-1">
       <div class="fichier-choisi small" data-fichier-nom hidden></div>
-      <textarea name="texte" class="form-control" rows="1" maxlength="5000" placeholder="Écrire un message… (Ctrl + Entrée pour envoyer)" data-texte></textarea>
+      <div class="barre-forme" role="toolbar" aria-label="Mise en forme du texte">
+        <button type="button" class="btn-forme" data-forme="*" title="Gras (Ctrl + B) : *texte*"><i class="bi bi-type-bold"></i></button>
+        <button type="button" class="btn-forme" data-forme="_" title="Italique (Ctrl + I) : _texte_"><i class="bi bi-type-italic"></i></button>
+        <button type="button" class="btn-forme" data-forme="~" title="Barré : ~texte~"><i class="bi bi-type-strikethrough"></i></button>
+        <button type="button" class="btn-forme" data-forme="`" title="Code, référence : `texte`"><i class="bi bi-code"></i></button>
+        <button type="button" class="btn-forme" data-puces title="Liste à puces : « - » en début de ligne"><i class="bi bi-list-ul"></i></button>
+        <span class="aide-forme d-none d-md-inline">*gras* · _italique_ · ~barré~ · `code` · - puce</span>
+      </div>
+      <textarea name="texte" class="form-control" rows="3" maxlength="5000" placeholder="Écrire un message… (Ctrl + Entrée pour envoyer)" data-texte></textarea>
     </div>
     <button class="btn btn-primary" title="Envoyer"><i class="bi bi-send"></i><span class="d-none d-sm-inline"> Envoyer</span></button>
   </form>
@@ -70,8 +78,42 @@ Tous les messages et tous les fichiers partagés du groupe seront effacés défi
   function enBas() { fil.scrollTop = fil.scrollHeight; }
   enBas();
   // Zone de saisie : grandit avec le texte ; Ctrl + Entrée envoie
-  texte.addEventListener('input', function () { texte.style.height = 'auto'; texte.style.height = Math.min(texte.scrollHeight, 180) + 'px'; });
-  texte.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); } });
+  texte.addEventListener('input', function () { texte.style.height = 'auto'; texte.style.height = Math.min(texte.scrollHeight, 260) + 'px'; });
+  texte.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); return; }
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+      var touche = e.key.toLowerCase();
+      if (touche === 'b') { e.preventDefault(); entourer('*'); }
+      else if (touche === 'i') { e.preventDefault(); entourer('_'); }
+    }
+  });
+  // Mise en forme (comme WhatsApp) : entoure la sélection de la marque, ou l'insère et place le curseur au milieu
+  function entourer(marque) {
+    var debut = texte.selectionStart, fin = texte.selectionEnd, v = texte.value, choisi = v.slice(debut, fin);
+    var avant = choisi.match(/^\s*/)[0], apres = choisi.match(/\s*$/)[0], coeur = choisi.trim();
+    texte.focus();
+    if (coeur) {
+      texte.setRangeText(avant + marque + coeur + marque + apres, debut, fin, 'select');
+    } else {
+      texte.setRangeText(marque + marque, debut, fin, 'end');
+      texte.selectionStart = texte.selectionEnd = debut + marque.length;
+    }
+    texte.dispatchEvent(new Event('input'));
+  }
+  function puces() {
+    var v = texte.value, debut = v.lastIndexOf('\n', texte.selectionStart - 1) + 1, fin = texte.selectionEnd;
+    var bloc = v.slice(debut, fin).split('\n').map(function (l) { return /^\s*[-•]\s/.test(l) ? l : '- ' + l; }).join('\n');
+    texte.focus();
+    texte.setRangeText(bloc, debut, fin, 'end');
+    texte.dispatchEvent(new Event('input'));
+  }
+  form.querySelectorAll('[data-forme]').forEach(function (b) {
+    b.addEventListener('mousedown', function (e) { e.preventDefault(); });   // garde la sélection du texte
+    b.addEventListener('click', function () { entourer(b.dataset.forme); });
+  });
+  var bPuces = form.querySelector('[data-puces]');
+  bPuces.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  bPuces.addEventListener('click', puces);
   fichier.addEventListener('change', function () {
     var f = fichier.files[0];
     nomFichier.hidden = !f;
