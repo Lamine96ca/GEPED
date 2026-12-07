@@ -265,16 +265,24 @@ def importer_notes(fichier, profil, utilisateur=None, simulation=False, pdf_ense
         for insc in Inscription.objects.filter(etudiant_id__in=ids[i:i + 500], filiere__isnull=False):
             inscriptions[(insc.etudiant_id, insc.session_id)].append(insc)
     triplets = {(x.filiere_id, x.session_id, x.licence_id) for lst in inscriptions.values() for x in lst}
-    matieres = defaultdict(dict)                           # triplet -> {clé nom/code: matière}
+    matieres = defaultdict(lambda: defaultdict(list))      # triplet -> {clé nom/code: [matières]}
     if triplets:
         for m in Matiere.objects.filter(filiere_id__in={t[0] for t in triplets},
                                         session_id__in={t[1] for t in triplets},
                                         licence_id__in={t[2] for t in triplets}).select_related('filiere', 'semestre'):
             t = (m.filiere_id, m.session_id, m.licence_id)
             if t in triplets:
-                matieres[t][cle_intitule(m.nom)] = m
-                if m.code:
-                    matieres[t].setdefault(cle_intitule(m.code), m)
+                matieres[t][cle_intitule(m.nom)].append(m)
+                if m.code and cle_intitule(m.code) != cle_intitule(m.nom):
+                    matieres[t][cle_intitule(m.code)].append(m)
+
+    def matiere_de(insc, intitule):
+        """Matière du niveau de l'inscription ; même nom pour plusieurs promotions → celle de l'inscription."""
+        trouvees = matieres[(insc.filiere_id, insc.session_id, insc.licence_id)].get(intitule, [])
+        if len(trouvees) > 1:
+            trouvees = ([m for m in trouvees if m.promotion_id == insc.promotion_id]
+                        or [m for m in trouvees if m.promotion_id is None])
+        return trouvees[0] if len(trouvees) == 1 else None
 
     # Inscription automatique (scolarité) : matières de la session pour les étudiants sans inscription
     sans_inscription = {(e.pk, b[2].pk) for b in brutes if (e := etudiants.get(b[1])) is not None
@@ -297,8 +305,10 @@ def importer_notes(fichier, profil, utilisateur=None, simulation=False, pdf_ense
             return None
         if len({(m.filiere_id, m.licence_id) for m in trouvees}) > 1:
             ou = ', '.join(sorted({f"{m.filiere.nom} {m.licence.nom}" for m in trouvees})[:3])
+            conseil = ("inscrivez d'abord l'étudiant dans sa licence" if programme is not None
+                       else "ajoutez la colonne « programme »")
             rapport.erreur(numero, f"{matricule} n'est pas inscrit en {session} : « {nom_matiere} » existe dans "
-                                   f"plusieurs programmes ou licences ({ou}) ; ajoutez la colonne « programme »")
+                                   f"plusieurs programmes ou licences ({ou}) ; {conseil}")
             return None
         return trouvees[0]
 
@@ -335,9 +345,7 @@ def importer_notes(fichier, profil, utilisateur=None, simulation=False, pdf_ense
             continue
         else:
             intitule = cle_intitule(nom_matiere)
-            matiere = next((matieres[(x.filiere_id, x.session_id, x.licence_id)][intitule]
-                            for x in candidates if intitule in matieres[(x.filiere_id, x.session_id, x.licence_id)]),
-                           None)
+            matiere = next((m for x in candidates if (m := matiere_de(x, intitule)) is not None), None)
             if matiere is None:
                 rapport.erreur(numero, f"matière « {nom_matiere} » introuvable pour {matricule} "
                                        f"(son programme et sa licence en {session})")

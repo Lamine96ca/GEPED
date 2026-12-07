@@ -347,11 +347,22 @@ class Matiere(models.Model):
     cycle = models.CharField(max_length=20, choices=CYCLE_CHOICES, verbose_name="Cycle", blank=True, null=True)
 
     class Meta:
-        unique_together = ('nom','filiere','session')
+        # Une même matière peut exister à deux niveaux (ou pour deux promotions) d'un programme la même année :
+        # ex. « Machines Electriques » en L2 S4 et en L3 S5 en 2022-2023. Doublon = même nom, programme, session,
+        # licence ET promotion. Une promotion vide n'est pas comparée par la base (NULL) : les formulaires et
+        # l'import la comparent eux-mêmes, voir cle_doublon().
+        constraints = [models.UniqueConstraint(fields=['nom', 'filiere', 'session', 'licence', 'promotion'],
+                                               name='matiere_unique_niveau_promotion')]
 
     def __str__(self):
         return self.nom
-    
+
+    @staticmethod
+    def cle_doublon(nom, filiere_id, session_id, licence_id, promotion_id):
+        """Identité d'une matière, sans tenir compte des majuscules, des accents ni des espaces."""
+        from .importer import cle
+        return cle(nom), filiere_id, session_id, licence_id, promotion_id
+
 #NOTES
 # Barème et règles de calcul : settings.GPED_NOTES (notes sur 10, matière validée à partir de 5).
 # Les calculs eux-mêmes sont dans pfe/notes.py.

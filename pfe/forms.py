@@ -1139,13 +1139,18 @@ class MatiereForm(BootstrapMixin, forms.ModelForm):
         if nom:
             nom = ' '.join(nom.split())
             d['nom'] = nom
-        if nom and filiere and session:
-            # Même règle que l'import : sans tenir compte des majuscules ni des accents
-            from .importer import cle
-            autres = Matiere.objects.filter(filiere=filiere, session=session).exclude(pk=self.instance.pk)
-            doublon = next((m for m in autres.only('nom') if cle(m.nom) == cle(nom)), None)
+        promotion = d.get('promotion')
+        if nom and filiere and session and licence:
+            # Même règle que l'import : même nom (sans majuscules ni accents), programme, session, licence et promotion
+            cle_m = Matiere.cle_doublon(nom, filiere.pk, session.pk, licence.pk, promotion.pk if promotion else None)
+            autres = Matiere.objects.filter(filiere=filiere, session=session, licence=licence,
+                                            promotion=promotion).exclude(pk=self.instance.pk)
+            doublon = next((m for m in autres.only('nom', 'filiere', 'session', 'licence', 'promotion')
+                            if Matiere.cle_doublon(m.nom, m.filiere_id, m.session_id, m.licence_id,
+                                                   m.promotion_id) == cle_m), None)
             if doublon:
-                self.add_error('nom', f"« {doublon.nom} » existe déjà en {filiere} pour la session {session}.")
+                self.add_error('nom', f"« {doublon.nom} » existe déjà en {filiere}, {licence}, session {session}"
+                                      + (f", promotion {promotion}" if promotion else ", sans promotion") + ".")
         return d
 
     def validate_unique(self):

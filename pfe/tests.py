@@ -1571,6 +1571,54 @@ class GpedTests(TestCase):
         self.assertEqual(r.creees, 1)
         self.assertEqual(self.client.get(reverse('matieres_modele')).status_code, 200)
 
+    def test_meme_matiere_a_deux_niveaux_ou_deux_promotions(self):
+        """Doublon de matière = même nom, programme, session, licence ET promotion (pas la session seule)."""
+        self._prive()
+        from .import_matieres import importer_matieres
+        from .import_notes import importer_notes
+        from .models import Matiere, Note
+        from .roles import get_profil
+        s1, s3 = self._semestres()
+        # Même nom la même année à deux niveaux du programme : accepté (ex. Machines Electriques L2 et L3)
+        l1 = self._matiere('Machines Electriques', self.info, s1)
+        l2 = self._matiere('Machines Electriques', self.info, s3)
+        self.assertNotEqual(l1.pk, l2.pk)
+        # Formulaire : même nom, même licence, même session, sans promotion → refusé ; avec une promotion → accepté
+        self.connecter('scol')
+        base = {'nom': 'machines  électriques', 'filiere': self.info.pk, 'session': self.session.pk,
+                'licence': self.licence.pk, 'semestre': s1.pk, 'credit': 6}
+        r = self.client.post(reverse('matiere_creer'), base)
+        self.assertIn('existe déjà', r.context['form'].errors['nom'][0])
+        self.client.post(reverse('matiere_creer'), {**base, 'promotion': self.p20.pk})
+        p20 = Matiere.objects.get(licence=self.licence, promotion=self.p20)
+        self.assertEqual(p20.nom, 'machines électriques')
+        r = self.client.post(reverse('matiere_creer'), {**base, 'promotion': self.p20.pk})
+        self.assertIn('promotion P20', r.context['form'].errors['nom'][0])
+
+        # Import des matières : chaque ligne met à jour la matière de SON niveau et de SA promotion
+        scol = get_profil(self.client.get(reverse('matieres_liste')).wsgi_request)
+        entetes = ['nom', 'programme', 'licence', 'semestre', 'session', 'credit', 'promotion']
+        self._matiere('Optique', self.info, s3, promotion=self.p18)
+        self._matiere('Optique', self.info, s3, promotion=self.p20)
+        r = importer_matieres(fichier_xlsx([entetes,
+                                            ['Machines Electriques', 'INFO', 'Licence 2', 'S3', '2025-2026', 4, None],
+                                            ['Machines Electriques', 'INFO', 'Licence 1', 'S1', '2025-2026', 5, None],
+                                            ['Machines Electriques', 'INFO', 'Licence 1', 'S1', '2025-2026', 3, 'P20'],
+                                            ['Optique', 'INFO', 'Licence 2', 'S3', '2025-2026', 2, None]]), scol)
+        self.assertEqual((r.creees, r.mises_a_jour), (0, 3))
+        self.assertIn('précisez la promotion', dict(r.erreurs)[5])        # deux promotions, aucune sans promotion
+        l2.refresh_from_db(); p20.refresh_from_db(); l1.refresh_from_db()
+        self.assertEqual((l2.credit, l1.credit, p20.credit, l2.licence), (4, 5, 3, self.l2))
+
+        # Import des notes : même nom pour deux promotions du niveau → la matière de la promotion de l'inscription
+        Inscription.objects.filter(etudiant__matricule='M0', session=self.session).update(promotion=self.p20)
+        r = importer_notes(fichier_xlsx([['matricule', 'matiere', 'session', 'moyenne'],
+                                         ['M0', 'Machines Electriques', '2025-2026', 7],
+                                         ['M1', 'Machines Electriques', '2025-2026', 6]]), scol)
+        self.assertEqual(Note.objects.get(etudiant__matricule='M0').matiere, p20)
+        self.assertEqual(Note.objects.get(etudiant__matricule='M1').matiere, l1)     # sans promotion → la commune
+        self.assertEqual(r.nb_erreurs, 0)
+
     # ---------------------------------------------------------------- notes
 
     def test_moyenne_d_une_matiere_et_mentions(self):

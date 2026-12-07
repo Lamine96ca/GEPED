@@ -8,15 +8,19 @@ Contrôles : le programme, la licence, le semestre, la session et la promotion e
 le semestre appartient à la licence ; les lignes vides sont ignorées.
 
 Une matière est identifiée par son nom (sans tenir compte des majuscules ni des accents),
-son programme et sa session :
-  - déjà en base → MISE À JOUR (code, crédits, cycle, licence, semestre, promotion, description ;
+son programme, sa session, sa licence et sa promotion : un même nom peut donc exister à deux niveaux
+d'un programme la même année (ex. « Machines Electriques » en L2 et en L3) :
+  - déjà en base → MISE À JOUR (code, crédits, cycle, semestre, promotion, description ;
     un code, un cycle, une promotion ou une description vides dans le fichier ne l'effacent pas) ;
+    une ligne avec promotion complète la matière du même niveau qui n'en a pas ; une ligne sans
+    promotion met à jour l'unique matière du niveau (plusieurs promotions → précisez-la) ;
   - répétée dans le fichier → la ligne est rejetée.
 
 Chef de programme : si une seule ligne porte un programme qui n'est pas le sien, TOUT
 l'import est refusé et rien n'est enregistré.
 """
 import io
+from collections import defaultdict
 
 from django.db import transaction
 
@@ -162,10 +166,11 @@ def importer_matieres(fichier, profil, simulation=False):
             rapport.erreur(numero, str(e))
             continue
 
-        identite = (cle(nom), programme.pk, session.pk)
+        identite = Matiere.cle_doublon(nom, programme.pk, session.pk, licence.pk, promotion.pk if promotion else None)
         if identite in vues:
             rapport.erreur(numero, f"doublon dans le fichier : même matière que la ligne {vues[identite]} "
-                                   f"({nom} · {programme} · {session})")
+                                   f"({nom} · {programme} · {licence} · {session}"
+                                   + (f" · {promotion}" if promotion else '') + ")")
             continue
         vues[identite] = numero
         valides.append((identite, {'nom': nom, 'code': code, 'credit': credit, 'cycle': cycle, 'filiere': programme,
@@ -185,16 +190,30 @@ def importer_matieres(fichier, profil, simulation=False):
 
     # 2) Écriture en base : création ou mise à jour ---------------------------
     with transaction.atomic():
-        existantes = {}
+        existantes, par_niveau = {}, defaultdict(list)
         filieres = {d['filiere'].pk for _, d in valides}
         sessions_ids = {d['session'].pk for _, d in valides}
         for m in Matiere.objects.filter(filiere_id__in=filieres, session_id__in=sessions_ids):
-            existantes[(cle(m.nom), m.filiere_id, m.session_id)] = m
+            identite_m = Matiere.cle_doublon(m.nom, m.filiere_id, m.session_id, m.licence_id, m.promotion_id)
+            existantes[identite_m] = m
+            par_niveau[identite_m[:4]].append(m)
 
         a_creer, a_maj = [], []
-        champs_maj = ['code', 'credit', 'cycle', 'licence', 'semestre', 'promotion', 'description']
+        champs_maj = ['code', 'credit', 'cycle', 'semestre', 'promotion', 'description']
         for identite, d in valides:
             m = existantes.get(identite)
+            if m is None:
+                # Pas la même promotion : on complète une matière du même niveau qui n'en a pas (promotion du
+                # fichier), ou on reprend l'unique matière du niveau (promotion vide dans le fichier)
+                memes = par_niveau.get(identite[:4], [])
+                if d['promotion'] is not None:
+                    memes = [x for x in memes if x.promotion_id is None]
+                if len(memes) == 1 and memes[0] not in a_maj:
+                    m = memes[0]
+                elif len(memes) > 1 and d['promotion'] is None:
+                    rapport.erreur(vues[identite], f"« {d['nom']} » existe pour plusieurs promotions en {d['licence']} "
+                                                   f"({d['session']}) : précisez la promotion")
+                    continue
             if m is None:
                 a_creer.append(Matiere(**{**d, 'cycle': d['cycle'] or d['filiere'].cycle}))
                 continue
