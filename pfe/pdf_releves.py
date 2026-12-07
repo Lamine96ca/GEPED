@@ -330,11 +330,15 @@ def _pdf_extrait(c, releve, contenu, url, cachet_signature):
                 c.setFillColorRGB(0, 0, 0)
                 yy -= hauteur
                 c.line(x0, yy, x0 + largeur_col, yy)
+            # Bloc plus court que son voisin : lignes vides quadrillées, pour que les deux blocs aient le même cadre
+            for _ in range(nb - len(b['lignes'])):
+                yy -= hauteur
+                c.line(x0, yy, x0 + largeur_col, yy)
             # Colonnes et cadre du bloc
             x = x0
             for _, w, _ in colonnes[:-1]:
                 x += w
-                c.line(x, y - tete, x, y - tete - hauteur * (len(b['lignes']) + 1))
+                c.line(x, y - tete, x, y - tete - hauteur * (nb + 1))
             c.setFillColorRGB(*BORDEAUX)
             _texte(c, x0 + colonnes[0][1] / 2, bas_bloc + 4, 'Moyenne Annuelle', 'Helvetica-Bold', 8, align='c')
             _texte(c, x0 + colonnes[0][1] + (largeur_col - colonnes[0][1]) / 2, bas_bloc + 4,
