@@ -4773,21 +4773,22 @@ class GpedTests(TestCase):
         self.assertEqual(r['Content-Type'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         wb = openpyxl.load_workbook(io.BytesIO(r.content))
         ws = wb.active
-        self.assertEqual([c.value for c in ws[10]][:13], ['N°', 'Matricule', 'Prénom', 'Nom', 'Téléphone', 'Matière',
-                                                          'Session', 'Contrôle', 'TP', 'Examen', 'Moyenne',
-                                                          'Rattrapage', 'Clé GePed'])
-        self.assertEqual([ws.cell(row=11, column=k).value for k in (6, 7)], ['Algorithmique', '2025-2026'])
-        self.assertTrue(ws.column_dimensions['M'].hidden)
+        # Pas de téléphone des étudiants sur la fiche de l'enseignant
+        self.assertEqual([c.value for c in ws[10]][:12], ['N°', 'Matricule', 'Prénom', 'Nom', 'Matière', 'Session',
+                                                          'Contrôle', 'TP', 'Examen', 'Moyenne', 'Rattrapage',
+                                                          'Clé GePed'])
+        self.assertEqual([ws.cell(row=11, column=k).value for k in (5, 6)], ['Algorithmique', '2025-2026'])
+        self.assertTrue(ws.column_dimensions['L'].hidden)
         self.assertTrue(ws.protection.sheet)
         self.assertEqual([ws.cell(row=k, column=2).value for k in (11, 12)], ['M0', 'M1'])
-        self.assertTrue(str(ws['D14'].value).startswith('=TEXT(MOD(SUM(M11:M12)'))       # code sous le tableau
+        self.assertTrue(str(ws['D14'].value).startswith('=TEXT(MOD(SUM(L11:L12)'))       # code sous le tableau
 
         # L'enseignant remplit (contrôle, TP, examen, moyenne, rattrapage) : M0 6 / - / 8 ; M1 donne la moyenne 4,5
         # et un rattrapage de 7
         notes = {11: [6, None, 8, None, None], 12: ['ABS', None, None, 4.5, 7]}
         for ligne, valeurs in notes.items():
             for j, v in enumerate(valeurs):
-                ws.cell(row=ligne, column=8 + j).value = v
+                ws.cell(row=ligne, column=7 + j).value = v
         def fichier():
             flux = io.BytesIO()
             wb.save(flux)
@@ -4807,14 +4808,14 @@ class GpedTests(TestCase):
         n1 = Note.objects.get(etudiant__matricule='M1', matiere=algo)
         self.assertEqual((n1.moyenne, n1.moyenne_deposee, n1.moyenne_finale, n1.par_session), (4.5, True, 7, True))
         # Une note changée dans le fichier après la signature : l'ancien code ne passe plus
-        ws.cell(row=11, column=10).value = 9
+        ws.cell(row=11, column=9).value = 9
         with self.assertRaisesMessage(ValueError, 'ne correspond pas à la fiche signée'):
             importer_notes(fichier(), scol, simulation=True, code_fiche=attendu)
         # Arrêté 877 (Tronc commun depuis 2025-2026) : colonnes CC / TP / CT
         Inscription.objects.update(cycle='Tronc commun')
         self.connecter('info')
         ws = openpyxl.load_workbook(io.BytesIO(self.client.get(url).content)).active
-        self.assertEqual([c.value for c in ws[10]][7:12], ['CC', 'TP', 'CT', 'Moyenne', 'Rattrapage'])
+        self.assertEqual([c.value for c in ws[10]][6:11], ['CC', 'TP', 'CT', 'Moyenne', 'Rattrapage'])
 
     def test_reglement_879_licence_nouveaux_etudiants_seulement(self):
         """
@@ -4893,7 +4894,7 @@ class GpedTests(TestCase):
         # Fiche enseignant : CC / CT pour les nouveaux, Contrôle / Examen pour les anciens
         def entetes(inscriptions):
             ws = openpyxl.load_workbook(io.BytesIO(fiche_notes_xlsx(mecanique, inscriptions))).active
-            return [c.value for c in ws[10]][7:10]
+            return [c.value for c in ws[10]][6:9]
         self.assertEqual(entetes([i_neuf]), ['CC', 'TP', 'CT'])
         self.assertEqual(entetes([i_ancien]), ['Contrôle', 'TP', 'Examen'])
 
