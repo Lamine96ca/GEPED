@@ -140,7 +140,7 @@ def _paragraphe(e, s, attestation):
     madame = e.sexe == 'F'
     civilite = 'Mme' if madame else 'M.'
     nom = f"{escape(e.prenom.upper())} {escape(e.nom.upper())}"
-    ine = f", INE <b>{escape(e.ine)}</b>" if e.ine else ''
+    ine = f", INE <b>{escape(e.ine or '—')}</b>"
     # Département du programme (champ `departement`) ; le programme est précisé s'il est différent
     departement, programme = '', ''
     if attestation.filiere:

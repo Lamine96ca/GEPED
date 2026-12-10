@@ -362,7 +362,8 @@ def contenu_inscription(attestation):
     texte = (
         f"Je soussigné {_echap(_signataire(attestation).nom)},  {_echap(_signataire(attestation).fonction)} de {_echap(_conf('etablissement'))}, "
         f"atteste que l’étudiant·e : <b>{_echap(e.prenom.upper())} {_echap(e.nom.upper())},</b> "
-        f"Matricule : <b>{_echap(e.matricule or '—')}</b>, a été inscrit·e {_inscrit_en(attestation)}{programme} "
+        f"Matricule : <b>{_echap(e.matricule or '—')}</b>, INE : <b>{_echap(e.ine or '—')}</b>, "
+        f"a été inscrit·e {_inscrit_en(attestation)}{programme} "
         f"au compte de l’année universitaire <b>{_echap(attestation.session.annee)}</b>."
     )
     fin = "En foi de quoi, la présente attestation lui est délivrée pour servir et valoir ce que de droit."
@@ -463,7 +464,8 @@ def contenu_niveau(attestation):
                    f"de {_echap(_conf('etablissement'))}" if attestation.filiere else '')
     texte = (
         f"Je soussigné, atteste que l’étudiant·e : <b>{_echap(e.prenom.upper())} {_echap(e.nom.upper())}</b>, "
-        f"Matricule : <b>{_echap(e.matricule or '—')}</b>{departement}, a suivi les cours théoriques et "
+        f"Matricule : <b>{_echap(e.matricule or '—')}</b>, INE : <b>{_echap(e.ine or '—')}</b>{departement}, "
+        f"a suivi les cours théoriques et "
         f"pratiques {_cours_suivis(attestation)} au compte de l'année universitaire <b>{_echap(attestation.session.annee)}</b>"
         f"{phrase_resultat(attestation, 'annuelle')}."
     )
@@ -627,14 +629,14 @@ def infos_publiques(attestation):
     pour que la personne qui scanne puisse les comparer (rien d'autre sur l'étudiant).
     """
     e = attestation.etudiant
-    infos = [('Étudiant(e)', f"{e.prenom.upper()} {e.nom.upper()}"), ('Matricule', e.matricule or '—')]
+    infos = [('Étudiant(e)', f"{e.prenom.upper()} {e.nom.upper()}"), ('Matricule', e.matricule or '—'),
+             ('INE', e.ine or '—')]                                   # imprimé sur toutes les attestations
     if attestation.type == Attestation.ORIENTATION:
-        infos += [('INE', e.ine or '—'), ('PV Bac Unique', e.pvbac or '—'), ('Profil', e.option_de_bac or '—'),
+        infos += [('PV Bac Unique', e.pvbac or '—'), ('Profil', e.option_de_bac or '—'),
                   ('Centre', e.centre_de_bac or '—'), ("Session d'orientation", e.annee_orientation or '—')]
         if attestation.filiere:
             infos.append(('Département', _nom_programme(attestation.filiere)))
     elif attestation.type == Attestation.FIN_ETUDES:
-        infos.append(('INE', e.ine or '—'))
         if attestation.filiere:
             infos.append(('Programme', _programme_reel(attestation.filiere)))
         if attestation.cycle:

@@ -246,7 +246,7 @@ class GpedTests(TestCase):
         # Contenu : semestres et année, programme, session
         titre, (texte, _) = contenu_inscription(a1)
         self.assertEqual(titre, 'ATTESTATION DE REINSCRIPTION')
-        for attendu in ('<b>Semestres S3 et S4</b> (Licence 2)', 'Matricule : <b>M0</b>',
+        for attendu in ('<b>Semestres S3 et S4</b> (Licence 2)', 'Matricule : <b>M0</b>, INE : <b>—</b>,',
                         'Programme <b>Informatique</b>', '<b>2024-2025</b>'):
             self.assertIn(attendu, texte)
         # Niveau réel, tel qu'enregistré (jamais converti en « 4ème Année »)
@@ -379,7 +379,8 @@ class GpedTests(TestCase):
 
         titre, (texte, _) = contenu_niveau(a)
         self.assertEqual(titre, 'ATTESTATION DE NIVEAU')
-        for attendu in ('Je soussigné, atteste', '<b>P N0</b>', 'Matricule : <b>M0</b>', 'Programme : <b>Informatique</b>',
+        for attendu in ('Je soussigné, atteste', '<b>P N0</b>', 'Matricule : <b>M0</b>, INE : <b>—</b>,',
+                        'Programme : <b>Informatique</b>',
                         'cours théoriques et pratiques des Semestres <b>S3 et S4</b> (Licence 2)', '<b>2024-2025</b>'):
             self.assertIn(attendu, texte)
         # Année écoulée (donc délibérée) : moyenne annuelle et mention figées sur l'attestation, pas de rang
@@ -4337,6 +4338,7 @@ class GpedTests(TestCase):
         a = Attestation(type=Attestation.SOUTENANCE, etudiant=insc.etudiant, filiere=se, session=self.session)
         texte = _paragraphe(insc.etudiant, None, a)
         self.assertIn('du département <b>Informatique</b>, programme <b>Systèmes Embarqués</b>', texte)
+        self.assertIn(f", INE <b>{insc.etudiant.ine or '—'}</b>, ", texte)                   # INE sur toutes les attestations
         a.filiere = self.info
         self.assertNotIn('programme <b>', _paragraphe(insc.etudiant, None, a))
         # Attestation d'inscription : le programme (son vrai nom), pas le département
