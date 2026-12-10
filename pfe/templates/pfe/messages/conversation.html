@@ -49,11 +49,11 @@ Tous les messages et tous les fichiers partagés du groupe seront effacés défi
     <div id="bas"></div>
   </div>
   <form method="post" enctype="multipart/form-data" class="fil-saisie" data-saisie>{% csrf_token %}
-    <label class="btn btn-light piece-bouton" title="Joindre un fichier (15 Mo au plus)">
-      <i class="bi bi-paperclip"></i><input type="file" name="fichier" accept="{{ extensions }}" hidden data-fichier>
+    <label class="btn btn-light piece-bouton" title="Joindre des fichiers : {{ nb_fichiers_max }} au plus, 15 Mo chacun (ou glissez-les ici)">
+      <i class="bi bi-paperclip"></i><input type="file" name="fichier" accept="{{ extensions }}" multiple hidden data-fichier>
     </label>
     <div class="flex-grow-1">
-      <div class="fichier-choisi small" data-fichier-nom hidden></div>
+      <div class="fichiers-choisis small" data-fichiers-choisis hidden></div>
       <div class="barre-forme" role="toolbar" aria-label="Mise en forme du texte">
         <button type="button" class="btn-forme" data-forme="*" title="Gras (Ctrl + B) : *texte*"><i class="bi bi-type-bold"></i></button>
         <button type="button" class="btn-forme" data-forme="_" title="Italique (Ctrl + I) : _texte_"><i class="bi bi-type-italic"></i></button>
@@ -74,7 +74,8 @@ Tous les messages et tous les fichiers partagés du groupe seront effacés défi
 (function () {
   var fil = document.querySelector('[data-fil]'), form = document.querySelector('[data-saisie]');
   var texte = form.querySelector('[data-texte]'), fichier = form.querySelector('[data-fichier]');
-  var nomFichier = form.querySelector('[data-fichier-nom]');
+  var choisis = form.querySelector('[data-fichiers-choisis]');
+  var MAX_FICHIERS = {{ nb_fichiers_max }}, MAX_TAILLE = 15 * 1024 * 1024;
   function enBas() { fil.scrollTop = fil.scrollHeight; }
   enBas();
   // Zone de saisie : grandit avec le texte ; Ctrl + Entrée envoie
@@ -114,11 +115,55 @@ Tous les messages et tous les fichiers partagés du groupe seront effacés défi
   var bPuces = form.querySelector('[data-puces]');
   bPuces.addEventListener('mousedown', function (e) { e.preventDefault(); });
   bPuces.addEventListener('click', puces);
+  // Pièces jointes (comme WhatsApp) : plusieurs fichiers d'un coup, ajoutés en plusieurs fois ou glissés sur la
+  // conversation ; chacun peut être retiré avant l'envoi. Chaque fichier part dans son propre message.
+  var liste = [];
+  function taille(n) { return n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' Ko' : (n / 1048576).toFixed(1).replace('.', ',') + ' Mo'; }
+  function afficher() {
+    var dt = new DataTransfer();
+    liste.forEach(function (f) { dt.items.add(f); });
+    fichier.files = dt.files;
+    choisis.hidden = !liste.length;
+    choisis.innerHTML = '';
+    liste.forEach(function (f, i) {
+      var puce = document.createElement('span');
+      puce.className = 'puce-fichier';
+      puce.innerHTML = '<i class="bi bi-paperclip"></i> ';
+      puce.appendChild(document.createTextNode(f.name + ' (' + taille(f.size) + ')'));
+      var x = document.createElement('button');
+      x.type = 'button'; x.className = 'btn-lien'; x.title = 'Retirer ce fichier';
+      x.innerHTML = '<i class="bi bi-x"></i>';
+      x.addEventListener('click', function () { liste.splice(i, 1); afficher(); });
+      puce.appendChild(x);
+      choisis.appendChild(puce);
+    });
+  }
+  function ajouter(fichiers) {
+    var refus = [];
+    Array.prototype.forEach.call(fichiers, function (f) {
+      if (f.size > MAX_TAILLE) { refus.push(f.name + ' : trop lourd (15 Mo au plus)'); return; }
+      if (liste.some(function (g) { return g.name === f.name && g.size === f.size; })) return;   // déjà choisi
+      if (liste.length >= MAX_FICHIERS) { refus.push(f.name + ' : ' + MAX_FICHIERS + ' fichiers au plus par envoi'); return; }
+      liste.push(f);
+    });
+    afficher();
+    if (refus.length) alert('Non ajouté(s) :\n' + refus.join('\n'));
+  }
   fichier.addEventListener('change', function () {
-    var f = fichier.files[0];
-    nomFichier.hidden = !f;
-    nomFichier.innerHTML = f ? '<i class="bi bi-paperclip"></i> ' + f.name.replace(/[<>&]/g, '') + ' (' + Math.max(1, Math.round(f.size / 1024)) + ' Ko)' : '';
-    if (f && f.size > 15 * 1024 * 1024) { alert('Fichier trop lourd : 15 Mo au plus.'); fichier.value = ''; nomFichier.hidden = true; }
+    var nouveaux = Array.prototype.slice.call(fichier.files);
+    ajouter(nouveaux);                                    // le sélecteur remplace sa liste : on ajoute à la nôtre
+  });
+  var zone = document.querySelector('.fil-carte') || form;
+  ['dragenter', 'dragover'].forEach(function (t) {
+    zone.addEventListener(t, function (e) {
+      if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') >= 0) { e.preventDefault(); zone.classList.add('depot-actif'); }
+    });
+  });
+  ['dragleave', 'drop'].forEach(function (t) {
+    zone.addEventListener(t, function (e) { if (t === 'drop' || !zone.contains(e.relatedTarget)) zone.classList.remove('depot-actif'); });
+  });
+  zone.addEventListener('drop', function (e) {
+    if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); ajouter(e.dataTransfer.files); }
   });
   form.addEventListener('submit', function () { form.querySelector('button.btn-primary').disabled = true; });
   // Nouveaux messages toutes les 15 s (seulement quand la page est visible)

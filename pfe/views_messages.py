@@ -26,7 +26,8 @@ from .roles import get_profil, messagerie_requise
 EXTENSIONS = {'xlsx', 'xls', 'xlsm', 'csv', 'ods', 'pdf', 'doc', 'docx', 'odt', 'ppt', 'pptx', 'txt',
               'png', 'jpg', 'jpeg', 'gif', 'webp', 'zip'}
 TAILLE_MAX = 15 * 1024 * 1024
-NB_MESSAGES = 200                           # derniers messages affichés
+NB_FICHIERS_MAX = 10                        # fichiers joints en un seul envoi (un message par fichier)
+NB_MESSAGES = 200                          # derniers messages affichés
 
 
 # ------------------------------------------------------------------ outils
@@ -193,31 +194,38 @@ def _creer(createur, membres, groupe, titre=''):
 @login_required
 @messagerie_requise
 def conversation(request, pk):
-    """Fil de la conversation ; envoi d'un message (texte et / ou fichier)."""
+    """
+    Fil de la conversation ; envoi d'un message : texte et / ou fichiers. Comme sur WhatsApp, plusieurs fichiers
+    peuvent partir en un seul envoi (10 au plus) : un message par fichier, le texte accompagne le premier. Un seul
+    fichier refusé (type, taille) : rien n'est envoyé.
+    """
     p = _participation(request, pk)
     c = p.conversation
     if request.method == 'POST':
         texte = (request.POST.get('texte') or '').strip()[:5000]
-        fichier = request.FILES.get('fichier')
-        erreur = ''
-        if fichier:
-            ext = os.path.splitext(fichier.name)[1].lower().lstrip('.')
+        fichiers = request.FILES.getlist('fichier')
+        erreurs = []
+        if len(fichiers) > NB_FICHIERS_MAX:
+            erreurs.append(f"{len(fichiers)} fichiers choisis : {NB_FICHIERS_MAX} au plus par envoi.")
+        for f in fichiers:
+            ext = os.path.splitext(f.name)[1].lower().lstrip('.')
             if ext not in EXTENSIONS:
-                erreur = (f"Type de fichier non accepté (.{ext}). Acceptés : Excel, CSV, PDF, Word, PowerPoint, "
-                          f"images, texte, ZIP.")
-            elif fichier.size > TAILLE_MAX:
-                erreur = f"Fichier trop lourd ({_taille(fichier.size)}) : 15 Mo au plus."
-        if not texte and not fichier and not erreur:
-            erreur = "Écrivez un message ou joignez un fichier."
-        if erreur:
-            alertes.error(request, erreur)
+                erreurs.append(f"« {f.name} » : type de fichier non accepté (.{ext}). Acceptés : Excel, CSV, PDF, "
+                               f"Word, PowerPoint, images, texte, ZIP.")
+            elif f.size > TAILLE_MAX:
+                erreurs.append(f"« {f.name} » : fichier trop lourd ({_taille(f.size)}), 15 Mo au plus.")
+        if not texte and not fichiers:
+            erreurs.append("Écrivez un message ou joignez un fichier.")
+        if erreurs:
+            alertes.error(request, ' '.join(erreurs) + (" Rien n'a été envoyé." if fichiers else ''))
         else:
             with transaction.atomic():
-                m = MessageCollegue(conversation=c, auteur=request.user, texte=texte)
-                if fichier:
-                    m.nom_fichier, m.taille = os.path.basename(fichier.name)[:200], fichier.size
-                    m.fichier.save(fichier.name, fichier, save=False)
-                m.save()
+                for i, f in enumerate(fichiers or [None]):
+                    m = MessageCollegue(conversation=c, auteur=request.user, texte=texte if i == 0 else '')
+                    if f:
+                        m.nom_fichier, m.taille = os.path.basename(f.name)[:200], f.size
+                        m.fichier.save(f.name, f, save=False)
+                    m.save()
                 Conversation.objects.filter(pk=c.pk).update(derniere_activite=timezone.now())
                 Participation.objects.filter(pk=p.pk).update(dernier_lu=m.pk)
         return redirect(f"{reverse('conversation', args=[c.pk])}#bas")
@@ -233,7 +241,8 @@ def conversation(request, pk):
         'gere_membres': c.est_groupe and (c.cree_par_id == request.user.pk or request.user.is_superuser),
         'a_ajouter': collegues(request.user).exclude(utilisateur__in=[x.utilisateur_id for x in membres]),
         'nb_fichiers': c.messages.exclude(fichier='').count(), 'onglet': 'messages',
-        'extensions': ','.join(f'.{e}' for e in sorted(EXTENSIONS)), 'actif': 'messages'})
+        'extensions': ','.join(f'.{e}' for e in sorted(EXTENSIONS)), 'nb_fichiers_max': NB_FICHIERS_MAX,
+        'actif': 'messages'})
 
 
 @login_required

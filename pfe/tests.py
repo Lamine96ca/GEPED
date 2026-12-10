@@ -572,6 +572,21 @@ class GpedTests(TestCase):
         self.client.post(reverse('conversation', args=[c.pk]), {'fichier': SimpleUploadedFile('virus.exe', b'MZ')})
         self.client.post(reverse('conversation', args=[c.pk]), {'texte': '   '})
         self.assertEqual(MessageCollegue.objects.count(), 1)
+        # Plusieurs fichiers en un envoi (comme WhatsApp) : un message par fichier, le texte avec le premier ;
+        # un seul fichier refusé et rien ne part
+        r = self.client.post(reverse('conversation', args=[c.pk]), {'texte': 'Les deux fiches', 'fichier': [
+            SimpleUploadedFile('fiche S5.pdf', b'%PDF-1.4'), SimpleUploadedFile('fiche S6.pdf', b'%PDF-1.4'),
+            SimpleUploadedFile('virus.exe', b'MZ')]}, follow=True)
+        self.assertContains(r, "« virus.exe » : type de fichier non accepté")
+        self.assertEqual(MessageCollegue.objects.count(), 1)
+        self.client.post(reverse('conversation', args=[c.pk]), {'texte': 'Les deux fiches', 'fichier': [
+            SimpleUploadedFile('fiche S5.pdf', b'%PDF-1.4'), SimpleUploadedFile('fiche S6.pdf', b'%PDF-1.4')]})
+        envoyes = list(MessageCollegue.objects.exclude(pk=m.pk).order_by('pk'))
+        self.assertEqual([(x.nom_fichier, x.texte) for x in envoyes],
+                         [('fiche S5.pdf', 'Les deux fiches'), ('fiche S6.pdf', '')])
+        for x in envoyes:
+            x.fichier.delete(save=False)
+        MessageCollegue.objects.filter(pk__in=[x.pk for x in envoyes]).delete()
         # Coches comme WhatsApp chez l'auteur : ✓ envoyé, puis ✓✓ reçu (le collègue ouvre GePed), ✓✓ bleu lu
         coches = lambda etat: f'moi etat-{etat}" id="m{m.pk}"'                      # noqa: E731
         self.assertContains(self.client.get(reverse('conversation', args=[c.pk])), coches('envoye'))

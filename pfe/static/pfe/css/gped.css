@@ -1399,7 +1399,12 @@ a.hs-carte:hover, a.hs-carte:focus-visible { transform: translateY(-2px); box-sh
 .fil-saisie { display: flex; align-items: flex-end; gap: .5rem; padding: .65rem; border-top: 1px solid var(--bord); background: #fff; }
 .fil-saisie textarea { resize: none; min-height: 84px; max-height: 260px; }
 @media (max-width: 575.98px) { .fil-saisie textarea { min-height: 64px; max-height: 200px; } }
-.fichier-choisi { color: var(--accent); margin-bottom: .25rem; }
+.fichiers-choisis { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .35rem; }
+.puce-fichier { display: inline-flex; align-items: center; gap: .25rem; max-width: 100%; padding: .15rem .25rem .15rem .55rem;
+  border: 1px solid var(--bord); border-radius: 999px; background: #f8fafc; color: var(--accent);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.puce-fichier .btn-lien { color: #6b7280; line-height: 1; }
+.fil-carte.depot-actif { outline: 3px dashed var(--accent); outline-offset: -3px; }
 .piece-bouton { cursor: pointer; }
 .fichiers-partages { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .75rem; max-width: 980px; }
 .fichier-carte { background: #fff; border: 1px solid var(--bord); border-radius: 14px; padding: .75rem; }
