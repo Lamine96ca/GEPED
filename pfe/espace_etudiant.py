@@ -382,12 +382,21 @@ def appliquer(demande, utilisateur, inscription=None):
                 champs.append('type_formation')
         if champs:
             e.save(update_fields=sorted(set(champs)))
+        demande.photo_introuvable = False
         if demande.photo:
             from .models import stockage_prive
             stockage = stockage_prive()
-            with stockage.open(demande.photo.name, 'rb') as f:
-                enregistrer_photo(e, f.read(), e.matricule or f"etudiant-{e.pk}")
-            stockage.delete(demande.photo.name)
+            try:
+                with stockage.open(demande.photo.name, 'rb') as f:
+                    contenu = f.read()
+            except OSError:
+                # Fichier perdu (dépôt interrompu, dossier recopié…) : la validation n'en dépend pas ;
+                # la vue prévient la scolarité, qui ajoutera la photo depuis la fiche
+                contenu = None
+                demande.photo_introuvable = True
+            if contenu:
+                enregistrer_photo(e, contenu, e.matricule or f"etudiant-{e.pk}")
+                stockage.delete(demande.photo.name)
             demande.photo = ''
         if demande.type == DemandeEtudiant.REINSCRIPTION:
             from .conges import bloquer_inscription

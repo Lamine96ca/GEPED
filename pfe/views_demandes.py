@@ -165,6 +165,9 @@ def demande_detail(request, pk):
                                           f"{demande.licence} pour {demande.session}.")
             else:
                 messages.success(request, f"Inscription validée : {e.prenom} {e.nom} n'est plus préinscrit(e).")
+            if getattr(demande, 'photo_introuvable', False):
+                messages.warning(request, "La nouvelle photo proposée est introuvable sur le serveur : elle n'a pas "
+                                          "été appliquée. Ajoutez-la depuis la fiche de l'étudiant.")
             return redirect(f"{request.path}")
         if action == 'refuser':
             motif = (request.POST.get('motif') or '').strip()
@@ -294,7 +297,11 @@ def demande_photo(request, pk):
     demande = get_object_or_404(demandes_gerees(get_profil(request)), pk=pk)
     if not demande.photo:
         raise Http404
-    reponse = FileResponse(stockage_prive().open(demande.photo.name, 'rb'), content_type='image/jpeg')
+    try:
+        fichier = stockage_prive().open(demande.photo.name, 'rb')
+    except OSError:                     # fichier perdu sur le serveur : page introuvable, pas d'erreur 500
+        raise Http404
+    reponse = FileResponse(fichier, content_type='image/jpeg')
     reponse['Cache-Control'] = 'private, no-store'
     return reponse
 
@@ -307,7 +314,11 @@ def demande_signature(request, pk):
     demande = get_object_or_404(demandes_gerees(get_profil(request)), pk=pk)
     if not demande.signature:
         raise Http404
-    reponse = FileResponse(stockage_prive().open(demande.signature.name, 'rb'), content_type='image/png')
+    try:
+        fichier = stockage_prive().open(demande.signature.name, 'rb')
+    except OSError:                     # fichier perdu sur le serveur : page introuvable, pas d'erreur 500
+        raise Http404
+    reponse = FileResponse(fichier, content_type='image/png')
     reponse['Cache-Control'] = 'private, no-store'
     reponse['X-Content-Type-Options'] = 'nosniff'
     return reponse

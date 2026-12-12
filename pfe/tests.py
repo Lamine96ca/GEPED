@@ -2989,6 +2989,28 @@ class GpedTests(TestCase):
         r = self.client.post(reverse('espace_accueil'), {'mode': 'reinscription', 'r-ine': 'INER1', 'r-matricule': 'R1'})
         self.assertContains(r, 'déjà inscrit(e)')
 
+    def test_demande_validee_meme_si_la_photo_proposee_a_disparu(self):
+        # Fichier de la photo perdu sur le serveur : la validation se fait quand même (plus d'erreur 500)
+        from .models import DemandeEtudiant
+        self._espace()
+        e = Etudiant.objects.create(matricule='R9', prenom='Ali', nom='BAH', email='bah@t.local')
+        derniere = Inscription.objects.create(etudiant=e, session=self.s2425, licence=self.l2, filiere=self.info,
+                                              promotion=self.p18, cycle='Licence')
+        d = DemandeEtudiant.objects.create(etudiant=e, session=self.session, type='reinscription', licence=self.l3,
+                                           derniere_inscription=derniere, photo='demandes/photos/2026/disparue.jpg',
+                                           signature='demandes/signatures/2026/disparue.png')
+        self.connecter('scol')
+        self.assertEqual(self.client.get(reverse('demande_photo', args=[d.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('demande_signature', args=[d.pk])).status_code, 404)
+        r = self.client.post(reverse('demande_detail', args=[d.pk]), {
+            'action': 'valider', 'boursier': 'boursier', 'type_formation': 'initiale', 'licence': self.l3.pk,
+            'promotion': self.p18.pk, 'filiere': self.info.pk, 'cycle': 'Licence'}, follow=True)
+        self.assertContains(r, 'Réinscription validée')
+        self.assertContains(r, 'La nouvelle photo proposée est introuvable')
+        d.refresh_from_db()
+        self.assertEqual((d.statut, d.photo.name), (DemandeEtudiant.VALIDEE, ''))
+        self.assertTrue(Inscription.objects.filter(etudiant=e, session=self.session, licence=self.l3).exists())
+
     def test_demandes_reglees_ailleurs_quittent_la_liste(self):
         from .models import DemandeEtudiant
         self._espace()
