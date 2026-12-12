@@ -297,8 +297,8 @@ def enseignant_etudiants(request, pk):
     inscrits = list(inscrits_de(matiere).select_related('promotion'))
     if request.GET.get('imprimer') == 'pdf':
         from .pdf_listes import imprimer_tableau
-        colonnes = [('N°', 22), ('Matricule', 70), ('Nom', 90), ('Prénoms', 120), ('Présence', 60), ('Émargement', 90)]
-        lignes = [[str(k), i.etudiant.matricule or '', i.etudiant.nom, i.etudiant.prenom, ' ', ' ']   # cases à remplir
+        colonnes = [('N°', 22), ('Matricule', 70), ('Prénoms', 120), ('Nom', 90), ('Présence', 60), ('Émargement', 90)]
+        lignes = [[str(k), i.etudiant.matricule or '', i.etudiant.prenom, i.etudiant.nom, ' ', ' ']   # cases à remplir
                   for k, i in enumerate(inscrits, start=1)]
         filtres = [('Matière', matiere.nom), ('Classe', emplois.libelle_classe(matiere)), ('Session', matiere.session),
                    ('Enseignant', str(get_profil(request).enseignant)), ('Date', '…… / …… / ………')]

@@ -25,11 +25,11 @@
   {% endif %}
   <div class="table-responsive">
     <table class="table table-etudiants mb-0">
-      <thead><tr><th>#</th><th>Matricule</th><th>Nom</th><th>Prénoms</th><th>Promotion</th><th>Téléphone</th><th>E-mail</th></tr></thead>
+      <thead><tr><th>#</th><th>Matricule</th><th>Prénoms</th><th>Nom</th><th>Promotion</th><th>Téléphone</th><th>E-mail</th></tr></thead>
       <tbody>
       {% for i in inscrits %}
         <tr style="cursor:default" data-texte="{{ i.texte }}"{% if i not in affiches %} hidden{% endif %}><td class="text-secondary">{{ forloop.counter }}</td><td>{{ i.etudiant.matricule|default:"—" }}</td>
-          <td class="fw-semibold" style="color:var(--encre)">{{ i.etudiant.nom }}</td><td>{{ i.etudiant.prenom }}</td>
+          <td>{{ i.etudiant.prenom }}</td><td class="fw-semibold" style="color:var(--encre)">{{ i.etudiant.nom }}</td>
           <td>{{ i.promotion|default:"—" }}</td>
           <td class="text-nowrap">{% if i.etudiant.telephone %}<a href="tel:{{ i.etudiant.telephone|cut:' ' }}" style="color:var(--encre)">{{ i.etudiant.telephone }}</a>{% else %}<span class="text-secondary">—</span>{% endif %}</td>
           <td class="small text-secondary">{{ i.etudiant.email|default:"" }}</td></tr>

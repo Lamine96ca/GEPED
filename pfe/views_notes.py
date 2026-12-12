@@ -471,7 +471,7 @@ def _export_notes(qs):
     from openpyxl.styles import Font, PatternFill
     wb = openpyxl.Workbook(write_only=True)
     ws = wb.create_sheet('Notes')
-    entetes = ['Matricule', 'Nom', 'Prénom', 'Matière', 'Code', 'Crédits', 'Semestre', 'Licence', 'Programme',
+    entetes = ['Matricule', 'Prénom', 'Nom', 'Matière', 'Code', 'Crédits', 'Semestre', 'Licence', 'Programme',
                'Session', 'Promotion', 'Contrôle', 'TP', 'Examen', 'Moyenne', 'Moyenne déposée', 'Rattrapage', 'Moyenne finale',
                'Mention', 'Validée en session', 'Validée']
     style = (Font(bold=True, color='FFFFFF'), PatternFill('solid', fgColor='41627C'))
@@ -483,7 +483,7 @@ def _export_notes(qs):
     ws.append(ligne)
     for n in qs.iterator(chunk_size=2000):
         e, m = n.etudiant, n.matiere
-        ws.append([e.matricule, e.nom, e.prenom, m.nom, m.code, m.credit, m.semestre.nom, m.licence.nom,
+        ws.append([e.matricule, e.prenom, e.nom, m.nom, m.code, m.credit, m.semestre.nom, m.licence.nom,
                    str(m.filiere or ''), m.session.annee, n.promotion_nom or '', n.controle, n.tp, n.examen, n.moyenne,
                    'oui' if n.moyenne_deposee else 'non', n.rattrapage, n.moyenne_finale, n.mention,
                    'oui' if n.par_session else 'non', 'oui' if n.validee else 'non'])
@@ -795,7 +795,7 @@ def _export_deliberation(matieres, lignes, titre):
     ws.title = 'Délibération'
     ws.append([titre])
     ws['A1'].font = Font(bold=True, size=12)
-    ws.append(['N°', 'Matricule', 'INE', 'Nom', 'Prénom', 'Promotion']
+    ws.append(['N°', 'Matricule', 'INE', 'Prénom', 'Nom', 'Promotion']
               + [f"{m.nom} ({m.credit} cr.)" for m in matieres]
               + ['Matières validées', 'Crédits validés', 'Moyenne', 'Mention'])
     for cell in ws[2]:
@@ -804,7 +804,7 @@ def _export_deliberation(matieres, lignes, titre):
     total = sum(m.credit for m in matieres)
     for k, l in enumerate(lignes, start=1):
         e, promotion = l['etudiant'], l['inscription'].promotion
-        ws.append([k, e.matricule, e.ine or '', e.nom, e.prenom, promotion.nom if promotion else '']
+        ws.append([k, e.matricule, e.ine or '', e.prenom, e.nom, promotion.nom if promotion else '']
                   + [c['note'] for c in l['cases']]
                   + [f"{l['nb_validees']} / {len(matieres)}", f"{l['credits_valides']} / {total}", l['moyenne'],
                      l['mention']])

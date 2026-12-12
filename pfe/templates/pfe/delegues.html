@@ -34,7 +34,7 @@
           <form method="post" class="d-flex gap-2">{% csrf_token %}<input type="hidden" name="action" value="designer">
             <select name="inscription" class="form-select" required aria-label="Étudiant à désigner">
               <option value="">Choisir un étudiant…</option>
-              {% for i in c.candidats %}<option value="{{ i.pk }}">{{ i.etudiant.nom }} {{ i.etudiant.prenom }} · {{ i.etudiant.matricule|default:"" }}</option>{% endfor %}
+              {% for i in c.candidats %}<option value="{{ i.pk }}">{{ i.etudiant.prenom }} {{ i.etudiant.nom }} · {{ i.etudiant.matricule|default:"" }}</option>{% endfor %}
             </select>
             <button class="btn btn-primary text-nowrap"><i class="bi bi-person-plus"></i> Désigner</button>
           </form>

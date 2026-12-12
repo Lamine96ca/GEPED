@@ -25,7 +25,7 @@
           <tbody>
           {% for p in propositions %}{% with i=p.inscription %}
             <tr style="cursor:default">
-              <td><a href="{% url 'etudiant_fiche' i.pk %}#exclusion" style="color:var(--encre);font-weight:600">{{ i.etudiant.nom }}</a> {{ i.etudiant.prenom }}<div class="matricule text-secondary">{{ i.etudiant.matricule }}</div></td>
+              <td><a href="{% url 'etudiant_fiche' i.pk %}#exclusion" style="color:var(--encre);font-weight:600">{{ i.etudiant.prenom }} {{ i.etudiant.nom }}</a><div class="matricule text-secondary">{{ i.etudiant.matricule }}</div></td>
               <td style="white-space:normal">{{ i.filiere }}<div class="small text-secondary">{{ i.session }} · {{ i.licence }}</div></td>
               <td class="text-end fw-semibold text-danger">{{ p.credits }} crédits<div class="small text-secondary fw-normal">seuil : {{ p.seuil }}</div></td>
               <td class="text-end">{{ p.matieres }}</td>
@@ -77,7 +77,7 @@
       <tbody>
       {% for x in page %}
         <tr style="cursor:default">
-          <td><a href="{% url 'etudiant_fiche' x.inscription_id %}#exclusion" style="color:var(--encre);font-weight:600">{{ x.etudiant.nom }}</a> {{ x.etudiant.prenom }}
+          <td><a href="{% url 'etudiant_fiche' x.inscription_id %}#exclusion" style="color:var(--encre);font-weight:600">{{ x.etudiant.prenom }} {{ x.etudiant.nom }}</a>
             <div class="matricule text-secondary">{{ x.etudiant.matricule|default:"" }}</div></td>
           <td style="white-space:normal">{{ x.filiere }}<div class="small text-secondary">{{ x.inscription.session }} · {{ x.inscription.licence }}</div></td>
           <td style="white-space:normal;min-width:160px;max-width:300px">{{ x.get_motif_display }}{% if x.credits_dettes %} <span class="small text-secondary">({{ x.credits_dettes }} crédits)</span>{% endif %}{% if x.details %}<div class="small text-secondary">{{ x.details|truncatechars:100 }}</div>{% endif %}</td>

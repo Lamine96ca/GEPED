@@ -320,7 +320,7 @@ def models_q(ident):
 
 def infos_publiques(d):
     """Informations écrites sur le diplôme, dans l'ordre du document (rien d'autre : ni moyenne, ni fiche)."""
-    infos = [("Titulaire", f"{(d.civilite + ' ') if d.civilite else ''}{d.nom} {d.prenoms}".strip())]
+    infos = [("Titulaire", f"{(d.civilite + ' ') if d.civilite else ''}{d.prenoms} {d.nom}".strip())]
     if d.matricule:
         infos.append(('Matricule', d.matricule))
     if d.ine:

@@ -71,7 +71,7 @@
           <tbody>
             {% for i in g.retenus %}
               <tr><td>{{ forloop.counter }}</td><td>{{ i.etudiant.matricule }}</td>
-                <td><b>{{ i.etudiant.nom }}</b> {{ i.etudiant.prenom }}</td><td>{{ i.licence.nom }}</td>
+                <td>{{ i.etudiant.prenom }} <b>{{ i.etudiant.nom }}</b></td><td>{{ i.licence.nom }}</td>
                 <td>{% if i.attestation %}<a href="{% url 'attestation_pdf' i.attestation.pk %}" target="_blank" rel="noopener">n° {{ i.attestation.num_ref }}</a>{% else %}<span class="pill pill-attention">nouvelle</span>{% endif %}</td></tr>
             {% endfor %}
           </tbody>
@@ -81,7 +81,7 @@
       {% if g.ecartes %}
         <details class="mt-3"><summary class="small fw-semibold" style="color:var(--encre)">Écartés ({{ g.ecartes|length }}) : attestation à l'unité si besoin</summary>
           <ul class="small mt-2 mb-0">
-            {% for i, motif in g.ecartes %}<li><b>{{ i.etudiant.nom }}</b> {{ i.etudiant.prenom }} ({{ i.etudiant.matricule }}) · {{ motif }}</li>{% endfor %}
+            {% for i, motif in g.ecartes %}<li>{{ i.etudiant.prenom }} <b>{{ i.etudiant.nom }}</b> ({{ i.etudiant.matricule }}) · {{ motif }}</li>{% endfor %}
           </ul>
         </details>
       {% endif %}

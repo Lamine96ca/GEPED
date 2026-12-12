@@ -112,12 +112,12 @@ def pdf_pv(projet, membres):
     histoire.append(_tableau(jury, [5 * cm, largeur - 5 * cm]))
 
     histoire.append(Paragraph(f"Résultats ({len(membres)} étudiant{'s' if len(membres) > 1 else ''})", SECTION))
-    lignes = [[_p(t, BLANC) for t in ('N°', 'Matricule', 'Nom et prénom(s)', 'Note / 10', 'Mention', 'Décision')]]
+    lignes = [[_p(t, BLANC) for t in ('N°', 'Matricule', 'Prénom(s) et nom', 'Note / 10', 'Mention', 'Décision')]]
     for i, s in enumerate(membres, start=1):
         e = s.etudiant
         note = _fmt(s.note_finale) + (' (Session)' if s.par_session else '')
         decision = '—' if s.note_finale is None else ('Validée' if est_validee(s.note_finale) else 'Non validée')
-        lignes.append([_p(i, CENTRE), _p(e.matricule or '—', CENTRE), _p(f"{e.nom.upper()} {e.prenom}", GRAS),
+        lignes.append([_p(i, CENTRE), _p(e.matricule or '—', CENTRE), _p(f"{e.prenom} {e.nom.upper()}", GRAS),
                        _p(note, CENTRE_GRAS), _p(s.mention or '—', CENTRE), _p(decision, CENTRE)])
     if not membres:
         lignes.append([_p('Aucun étudiant dans ce projet.'), '', '', '', '', ''])
@@ -152,7 +152,7 @@ def pdf_calendrier(projets, titre=''):
         histoire.append(Paragraph(escape(titre), ParagraphStyle('st', parent=CENTRE_GRAS, spaceAfter=8)))
     lignes = [[_p(t, BLANC) for t in ('Date', 'Heure', 'Salle', 'Projet et thème', 'Étudiants', 'Encadreur', 'Jury')]]
     for p in projets:
-        etudiants = '<br/>'.join(escape(f"{s.etudiant.nom.upper()} {s.etudiant.prenom}") for s in p.membres.all())
+        etudiants = '<br/>'.join(escape(f"{s.etudiant.prenom} {s.etudiant.nom.upper()}") for s in p.membres.all())
         jury = '<br/>'.join(escape(f"{q} : {n}") for q, n in p.jury)
         lignes.append([_p(p.date.strftime('%d/%m/%Y') if p.date else '—', PETIT),
                        _p(p.heure.strftime('%Hh%M') if p.heure else '—', PETIT), _p(p.salle or '—', PETIT),

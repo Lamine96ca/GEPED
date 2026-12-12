@@ -100,7 +100,7 @@
         {% for l in lignes %}
           <tr style="cursor:default" data-ligne data-reglement="{{ l.reglement }}">
             <td class="text-secondary">{{ forloop.counter }}</td>
-            <td style="min-width:200px"><b style="color:var(--encre);font-weight:600">{{ l.etudiant.nom }}</b> {{ l.etudiant.prenom }}<div class="matricule text-secondary">{{ l.etudiant.matricule|default:"" }}{% if l.promotion %} · {{ l.promotion.nom }}{% endif %}</div></td>
+            <td style="min-width:200px">{{ l.etudiant.prenom }} <b style="color:var(--encre);font-weight:600">{{ l.etudiant.nom }}</b><div class="matricule text-secondary">{{ l.etudiant.matricule|default:"" }}{% if l.promotion %} · {{ l.promotion.nom }}{% endif %}</div></td>
             {% for c in l.champs %}
               <td class="text-center">
                 <input type="text" inputmode="decimal" name="{{ c.nom }}_{{ l.etudiant.pk }}" value="{{ c.valeur }}" data-champ="{{ c.nom }}"

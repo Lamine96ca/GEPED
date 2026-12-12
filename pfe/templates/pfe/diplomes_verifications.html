@@ -27,7 +27,7 @@
           <td style="white-space:normal"><strong>{{ v.structure }}</strong>{% if v.contact %}<div class="small text-secondary">{{ v.contact }}</div>{% endif %}</td>
           <td class="small">{{ v.identifiant }}<div class="text-secondary">{{ v.numero }}</div></td>
           <td>{% if v.resultat == 'authentique' %}<span class="pill pill-succes">Authentique</span>{% elif v.resultat == 'annule' %}<span class="pill pill-danger">Annulé</span>{% else %}<span class="pill pill-attention">Introuvable</span>{% endif %}</td>
-          <td class="small">{% if v.diplome %}<a href="{% url 'diplome_fiche' v.diplome_id %}">{{ v.diplome.nom }} {{ v.diplome.prenoms }}</a>{% else %}—{% endif %}</td>
+          <td class="small">{% if v.diplome %}<a href="{% url 'diplome_fiche' v.diplome_id %}">{{ v.diplome.prenoms }} {{ v.diplome.nom }}</a>{% else %}—{% endif %}</td>
         </tr>
       {% empty %}
         <tr><td colspan="5"><div class="etat-vide"><i class="bi bi-shield-check"></i>Aucune vérification pour l'instant.</div></td></tr>

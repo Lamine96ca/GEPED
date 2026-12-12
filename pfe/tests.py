@@ -3665,7 +3665,7 @@ class GpedTests(TestCase):
         self.assertEqual((r.status_code, b''.join(r.streaming_content)), (200, b'PK excel'))
         self.assertIn('attachment', r['Content-Disposition'])
         r = self.client.get(reverse('conges_liste'))
-        self.assertContains(r, '>N2</a>')
+        self.assertContains(r, ' N2</a>')
         self.assertContains(r, reverse('conge_justificatif', args=[conge.pk]))       # justificatif : consultable
         self.assertNotContains(r, reverse('conge_lever', args=[conge.pk]))
         r = self.client.get(reverse('conge_justificatif', args=[conge.pk]))
@@ -4576,7 +4576,7 @@ class GpedTests(TestCase):
         r = self.client.get(url, {'export': 'xlsx', 'statut': 'validee'})
         ws = openpyxl.load_workbook(io.BytesIO(r.content)).active
         lignes = list(ws.iter_rows(values_only=True))
-        self.assertEqual(lignes[0][:4], ('Matricule', 'Nom', 'Prénom', 'Matière'))
+        self.assertEqual(lignes[0][:4], ('Matricule', 'Prénom', 'Nom', 'Matière'))
         self.assertEqual(lignes[0][10], 'Promotion')
         self.assertEqual(sorted((l[0], l[3], l[17], l[19]) for l in lignes[1:]),
                          [('M0', 'Algorithmique', 8, 'non'), ('M1', 'Anglais', 6, 'oui')])

@@ -90,7 +90,7 @@
       '<td class="text-secondary">' + rang + '</td>' +
       '<td>' + (r[1] ? '<span class="matricule">' + e(r[1]) + '</span>' : tiret) + '</td>' +
       '<td><div class="nom-complet"><span class="ini">' + e(initiales) + '</span>' +
-        '<span><b>' + e(r[3]) + '</b> ' + e(r[2]) + redouble + '</span></div></td>' +
+        '<span>' + e(r[2]) + ' <b>' + e(r[3]) + '</b>' + redouble + '</span></div></td>' +
       '<td>' + sexe + '</td>' +
       '<td class="d-none d-xxl-table-cell">' + (e(r[5]) || tiret) + '</td>' +
       '<td class="d-none d-xl-table-cell">' + cycle + '</td>' +

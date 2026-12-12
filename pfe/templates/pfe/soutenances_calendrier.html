@@ -27,7 +27,7 @@
             <span class="small text-secondary">{{ p.filiere }} · {{ p.promotion }}</span>
           </div>
           {% if p.theme %}<div class="small mt-1">{{ p.theme }}</div>{% endif %}
-          <div class="membres-projet mt-2">{% for s in p.membres.all %}<span class="pill">{{ s.etudiant.nom }} {{ s.etudiant.prenom }}</span>{% empty %}<span class="small text-secondary">Aucun membre</span>{% endfor %}</div>
+          <div class="membres-projet mt-2">{% for s in p.membres.all %}<span class="pill">{{ s.etudiant.prenom }} {{ s.etudiant.nom }}</span>{% empty %}<span class="small text-secondary">Aucun membre</span>{% endfor %}</div>
           <div class="small text-secondary mt-1">
             {% if p.encadreur %}<i class="bi bi-person-check"></i> Encadreur : {{ p.encadreur }}{% endif %}
             {% for q, n in p.jury %}{% if forloop.first %}{% if p.encadreur %} · {% endif %}<i class="bi bi-people"></i> {% endif %}{{ q }} : {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}

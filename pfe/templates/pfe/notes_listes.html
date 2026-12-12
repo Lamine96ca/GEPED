@@ -40,7 +40,7 @@
         {% for r in resultats %}
           <tr style="cursor:default">
             <td class="fw-semibold">{{ r.rang_liste|default:"—" }}</td>
-            <td><b style="color:var(--encre);font-weight:600">{{ r.etudiant.nom }}</b> {{ r.etudiant.prenom }}<div class="matricule text-secondary">{{ r.etudiant.matricule|default:"" }}</div></td>
+            <td>{{ r.etudiant.prenom }} <b style="color:var(--encre);font-weight:600">{{ r.etudiant.nom }}</b><div class="matricule text-secondary">{{ r.etudiant.matricule|default:"" }}</div></td>
             <td>{{ r.promotion_nom|default:"—" }}</td>
             {% if vue == 'generale' %}
               <td class="text-end">{% if r.moyenne is not None %}{{ r.moyenne|floatformat:"-2" }}{% else %}—{% endif %}</td>

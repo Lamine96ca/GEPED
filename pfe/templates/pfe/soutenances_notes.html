@@ -46,7 +46,7 @@
           {% for s in g.lignes %}
             <tr style="cursor:default" data-ligne data-reglement="{{ s.reglement }}" class="{% if s.verrouillee %}verrouillee{% endif %}">
               <td class="text-secondary">{{ forloop.counter }}</td>
-              <td style="min-width:200px"><a href="{% url 'soutenance_modifier' s.pk %}?suivant={{ request.get_full_path|urlencode }}" style="color:var(--encre);font-weight:600">{{ s.etudiant.nom }}</a> {{ s.etudiant.prenom }}
+              <td style="min-width:200px"><a href="{% url 'soutenance_modifier' s.pk %}?suivant={{ request.get_full_path|urlencode }}" style="color:var(--encre);font-weight:600">{{ s.etudiant.prenom }} {{ s.etudiant.nom }}</a>
                 <div class="matricule text-secondary">{{ s.etudiant.matricule|default:"" }}{% if s.verrouillee %} · <i class="bi bi-lock-fill" title="Note verrouillée"></i> verrouillée{% endif %}</div></td>
               <td>{{ s.promotion }}</td>
               {% for c in s.champs %}

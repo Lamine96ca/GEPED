@@ -1,6 +1,6 @@
 {% extends 'pfe/base.html' %}
 {% block titre %}Diplôme {{ d.numero|default:d.nom }}{% endblock %}
-{% block titre_page %}<a href="{% url 'diplomes_liste' %}" class="text-decoration-none text-secondary me-1" title="Retour aux diplômés"><i class="bi bi-arrow-left"></i></a> {{ d.nom }} {{ d.prenoms }}{% endblock %}
+{% block titre_page %}<a href="{% url 'diplomes_liste' %}" class="text-decoration-none text-secondary me-1" title="Retour aux diplômés"><i class="bi bi-arrow-left"></i></a> {{ d.prenoms }} {{ d.nom }}{% endblock %}
 {% block sous_titre %}<div class="sous-titre">{% if d.numero %}Diplôme n° {{ d.numero }}{% else %}Diplôme sans numéro (note de service){% endif %} · {{ d.get_format_display }}{% if d.annee_obtention %} · obtenu en {{ d.annee_obtention }}{% endif %}</div>{% endblock %}
 {% block contenu %}
 <div class="row g-3">

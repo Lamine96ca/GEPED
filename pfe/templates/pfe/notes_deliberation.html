@@ -209,7 +209,7 @@
         {% for l in lignes %}
           <tr>
             <td class="text-secondary">{{ forloop.counter }}</td>
-            <td class="colle"><b>{{ l.etudiant.nom }}</b> {{ l.etudiant.prenom }}<br><span class="matricule text-secondary">{{ l.etudiant.matricule }}{% if l.etudiant.ine %} · INE {{ l.etudiant.ine }}{% endif %}</span></td>
+            <td class="colle">{{ l.etudiant.prenom }} <b>{{ l.etudiant.nom }}</b><br><span class="matricule text-secondary">{{ l.etudiant.matricule }}{% if l.etudiant.ine %} · INE {{ l.etudiant.ine }}{% endif %}</span></td>
             <td>{{ l.inscription.promotion.nom|default:'—' }}</td>
             {% for c in l.cases %}
               <td class="note {% if c.note is None %}vide{% elif c.ok %}ok{% else %}ko{% endif %}">{% if c.note is None %}—{% else %}{{ c.note|floatformat:2 }}{% if c.session %}<sup>S</sup>{% endif %}{% endif %}</td>

@@ -44,7 +44,7 @@
         {% with n=h.note m=h.note.matiere %}
         <tr style="cursor:default">
           <td class="text-nowrap">{{ h.date|date:"d/m/Y H:i" }}{% if h.apres_deliberation %}<div><span class="pill pill-attention">Après délibération</span></div>{% endif %}</td>
-          <td style="min-width:160px"><b style="color:var(--encre);font-weight:600">{{ n.etudiant.nom }}</b> {{ n.etudiant.prenom }}<div class="matricule text-secondary">{{ n.etudiant.matricule|default:"" }}{% if h.promotion_nom %} · {{ h.promotion_nom }}{% endif %}</div></td>
+          <td style="min-width:160px">{{ n.etudiant.prenom }} <b style="color:var(--encre);font-weight:600">{{ n.etudiant.nom }}</b><div class="matricule text-secondary">{{ n.etudiant.matricule|default:"" }}{% if h.promotion_nom %} · {{ h.promotion_nom }}{% endif %}</div></td>
           <td style="white-space:normal;min-width:170px">{{ m.nom }}<div class="small text-secondary">{{ m.filiere }} · {{ m.licence.nom }} · {{ m.semestre.nom }} · {{ m.session.annee }}</div></td>
           <td class="small text-nowrap">
             {% for lib, avant, apres in h.ecarts %}<div>{{ lib }} : <span class="text-secondary">{% if avant is None %}—{% else %}{{ avant|floatformat:"-2" }}{% endif %}</span> → <strong>{% if apres is None %}—{% else %}{{ apres|floatformat:"-2" }}{% endif %}</strong></div>{% empty %}<span class="text-secondary">—</span>{% endfor %}

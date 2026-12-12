@@ -76,14 +76,14 @@ def _export(qs):
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = 'Diplomés'
-    entetes = ['Numéro', 'Format', 'Matricule', 'INE', 'Civilité', 'Nom', 'Prénoms', 'Né(e) le', 'Né(e) en', 'À', 'Nationalité',
+    entetes = ['Numéro', 'Format', 'Matricule', 'INE', 'Civilité', 'Prénoms', 'Nom', 'Né(e) le', 'Né(e) en', 'À', 'Nationalité',
                'Programme', 'Diplôme', 'Grade', 'Finalité', 'Mention', 'Moyenne', 'Année universitaire', 'Promotion',
                'Fait à', 'Délivré le', "Année d'obtention", 'État']
     ws.append(entetes)
     for c in ws[1]:
         c.font, c.fill = Font(bold=True, color='FFFFFF'), PatternFill('solid', fgColor='41627C')
     for d in qs:
-        ws.append([d.numero or '', d.get_format_display(), d.matricule, d.ine, d.civilite, d.nom, d.prenoms,
+        ws.append([d.numero or '', d.get_format_display(), d.matricule, d.ine, d.civilite, d.prenoms, d.nom,
                    d.date_naissance, d.annee_naissance, d.lieu_naissance, d.nationalite, d.programme, d.intitule, d.grade, d.finalite,
                    d.mention, d.moyenne, d.annee_universitaire, d.promotion, d.lieu_delivrance, d.date_delivrance,
                    d.annee_obtention, 'Annulé' if d.annule else 'Valide'])
@@ -98,9 +98,9 @@ def _export(qs):
 
 def _imprimer(request, f, qs):
     from .pdf_listes import imprimer_tableau
-    colonnes = [('N°', 22), ('Numéro du diplôme', 90), ('Nom et prénoms', 150), ('Matricule / INE', 95),
+    colonnes = [('N°', 22), ('Numéro du diplôme', 90), ('Prénoms et nom', 150), ('Matricule / INE', 95),
                 ('Programme', 160), ('Mention', 60), ('Obtenu en', 50)]
-    lignes = [[str(k), d.numero or '—', f"{d.nom} {d.prenoms}", d.ine or d.matricule, d.programme, d.mention,
+    lignes = [[str(k), d.numero or '—', f"{d.prenoms} {d.nom}", d.ine or d.matricule, d.programme, d.mention,
                str(d.annee_obtention or '')] for k, d in enumerate(qs, 1)]
     return imprimer_tableau(request, 'diplomes', 'REGISTRE DES DIPLÔMÉS', _texte_filtres(f), colonnes, lignes,
                             paysage=True, total=f"{len(lignes)} diplôme{'s' if len(lignes) > 1 else ''}",

@@ -22,7 +22,7 @@
       <tbody>
       {% for s in liste %}
         <tr style="cursor:default">
-          <td style="min-width:190px"><b style="color:var(--encre);font-weight:600">{{ s.etudiant.nom }}</b> {{ s.etudiant.prenom }}<div class="matricule text-secondary">{{ s.etudiant.matricule|default:"" }} · {{ s.cycle }}</div></td>
+          <td style="min-width:190px">{{ s.etudiant.prenom }} <b style="color:var(--encre);font-weight:600">{{ s.etudiant.nom }}</b><div class="matricule text-secondary">{{ s.etudiant.matricule|default:"" }} · {{ s.cycle }}</div></td>
           <td>{{ s.promotion }}</td>
           <td class="text-truncate" style="max-width:170px" title="{{ s.filiere }}">{{ s.filiere }}</td>
           <td>{{ s.session.annee }}</td>

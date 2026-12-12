@@ -171,7 +171,7 @@
             <tr style="cursor:default">
               <td class="fw-semibold">{{ rel.num_ref }}</td>
               <td>{{ rel.date_delivrance|date:"d/m/Y" }}</td>
-              <td><a href="?etudiant={{ rel.etudiant_id }}" style="color:var(--encre);font-weight:600">{{ rel.etudiant.nom }}</a> {{ rel.etudiant.prenom }}<div class="matricule text-secondary">{{ rel.etudiant.matricule|default:"" }}</div></td>
+              <td><a href="?etudiant={{ rel.etudiant_id }}" style="color:var(--encre);font-weight:600">{{ rel.etudiant.prenom }} {{ rel.etudiant.nom }}</a><div class="matricule text-secondary">{{ rel.etudiant.matricule|default:"" }}</div></td>
               <td style="white-space:normal">{{ rel.get_type_display }}<div class="small text-secondary">{% if rel.type == 'E' %}{{ rel.filiere }}{% else %}{{ rel.session }} · {% if rel.semestre %}{{ rel.semestre.nom }}{% else %}{{ rel.licence }}{% endif %}{% endif %}</div></td>
               <td class="text-end text-nowrap">
                 <a class="btn btn-sm btn-primary" target="_blank" href="{% url 'releve_pdf' rel.pk %}" title="Imprimer"><i class="bi bi-printer"></i></a>

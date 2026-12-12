@@ -111,7 +111,7 @@
             <label class="form-label small text-secondary mb-1" for="e-enseignant">Enseignant</label>
             <select id="e-enseignant" name="enseignant" class="form-select" data-cascade>
               <option value="">Choisir…</option>
-              {% for e in sel.enseignants %}<option value="{{ e.pk }}" {% if sel.enseignant.pk == e.pk %}selected{% endif %}>{{ e.nom }} {{ e.prenom }} · {{ e.departement.nom }}</option>{% endfor %}
+              {% for e in sel.enseignants %}<option value="{{ e.pk }}" {% if sel.enseignant.pk == e.pk %}selected{% endif %}>{{ e.prenom }} {{ e.nom }} · {{ e.departement.nom }}</option>{% endfor %}
             </select>
           {% else %}
             <label class="form-label small text-secondary mb-1" for="e-salle">Salle</label>
@@ -136,7 +136,7 @@
         <tbody>
         {% for r in heures %}
           <tr style="cursor:default">
-            <td style="min-width:200px"><b style="color:var(--encre)">{{ r.enseignant.nom }} {{ r.enseignant.prenom }}</b>{% if r.enseignant.civilite %} <span class="small text-secondary">· {{ r.enseignant.civilite }}</span>{% endif %}
+            <td style="min-width:200px"><b style="color:var(--encre)">{{ r.enseignant.prenom }} {{ r.enseignant.nom }}</b>{% if r.enseignant.civilite %} <span class="small text-secondary">· {{ r.enseignant.civilite }}</span>{% endif %}
               <div class="small text-secondary">{{ r.enseignant.departement.nom }} · {{ r.enseignant.get_statut_display }}</div></td>
             <td style="white-space:normal">
               {% for l in r.lignes %}<div class="small"><strong>{{ l.matiere }}</strong> <span class="pill">{{ l.type }}</span> <span class="text-secondary">{{ l.classe }}</span> · {{ l.heures_txt }}</div>{% endfor %}

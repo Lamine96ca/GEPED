@@ -41,7 +41,7 @@
                 <tbody>
                 {% for s in membres %}
                   <tr style="cursor:default">
-                    <td><a href="{% url 'soutenance_modifier' s.pk %}?suivant={{ request.get_full_path|urlencode }}" class="fw-semibold">{{ s.etudiant.nom }} {{ s.etudiant.prenom }}</a><div class="matricule text-secondary">{{ s.etudiant.matricule }}</div></td>
+                    <td><a href="{% url 'soutenance_modifier' s.pk %}?suivant={{ request.get_full_path|urlencode }}" class="fw-semibold">{{ s.etudiant.prenom }} {{ s.etudiant.nom }}</a><div class="matricule text-secondary">{{ s.etudiant.matricule }}</div></td>
                     <td class="text-end text-nowrap">{% if s.verrouillee %}<i class="bi bi-lock-fill text-secondary" title="Note verrouillée"></i> {% endif %}<span class="finale {% if s.note_finale is not None %}{% if s.validee %}ok{% else %}ko{% endif %}{% endif %}">{% if s.note_finale is not None %}{{ s.note_finale|floatformat:"-2" }}{% else %}—{% endif %}</span></td>
                     <td>{{ s.mention|default:"—" }}{% if s.par_session %} <span class="pill pill-accent">Session</span>{% endif %}</td>
                     <td class="text-end">{% if s.resultat and s.resultat.moyenne_generale is not None %}{{ s.resultat.moyenne_generale|floatformat:"-2" }}{% else %}—{% endif %}</td>

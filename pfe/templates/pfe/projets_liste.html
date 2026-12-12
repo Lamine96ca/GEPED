@@ -21,7 +21,7 @@
           <td style="white-space:normal;min-width:220px;max-width:320px">{% if profil.gere_matieres %}<a href="{% url 'projet_modifier' p.pk %}" class="fw-semibold">{{ p.intitule }}</a>{% else %}<span class="fw-semibold">{{ p.intitule }}</span>{% endif %}
             {% if p.theme %}<div class="small text-secondary">{{ p.theme|truncatechars:120 }}</div>{% endif %}</td>
           <td style="white-space:normal;min-width:200px">
-            <div class="membres-projet">{% for s in p.membres.all %}<span class="pill" title="{{ s.etudiant.matricule }}">{{ s.etudiant.nom }} {{ s.etudiant.prenom|truncatechars:14 }}{% if s.note_finale is not None %} · <strong>{{ s.note_finale|floatformat:"-2" }}</strong>{% endif %}</span>{% empty %}<span class="text-secondary small">Aucun membre</span>{% endfor %}</div>
+            <div class="membres-projet">{% for s in p.membres.all %}<span class="pill" title="{{ s.etudiant.matricule }}">{{ s.etudiant.prenom|truncatechars:14 }} {{ s.etudiant.nom }}{% if s.note_finale is not None %} · <strong>{{ s.note_finale|floatformat:"-2" }}</strong>{% endif %}</span>{% empty %}<span class="text-secondary small">Aucun membre</span>{% endfor %}</div>
           </td>
           <td class="text-truncate" style="max-width:160px" title="{{ p.encadreur }}">{{ p.encadreur|default:"—" }}</td>
           <td class="text-truncate" style="max-width:200px" title="{{ p.filiere }}">{{ p.filiere }}<div class="small text-secondary">{{ p.promotion }}</div></td>

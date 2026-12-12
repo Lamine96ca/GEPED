@@ -65,7 +65,7 @@
       <tbody>
       {% for d in page %}
         <tr style="cursor:default">
-          <td><a href="{% url 'diplome_fiche' d.pk %}" style="color:var(--encre);font-weight:600">{{ d.nom }}</a> {{ d.prenoms }}{% if d.annule %} <span class="pill pill-danger">Annulé</span>{% endif %}</td>
+          <td><a href="{% url 'diplome_fiche' d.pk %}" style="color:var(--encre);font-weight:600">{{ d.prenoms }} {{ d.nom }}</a>{% if d.annule %} <span class="pill pill-danger">Annulé</span>{% endif %}</td>
           <td class="small">{% if d.ine %}{{ d.ine }}{% else %}{{ d.matricule }}{% endif %}<div class="text-secondary">{{ d.get_format_display }}</div></td>
           <td class="text-nowrap">{{ d.numero|default:"—" }}</td>
           <td style="white-space:normal;max-width:260px">{{ d.programme|default:"—" }}<div class="small text-secondary">{{ d.intitule|default:d.grade }}</div></td>

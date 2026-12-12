@@ -32,7 +32,7 @@
       <tbody>
       {% for c in page %}
         <tr style="cursor:default">
-          <td><a href="{% url 'etudiant_fiche' c.inscription_id %}#conge" style="color:var(--encre);font-weight:600">{{ c.inscription.etudiant.nom }}</a> {{ c.inscription.etudiant.prenom }}
+          <td><a href="{% url 'etudiant_fiche' c.inscription_id %}#conge" style="color:var(--encre);font-weight:600">{{ c.inscription.etudiant.prenom }} {{ c.inscription.etudiant.nom }}</a>
             <div class="matricule text-secondary">{{ c.inscription.etudiant.matricule|default:"" }}</div></td>
           <td style="white-space:normal">{{ c.inscription.session }} · {{ c.inscription.licence }}<div class="small text-secondary">{{ c.inscription.filiere|default:"Sans programme" }}</div></td>
           <td class="text-nowrap">{{ c.date_debut|date:"d/m/Y" }}{% if c.date_fin %} → {{ c.date_fin|date:"d/m/Y" }}{% endif %}</td>

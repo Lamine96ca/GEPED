@@ -154,7 +154,7 @@ def _export_soutenances(qs):
     from openpyxl.styles import Font, PatternFill
     wb = openpyxl.Workbook(write_only=True)
     ws = wb.create_sheet('Soutenances')
-    entetes = ['Matricule', 'Nom', 'Prénom', 'Programme', 'Cycle', 'Session', 'Promotion', 'Projet', 'Thème',
+    entetes = ['Matricule', 'Prénom', 'Nom', 'Programme', 'Cycle', 'Session', 'Promotion', 'Projet', 'Thème',
                'Encadreur', 'Chef de département', 'Maître de stage', 'Entreprise', 'Président du jury',
                'Examinateur', 'Rapporteur', 'Date', 'Heure', 'Salle', 'Statut du projet', 'Note', 'Note de session',
                'Note retenue', 'Mention', 'Validée en session', 'Note verrouillée']
@@ -169,7 +169,7 @@ def _export_soutenances(qs):
         projet = [p.intitule, p.theme, p.encadreur, p.chef_departement, p.maitre_stage, p.entreprise,
                   p.president_jury, p.examinateur, p.rapporteur, p.date, p.heure, p.salle,
                   p.get_statut_display()] if p else [''] * 13
-        ws.append([e.matricule, e.nom, e.prenom, str(s.filiere), s.cycle, s.session.annee, str(s.promotion),
+        ws.append([e.matricule, e.prenom, e.nom, str(s.filiere), s.cycle, s.session.annee, str(s.promotion),
                    *projet, s.note, s.note_session, s.note_finale, s.mention, 'oui' if s.par_session else 'non',
                    'oui' if s.verrouillee else 'non'])
     flux = io.BytesIO()

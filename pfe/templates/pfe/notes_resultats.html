@@ -126,7 +126,7 @@
           {% for r in resultats %}
             <tr style="cursor:default">
               <td class="fw-semibold">{{ r.rang|default:"—" }}</td>
-              <td><b style="color:var(--encre);font-weight:600">{{ r.etudiant.nom }}</b> {{ r.etudiant.prenom }}<div class="matricule text-secondary">{{ r.etudiant.matricule|default:"" }}</div></td>
+              <td>{{ r.etudiant.prenom }} <b style="color:var(--encre);font-weight:600">{{ r.etudiant.nom }}</b><div class="matricule text-secondary">{{ r.etudiant.matricule|default:"" }}</div></td>
               <td>{{ r.promotion_nom|default:"—" }}</td>
               <td class="text-end"><span class="resultat-moy {% if r.moyenne is not None %}{% if r.moyenne >= 5 %}ok{% else %}ko{% endif %}{% endif %}">{% if r.moyenne is not None %}{{ r.moyenne|floatformat:"-2" }}{% else %}—{% endif %}</span></td>
               <td class="text-end">{{ r.credits_valides }} / {{ r.credits_total }}</td>

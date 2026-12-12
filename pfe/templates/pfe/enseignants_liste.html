@@ -49,7 +49,7 @@
       {% for e in page %}
         <tr style="cursor:default">
           <td style="min-width:190px">
-            {% if profil.gere_enseignants %}<a href="{% url 'enseignant_modifier' e.pk %}" style="color:var(--encre);font-weight:600">{{ e.nom }} {{ e.prenom }}</a>{% else %}<b style="color:var(--encre);font-weight:600">{{ e.nom }} {{ e.prenom }}</b>{% endif %}
+            {% if profil.gere_enseignants %}<a href="{% url 'enseignant_modifier' e.pk %}" style="color:var(--encre);font-weight:600">{{ e.prenom }} {{ e.nom }}</a>{% else %}<b style="color:var(--encre);font-weight:600">{{ e.prenom }} {{ e.nom }}</b>{% endif %}
             {% if e.civilite %}<span class="small text-secondary">· {{ e.civilite }}</span>{% endif %}
             {% if e.personnel %}<div><span class="pill pill-accent" title="Même compte que sa fiche du personnel">Aussi : {{ e.personnel.fonc|truncatechars:34 }}</span></div>{% endif %}
             {% if not e.actif %}<div><span class="pill pill-attention">Désactivé</span></div>{% endif %}
