@@ -90,6 +90,8 @@ def _export(qs):
     for col in ws.columns:
         ws.column_dimensions[col[0].column_letter].width = 16
     flux = io.BytesIO()
+    from .tableur import proteger_classeur
+    proteger_classeur(wb)
     wb.save(flux)
     r = HttpResponse(flux.getvalue(), content_type=XLSX)
     r['Content-Disposition'] = 'attachment; filename="diplomes_geped.xlsx"'

@@ -44,7 +44,12 @@ def _minutes():
 def email_utilisable(user):
     """Adresse à laquelle envoyer le code, ou '' (vide, ou fictive en .local). En développement, une adresse
     .local est acceptée : le code est écrit dans emails_dev/ (ou MailHog), rien ne part."""
-    email = (user.email or '').strip()
+    return adresse_utilisable(user.email)
+
+
+def adresse_utilisable(email):
+    """L'adresse si un code peut y être envoyé, sinon '' (vide, ou fictive en .local hors développement)."""
+    email = (email or '').strip()
     if not email or '@' not in email or (email.lower().endswith('.local') and not settings.DEBUG):
         return ''
     return email
@@ -94,26 +99,17 @@ class Connexion(LoginView):
     redirect_authenticated_user = True
     erreur_envoi = False
     sans_email = False
-    presentation_terminee = False
-    compte_bloque = False
 
     def get_context_data(self, **kwargs):
         return {**super().get_context_data(**kwargs), 'erreur_envoi': self.erreur_envoi, 'sans_email': self.sans_email,
-                'presentation_terminee': self.presentation_terminee,
-                'compte_bloque': self.compte_bloque}
+}
 
     def form_valid(self, form):
         user = form.get_user()
-        personnel = getattr(user, 'profil_personnel', None)
-        if personnel is not None and personnel.presentation and personnel.presentation_expiree:
-            user.is_active = False                              # compte de présentation : l'heure est passée
-            user.save(update_fields=['is_active'])
-            form.add_error(None, "Ce compte de présentation est fermé (une heure après sa première connexion).")
-            self.presentation_terminee = True
-            return self.form_invalid(form)
         etudiant = getattr(user, 'profil_etudiant', None)
         if etudiant is not None and etudiant.compte_bloque:
-            self.compte_bloque = True
+            # Compte étudiant bloqué : même réponse qu'un mauvais mot de passe (rien ne dit que celui-ci est bon)
+            form.add_error(None, form.get_invalid_login_error())
             return self.form_invalid(form)
         seulement_etudiant = (etudiant is not None and not hasattr(user, 'profil_personnel')
                               and not hasattr(user, 'profil_enseignant'))

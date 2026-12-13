@@ -29,8 +29,10 @@ from .import_matieres import OBLIGATOIRES as OBLIGATOIRES_MATIERES, importer_mat
 from .importer import OBLIGATOIRES, importer_etudiants, modele_import_xlsx
 from .models import (Attestation, Etudiant, Inscription, Licence, Promotion, Promotion_Licence_Session, Semestre,
                      Service, Session)
+from .tableur import ligne_csv, ligne_sure
+from .redirections import adresse_interne
 from .photos import compresser, enregistrer_photo, retirer_photo, url_photo
-from .roles import (acces_requis, etudiants_lecture_requise, matieres_lecture_requise, attestations_requise, attestations_visibles, etudiants_geres, etudiants_requise,
+from .roles import (acces_requis, export_etudiants_requis, etudiants_lecture_requise, matieres_lecture_requise, attestations_requise, attestations_visibles, etudiants_geres, etudiants_requise,
                     gestion_matieres_requise, get_profil, inscriptions_gerees, inscriptions_visibles, matieres_visibles,
                     programmes_du_profil, scolarite_requise)
 
@@ -177,7 +179,7 @@ def valider_preinscriptions(request):
     else:
         messages.info(request, "Aucun préinscrit à inscrire.")
     suivant = request.POST.get('suivant', '')
-    if suivant.startswith('/') and not suivant.startswith('//'):
+    if adresse_interne(request, suivant):
         return redirect(suivant)
     return redirect('preinscriptions_liste')
 
@@ -234,6 +236,7 @@ class _Echo:
 
 @login_required
 @acces_requis
+@export_etudiants_requis
 def etudiants_export(request):
     profil = get_profil(request)
     qs, session_id = liste.filtrer(profil, request.GET)
@@ -267,7 +270,7 @@ def etudiants_export(request):
             yield '﻿'                       # BOM : accents corrects dans Excel
             yield ecrivain.writerow(entetes)
             for ligne in lignes:
-                yield ecrivain.writerow(ligne)
+                yield ecrivain.writerow(ligne_csv(ligne))
 
         reponse = StreamingHttpResponse(flux(), content_type='text/csv; charset=utf-8')
         reponse['Content-Disposition'] = f'attachment; filename="{nom_fichier}.csv"'
@@ -288,7 +291,7 @@ def etudiants_export(request):
         ligne_entete.append(cell)
     ws.append(ligne_entete)
     for ligne in lignes:
-        ws.append(ligne)
+        ws.append(ligne_sure(ligne))
     sortie = io.BytesIO()
     wb.save(sortie)
     reponse = HttpResponse(sortie.getvalue(),
@@ -353,7 +356,7 @@ def _exclusions_fiche(profil, inscription):
 
 def _retour_fiche(request, etudiant):
     suivant = request.POST.get('suivant', '')
-    if suivant.startswith('/') and not suivant.startswith('//'):
+    if adresse_interne(request, suivant):
         return redirect(suivant)
     insc = etudiant.etudiant_inscription.order_by('-session__annee').first()
     return redirect('etudiant_fiche', pk=insc.pk) if insc else redirect('etudiants_liste')
@@ -912,7 +915,7 @@ def _utilisations(matiere):
 def matiere_supprimer(request, pk):
     matiere = get_object_or_404(matieres_visibles(get_profil(request)), pk=pk)
     retour = request.POST.get('suivant') or reverse('matieres_liste')
-    if not retour.startswith('/') or retour.startswith('//'):
+    if not adresse_interne(request, retour):
         retour = reverse('matieres_liste')
     utilisations = _utilisations(matiere)
     if utilisations:
@@ -961,17 +964,104 @@ def matieres_modele(request):
 
 # ------------------------------------------------------------------ mon compte
 
+CLE_CHANGEMENT_EMAIL = 'changement_email'
+ESSAIS_CODE_EMAIL = 5
+MINUTES_CODE_EMAIL = 10
+
+
+def _envoyer_code_email(request, ancienne, nouvelle):
+    """Code à 6 chiffres envoyé à l'ANCIENNE adresse pour confirmer la nouvelle ; empreinte gardée en session."""
+    import secrets
+    import time
+    from django.core.mail import EmailMultiAlternatives
+    from django.template.loader import render_to_string
+    from .views_connexion import _empreinte
+    code = f'{secrets.randbelow(10 ** 6):06d}'
+    sel = secrets.token_hex(8)
+    contexte = {'user': request.user, 'code': code, 'minutes': MINUTES_CODE_EMAIL, 'nouvelle': nouvelle,
+                'protocol': request.scheme, 'domain': request.get_host()}
+    message = EmailMultiAlternatives(f"GePed : code pour changer votre adresse e-mail {code}",
+                                     render_to_string('pfe/emails/code_changement_email.txt', contexte), to=[ancienne])
+    message.attach_alternative(render_to_string('pfe/emails/code_changement_email.html', contexte), 'text/html')
+    message.send()
+    request.session[CLE_CHANGEMENT_EMAIL] = {
+        'email': nouvelle, 'ancienne': ancienne, 'empreinte': _empreinte(code, request.user.pk, sel), 'sel': sel,
+        'expire': time.time() + 60 * MINUTES_CODE_EMAIL, 'essais': 0}
+
+
+def _confirmer_email(request):
+    """Saisie du code reçu à l'ancienne adresse : la nouvelle adresse est enregistrée s'il est bon."""
+    import hmac
+    import time
+    from .forms import appliquer_email, erreur_email
+    from .views_connexion import _empreinte
+    attente = request.session.get(CLE_CHANGEMENT_EMAIL)
+    if not attente:
+        messages.error(request, "Aucun changement d'adresse en attente.")
+        return
+    if time.time() > attente['expire']:
+        request.session.pop(CLE_CHANGEMENT_EMAIL, None)
+        messages.error(request, "Le code a expiré : recommencez le changement d'adresse.")
+        return
+    attente['essais'] += 1
+    request.session[CLE_CHANGEMENT_EMAIL] = attente
+    saisi = ''.join(c for c in request.POST.get('code', '') if c.isdigit())
+    if len(saisi) == 6 and hmac.compare_digest(_empreinte(saisi, request.user.pk, attente['sel']),
+                                               attente['empreinte']):
+        request.session.pop(CLE_CHANGEMENT_EMAIL, None)
+        erreur = erreur_email(request.user, attente['email'])      # prise entre-temps par un autre compte ?
+        if erreur:
+            messages.error(request, erreur)
+            return
+        appliquer_email(request.user, attente['email'])
+        messages.success(request, f"Votre adresse e-mail est maintenant {attente['email']}.")
+        return
+    if attente['essais'] >= ESSAIS_CODE_EMAIL:
+        request.session.pop(CLE_CHANGEMENT_EMAIL, None)
+        messages.error(request, "Trop d'essais avec un code incorrect : recommencez le changement d'adresse.")
+        return
+    reste = ESSAIS_CODE_EMAIL - attente['essais']
+    messages.error(request, f"Code incorrect. Il vous reste {reste} essai{'s' if reste > 1 else ''}.")
+
+
 @login_required
 def mon_compte(request):
-    """Chaque utilisateur modifie uniquement son e-mail, son téléphone et son mot de passe."""
+    """
+    Chaque utilisateur modifie uniquement son e-mail, son téléphone et son mot de passe. Nouvelle adresse e-mail :
+    mot de passe actuel obligatoire, puis code envoyé à l'ancienne adresse (s'il y en a une utilisable).
+    """
+    from .views_connexion import adresse_utilisable, masquer
     form_coord = CoordonneesForm(user=request.user)
     form_mdp = MotDePasseForm(request.user)
 
+    if request.method == 'POST' and 'confirmer_email' in request.POST:
+        _confirmer_email(request)
+        return redirect('mon_compte')
+    if request.method == 'POST' and 'annuler_email' in request.POST:
+        request.session.pop(CLE_CHANGEMENT_EMAIL, None)
+        messages.info(request, "Changement d'adresse e-mail annulé.")
+        return redirect('mon_compte')
     if request.method == 'POST' and 'coordonnees' in request.POST:
         form_coord = CoordonneesForm(request.POST, user=request.user)
         if form_coord.is_valid():
-            form_coord.save()
-            messages.success(request, "Vos coordonnées ont été mises à jour.")
+            change = form_coord.email_change
+            ancienne = adresse_utilisable(form_coord.email_actuel) if change else ''
+            form_coord.save(avec_email=change and not ancienne)
+            if not change:
+                request.session.pop(CLE_CHANGEMENT_EMAIL, None)
+                messages.success(request, "Vos coordonnées ont été mises à jour.")
+            elif not ancienne:
+                # Aucune ancienne adresse où envoyer un code : le mot de passe, vérifié, suffit
+                messages.success(request, "Vos coordonnées ont été mises à jour.")
+            else:
+                try:
+                    _envoyer_code_email(request, ancienne, form_coord.cleaned_data['email'])
+                except Exception:
+                    messages.error(request, "Le code n'a pas pu être envoyé à votre adresse actuelle : l'adresse "
+                                            "n'est pas changée. Réessayez dans un instant.")
+                else:
+                    messages.info(request, f"Un code a été envoyé à votre adresse actuelle ({masquer(ancienne)}) : "
+                                           f"saisissez-le pour enregistrer la nouvelle adresse.")
             return redirect('mon_compte')
     elif request.method == 'POST' and 'mot_de_passe' in request.POST:
         form_mdp = MotDePasseForm(request.user, request.POST)
@@ -987,7 +1077,20 @@ def mon_compte(request):
         'personnel': form_coord.personnel,
         'actif': 'compte',
         'fiche_photo': _fiche_du_compte(request.user) is not None,
+        'email_en_attente': _email_en_attente(request, masquer),
     })
+
+
+def _email_en_attente(request, masquer):
+    """Changement d'adresse qui attend le code : {'email', 'ancienne_masquee'} ou None (expiré : oublié)."""
+    import time
+    attente = request.session.get(CLE_CHANGEMENT_EMAIL)
+    if not attente:
+        return None
+    if time.time() > attente['expire']:
+        request.session.pop(CLE_CHANGEMENT_EMAIL, None)
+        return None
+    return {'email': attente['email'], 'ancienne_masquee': masquer(attente['ancienne'])}
 
 
 # ------------------------------------------------------------------ attestations

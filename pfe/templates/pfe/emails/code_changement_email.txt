@@ -1,0 +1,13 @@
+Bonjour {{ user.get_full_name|default:user.username }},
+
+Une demande de changement de l'adresse e-mail de votre compte GePed a été faite.
+Nouvelle adresse demandée : {{ nouvelle }}
+
+Code de confirmation : {{ code }}
+
+Saisissez-le dans « Mon compte ». Il est valable {{ minutes }} minutes et ne sert qu'une fois.
+
+Si vous n'êtes pas à l'origine de cette demande, ne communiquez ce code à personne et changez votre mot de passe :
+quelqu'un utilise peut-être votre compte.
+
+GePed · Institut Supérieur de Technologie de Mamou

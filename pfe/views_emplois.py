@@ -425,6 +425,8 @@ def _classeur(feuilles):
     if not wb.sheetnames:
         wb.create_sheet('Emploi du temps').append(['Aucun cours placé.'])
     flux = io.BytesIO()
+    from .tableur import proteger_classeur
+    proteger_classeur(wb)
     wb.save(flux)
     reponse = HttpResponse(flux.getvalue(), content_type=XLSX)
     reponse['Content-Disposition'] = 'attachment; filename="emploi_du_temps.xlsx"'
@@ -652,6 +654,8 @@ def _export_heures(sel, lignes, fmt):
         ws.column_dimensions[openpyxl.utils.get_column_letter(k + 1)].width = w
     ws.freeze_panes = 'A3'
     flux = io.BytesIO()
+    from .tableur import proteger_classeur
+    proteger_classeur(wb)
     wb.save(flux)
     reponse = HttpResponse(flux.getvalue(), content_type=XLSX)
     reponse['Content-Disposition'] = 'attachment; filename="heures_enseignants.xlsx"'

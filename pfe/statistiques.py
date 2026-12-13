@@ -334,5 +334,7 @@ def classeur(s, filtres_texte):
             [[l.libelle, l.h, l.f, l.total, l.extra['notees'], l.extra['validees'], l.extra['taux'], l.extra['moyenne']]
              for l in so['lignes'] + [so['total']]])
     flux = io.BytesIO()
+    from .tableur import proteger_classeur
+    proteger_classeur(wb)
     wb.save(flux)
     return flux.getvalue()

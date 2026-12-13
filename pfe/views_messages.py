@@ -42,7 +42,7 @@ def nom_de(user):
 
 def collegues(utilisateur):
     """Fiches du personnel joignables (comptes actifs, hors comptes de présentation), sauf soi-même."""
-    return (Personnel.objects.filter(utilisateur__is_active=True, presentation=False)
+    return (Personnel.objects.filter(utilisateur__is_active=True)
             .exclude(utilisateur=utilisateur).select_related('utilisateur').prefetch_related('service')
             .order_by('nom', 'prenom'))
 

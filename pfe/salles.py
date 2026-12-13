@@ -157,6 +157,8 @@ def modele_salles_xlsx():
         ws.column_dimensions[col].width = largeur
     ws.freeze_panes = 'A2'
     flux = io.BytesIO()
+    from .tableur import proteger_classeur
+    proteger_classeur(wb)
     wb.save(flux)
     return flux.getvalue()
 
@@ -180,13 +182,16 @@ def export_xlsx(salles):
     for col, largeur in zip('ABCDEF', (24, 22, 20, 11, 36, 12)):
         ws.column_dimensions[col].width = largeur
     flux = io.BytesIO()
+    from .tableur import proteger_classeur
+    proteger_classeur(wb)
     wb.save(flux)
     return flux.getvalue()
 
 
 def export_csv(salles):
+    from .tableur import ligne_csv
     flux = io.StringIO()
     w = csv.writer(flux, delimiter=';')
     w.writerow(EN_TETES)
-    w.writerows(_rangs(salles))
+    w.writerows(ligne_csv(r) for r in _rangs(salles))
     return ('﻿' + flux.getvalue()).encode('utf-8')          # BOM : Excel lit bien les accents

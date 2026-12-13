@@ -14,6 +14,7 @@ from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from .redirections import adresse_interne
 from . import conges
 from .models import CongeAcademique, Session
 from .roles import conges_requis, etudiants_requise, get_profil, inscriptions_gerees, lecture_conges_requise
@@ -40,7 +41,7 @@ def _conges_visibles(request):
 
 def _retour(request, conge_ou_inscription_pk):
     suivant = request.POST.get('suivant', '')
-    if suivant.startswith('/') and not suivant.startswith('//'):
+    if adresse_interne(request, suivant):
         return redirect(suivant)
     return redirect('etudiant_fiche', pk=conge_ou_inscription_pk)
 

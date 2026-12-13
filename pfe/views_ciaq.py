@@ -23,6 +23,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
+from .redirections import adresse_interne
 from . import emplois, heures, plans_cours
 from .forms import BootstrapMixin
 from .models import (DatesSemestre, Enseignant, Matiere, ParametresHeures, PlanCours, ReajustementSeance, SeanceCours,
@@ -394,7 +395,7 @@ def cours_dispenses(request):
                               pk=_entier(request.POST.get('cours')))
         if s.statut in (SeanceCours.ATTENTE, SeanceCours.ATTENTE_DELEGUE_REAJ):
             _relancer(request, s)
-        return redirect(request.POST.get('suivant') or reverse('cours_dispenses'))
+        return redirect(adresse_interne(request, request.POST.get('suivant')) or reverse('cours_dispenses'))
     f, qs = _filtrer_cours(request, session) if session else ({'etat': '', 'q': '', 'programme': None},
                                                               SeanceCours.objects.none())
     from django.core.paginator import Paginator

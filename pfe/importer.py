@@ -623,5 +623,7 @@ def modele_import_xlsx():
     for col in ws.columns:
         ws.column_dimensions[col[0].column_letter].width = max(14, len(str(col[0].value)) + 4)
     flux = io.BytesIO()
+    from .tableur import proteger_classeur
+    proteger_classeur(wb)
     wb.save(flux)
     return flux.getvalue()

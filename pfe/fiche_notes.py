@@ -20,6 +20,8 @@ import re
 import zlib
 from decimal import Decimal, ROUND_HALF_UP
 
+from .tableur import texte_sur
+
 MARQUEUR = 'Clé GePed'            # en-tête de la colonne cachée (normalisé : « cle_geped »)
 COLONNE_MARQUEUR = 'cle_geped'
 DIVISEUR = 999983
@@ -114,10 +116,10 @@ def fiche_notes_xlsx(matiere, inscriptions):
         ws.merge_cells(start_row=k, start_column=1, end_row=k, end_column=2)
         ws.cell(row=k, column=1, value=f'{l1} :').font = gras
         ws.merge_cells(start_row=k, start_column=3, end_row=k, end_column=6)
-        ws.cell(row=k, column=3, value=v1)
+        ws.cell(row=k, column=3, value=texte_sur(v1))
         ws.cell(row=k, column=7, value=f'{l2} :').font = gras
         ws.merge_cells(start_row=k, start_column=8, end_row=k, end_column=11)
-        ws.cell(row=k, column=8, value=v2).alignment = Alignment(horizontal='left')
+        ws.cell(row=k, column=8, value=texte_sur(v2)).alignment = Alignment(horizontal='left')
     if r.get('calcul') == 'cc_ct':
         regle = (f"{r.get('nom', 'Arrêté 877')} : moyenne = CC 40 % + CT 60 % (le TP fait partie du CC) ; "
                  f"rattrapage retenu plafonné à {r.get('plafond_rattrapage') or 5}. Moyenne : seulement si vous la donnez "
@@ -145,7 +147,7 @@ def fiche_notes_xlsx(matiere, inscriptions):
         ligne = premiere + k
         e = insc.etudiant
         for j, v in enumerate([k + 1, e.matricule, e.prenom, e.nom, matiere.nom, matiere.session.annee], start=1):
-            c = ws.cell(row=ligne, column=j, value=v)
+            c = ws.cell(row=ligne, column=j, value=texte_sur(v))
             c.border = cadre
         for j in range(7, 12):                                   # notes (G à K) : seules cases modifiables
             c = ws.cell(row=ligne, column=j)

@@ -249,6 +249,8 @@ def modele_xlsx():
         ws.column_dimensions[col[0].column_letter].width = max(14, max(len(str(c.value or '')) for c in col) + 2)
     ws.freeze_panes = 'A2'
     flux = io.BytesIO()
+    from .tableur import proteger_classeur
+    proteger_classeur(wb)
     wb.save(flux)
     return flux.getvalue()
 

@@ -152,6 +152,7 @@ def _export_soutenances(qs):
     import openpyxl
     from openpyxl.cell import WriteOnlyCell
     from openpyxl.styles import Font, PatternFill
+    from .tableur import ligne_sure
     wb = openpyxl.Workbook(write_only=True)
     ws = wb.create_sheet('Soutenances')
     entetes = ['Matricule', 'Prénom', 'Nom', 'Programme', 'Cycle', 'Session', 'Promotion', 'Projet', 'Thème',
@@ -169,9 +170,9 @@ def _export_soutenances(qs):
         projet = [p.intitule, p.theme, p.encadreur, p.chef_departement, p.maitre_stage, p.entreprise,
                   p.president_jury, p.examinateur, p.rapporteur, p.date, p.heure, p.salle,
                   p.get_statut_display()] if p else [''] * 13
-        ws.append([e.matricule, e.prenom, e.nom, str(s.filiere), s.cycle, s.session.annee, str(s.promotion),
+        ws.append(ligne_sure([e.matricule, e.prenom, e.nom, str(s.filiere), s.cycle, s.session.annee, str(s.promotion),
                    *projet, s.note, s.note_session, s.note_finale, s.mention, 'oui' if s.par_session else 'non',
-                   'oui' if s.verrouillee else 'non'])
+                   'oui' if s.verrouillee else 'non']))
     flux = io.BytesIO()
     wb.save(flux)
     reponse = HttpResponse(flux.getvalue(), content_type=XLSX)

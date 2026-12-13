@@ -88,16 +88,9 @@ class Profil:
         return bool(self.personnel and self.personnel.chef)
 
     @property
-    def est_presentation(self):
-        """Compte de présentation : voit tout comme le chef de la scolarité, imprime, ne modifie rien, et n'est
-        utilisable qu'une heure après sa première connexion (voir Personnel.presentation, pfe/lecture_seule.py)."""
-        return bool(self.personnel and self.personnel.presentation) and not self.superuser
-
-    @property
     def est_chef_scolarite(self):
-        """Super utilisateur, ou chef rattaché au Service Scolarité (le compte de présentation voit comme lui)."""
-        return self.superuser or ((self.est_chef or self.est_presentation)
-                                  and any(est_service_scolarite(s) for s in self.tous_services))
+        """Super utilisateur, ou chef rattaché au Service Scolarité."""
+        return self.superuser or (self.est_chef and any(est_service_scolarite(s) for s in self.tous_services))
 
     @property
     def departements_diriges(self):
@@ -171,6 +164,12 @@ class Profil:
         return self.role in ROLES_PERIMETRE
 
     @property
+    def exporte_etudiants(self):
+        """Export et impression des listes d'étudiants : la scolarité, la Direction (Générale, des Études), les
+        départements et les programmes (leur périmètre) ; pas les autres services ni la CIAQ."""
+        return self.superuser or self.est_scolarite or self.a_perimetre or (self.est_direction and not self.ciaq_seule)
+
+    @property
     def masters_diriges(self):
         """Programmes de Master dont le profil est chef (directeur du Master) : il gère leurs attestations."""
         if not self.est_chef:
@@ -197,8 +196,6 @@ class Profil:
 
     @property
     def libelle(self):
-        if self.est_presentation:
-            return 'Présentation (consultation)'
         if self.lecture_seule:                      # « Service » ne dit rien : on nomme la direction
             return 'Direction Générale' if self.est_dg and not self.est_dge else 'Direction Générale des Études'
         return LIBELLES[self.role]
@@ -242,8 +239,8 @@ class Profil:
     @property
     def utilise_messagerie(self):
         """Messagerie entre collègues : le personnel (fiche Personnel) et le super utilisateur ; ni les étudiants, ni
-        les enseignants sans fiche de personnel, ni le compte de présentation."""
-        return (self.personnel is not None and not self.est_presentation) or self.superuser
+        les enseignants sans fiche de personnel."""
+        return self.personnel is not None or self.superuser
 
     @property
     def a_acces(self):
@@ -583,6 +580,8 @@ enseignants_lecture_requise = _exige('voit_enseignants', "Enseignants : réserv�
 enseignants_gestion_requise = _exige('gere_enseignants', "Gestion des enseignants : réservée aux chefs de "
                                                          "département, aux directeurs de programme et à "
                                                          "l'administrateur.")
+export_etudiants_requis = _exige('exporte_etudiants', "Export des listes d'étudiants : réservé à la scolarité, à la "
+                                                        "Direction, aux départements et aux programmes.")
 etudiants_lecture_requise = _exige('voit_etudiants', "Étudiants : réservé à la scolarité, aux départements, aux "
                                                          "programmes et à la Direction.")
 heures_lecture_requise = _exige('voit_heures', "Heures des enseignants : réservé à la CIAQ et à la Direction.")

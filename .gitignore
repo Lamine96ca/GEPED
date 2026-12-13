@@ -54,3 +54,9 @@ desktop.ini
 
 # Supports de formation (captures avec des données réelles d'étudiants)
 formation/
+
+# Documents de travail à la racine (listes réelles d'étudiants, arrêtés, guides à déposer, notes) : jamais dans Git
+/A FAIRE.txt
+/IMPORT/
+/LISTES_ETUDIANTS_*/
+/arreté/

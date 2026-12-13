@@ -1,0 +1,12 @@
+{% autoescape off %}Bonjour {{ etudiant.prenom }} {{ etudiant.nom }},
+
+Vous avez demandé à créer votre compte étudiant GePed (Institut Supérieur de Technologie de Mamou).
+
+{{ message }}
+{% if lien %}
+{{ lien }}
+{% endif %}
+Si vous n'avez rien demandé, ignorez ce message.
+
+GePed · Institut Supérieur de Technologie de Mamou
+{% endautoescape %}

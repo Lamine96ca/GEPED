@@ -1303,7 +1303,7 @@ class GpedTests(TestCase):
         self.connecter('info')
         self.assertEqual(self.client.get(reverse('mon_compte')).status_code, 200)
         r = self.client.post(reverse('mon_compte'), {
-            'coordonnees': '1', 'email': 'Nouveau@T.local', 'telephone': '620 11 22 33',
+            'coordonnees': '1', 'email': 'Nouveau@T.local', 'telephone': '620 11 22 33', 'mot_de_passe': 'x',
             # champs non autorisés : doivent être ignorés
             'nom': 'PIRATE', 'fonc': 'Directeur', 'username': 'autre', 'service': self.scol.id,
         })
@@ -5491,7 +5491,8 @@ class EnseignantsTests(TestCase):
         self.assertContains(r, 'déjà enregistrée comme enseignant')
         # L'e-mail reste le même partout (compte, personnel, enseignant)
         self.connecter('info')
-        self.client.post(reverse('mon_compte'), {'coordonnees': '1', 'email': 'nouveau@t.local', 'telephone': '2'})
+        self.client.post(reverse('mon_compte'), {'coordonnees': '1', 'email': 'nouveau@t.local', 'telephone': '2',
+                                                 'mot_de_passe': 'x'})
         info.refresh_from_db()
         self.assertEqual((info.email, info.profil_personnel.email, info.profil_enseignant.email),
                          ('nouveau@t.local',) * 3)
@@ -5752,86 +5753,6 @@ class DiplomesTests(TestCase):
                                 'Diplôme authentique')
         r = self.client.post(pub, {'structure': 'S', 'contact': 'c', 'identifiant': '1500000002'})
         self.assertContains(r, 'réessayez dans')
-
-
-class PresentationTests(TestCase):
-    """Compte de présentation : voit comme le chef de la scolarité, imprime, ne modifie rien, fermé après une heure."""
-    setUpTestData = GpedTests.__dict__['setUpTestData']
-    connecter = GpedTests.connecter
-
-    def creer(self, **donnees):
-        admin = User.objects.create_superuser('admin_demo', password='x', email='admin@t.local')
-        self.client.force_login(admin)
-        return self.client.post(reverse('personnel_creer'), {
-            'civilite': '', 'prenom': 'Demo', 'nom': 'Presentation', 'fonc': 'Présentation', 'email': 'demo@t.local',
-            'telephone': '999', 'identifiant': 'presentation', 'service': [self.scol.pk], 'presentation': 'on',
-            **donnees})
-
-    def test_creation_reservee_a_la_scolarite_et_sans_chef(self):
-        r = self.creer(service=[self.dep.pk])
-        self.assertContains(r, 'doit être rattaché au Service Scolarité')
-        r = self.client.post(reverse('personnel_creer'), {
-            'prenom': 'Demo', 'nom': 'P', 'fonc': 'x', 'email': 'demo2@t.local', 'telephone': '998',
-            'identifiant': 'presentation2', 'service': [self.scol.pk], 'presentation': 'on', 'chef': 'on'})
-        self.assertContains(r, 'ne peut pas être chef')
-        self.assertFalse(Personnel.objects.filter(presentation=True).exists())
-
-    def test_consultation_impression_sans_modification_puis_fermeture(self):
-        import datetime
-        from django.utils import timezone
-        self.creer()
-        p = Personnel.objects.get(presentation=True)
-        u = p.utilisateur
-        u.set_password('x')
-        u.save()
-        self.client.logout()
-        # Première connexion : l'heure démarre
-        self.connecter('presentation')
-        p.refresh_from_db()
-        self.assertIsNotNone(p.presentation_debut)
-        r = self.client.get(reverse('etudiants_liste'))
-        self.assertEqual(r.status_code, 200)
-        self.assertContains(r, 'Compte de présentation')
-        profil = r.context['profil']
-        self.assertTrue(profil.est_presentation and profil.est_chef_scolarite and profil.est_scolarite)
-        self.assertEqual(profil.libelle, 'Présentation (consultation)')
-        # Impression (PDF) : permise
-        r = self.client.get(reverse('statistiques'), {'imprimer': 'pdf'})
-        self.assertEqual(r.content[:4], b'%PDF')
-        # Aucune modification, pas même son propre compte
-        insc = Inscription.objects.get(etudiant__matricule='M0')
-        self.assertEqual(self.client.post(reverse('exclusion_enregistrer', args=[insc.pk]),
-                                          {'motif': 'indiscipline'}).status_code, 403)
-        self.assertEqual(self.client.post(reverse('mon_compte'), {'email': 'autre@t.local'}).status_code, 403)
-        self.assertContains(self.client.post(reverse('personnel_creer'), {}), 'Compte de présentation', status_code=403)
-        # Une seconde connexion ne relance pas l'heure
-        debut = p.presentation_debut
-        self.client.logout()
-        self.connecter('presentation')
-        p.refresh_from_db()
-        self.assertEqual(p.presentation_debut, debut)
-        # Une heure plus tard : déconnecté et désactivé
-        Personnel.objects.filter(pk=p.pk).update(presentation_debut=timezone.now() - datetime.timedelta(minutes=61))
-        r = self.client.get(reverse('etudiants_liste'))
-        self.assertRedirects(r, reverse('login'), fetch_redirect_response=False)
-        u.refresh_from_db()
-        self.assertFalse(u.is_active)
-        # Encore actif mais l'heure passée : la page de connexion le dit (sans envoyer de code)
-        u.is_active = True
-        u.save()
-        r = self.client.post(reverse('login'), {'username': 'presentation', 'password': 'x'})
-        self.assertContains(r, 'Ce compte de présentation est fermé')
-        u.refresh_from_db()
-        self.assertFalse(u.is_active)
-        # Le super utilisateur relance : une nouvelle heure à partir de la prochaine connexion
-        self.client.force_login(User.objects.get(username='admin_demo'))
-        r = self.client.get(reverse('personnel_modifier', args=[p.pk]))
-        self.assertContains(r, 'Terminée le')
-        self.client.post(reverse('personnel_action', args=[p.pk]), {'action': 'relancer'})
-        p.refresh_from_db()
-        u.refresh_from_db()
-        self.assertTrue(u.is_active)
-        self.assertIsNone(p.presentation_debut)
 
 
 def docx_plan(paragraphes, tableau=None):
@@ -6440,7 +6361,7 @@ class EspaceEtudiantTests(TestCase):
         import re as _re
         from django.core import mail
         r = self.client.post(reverse('etu_creer_compte'), {'matricule': 'M0', 'email': 'M0@exemple.org'})
-        self.assertContains(r, "Un lien d'activation a été envoyé")
+        self.assertContains(r, "un e-mail vient d'être envoyé")
         lien = _re.search(r'https?://[^\s]+/compte/activer/[^\s]+/', mail.outbox[-1].body).group(0)
         chemin = '/' + lien.split('/', 3)[3]
         r = self.client.get(chemin, follow=True)
@@ -6452,13 +6373,21 @@ class EspaceEtudiantTests(TestCase):
         return self.e0.utilisateur
 
     def test_compte_activation_connexion_sans_code_et_blocage(self):
+        import re as _re
         from django.core import mail
+        # Matricule et e-mail qui ne correspondent pas : même réponse que s'ils correspondaient, et aucun e-mail
+        n = len(mail.outbox)
         r = self.client.post(reverse('etu_creer_compte'), {'matricule': 'M0', 'email': 'autre@exemple.org'})
-        self.assertContains(r, 'Aucun étudiant ne correspond')
+        self.assertContains(r, "un e-mail vient d'être envoyé")
+        self.assertEqual(len(mail.outbox), n)
         u = self.creer_compte()
         self.assertEqual(u.username, 'M0')
-        self.assertContains(self.client.post(reverse('etu_creer_compte'), {'matricule': 'M0', 'email': 'm0@exemple.org'}),
-                            'Votre compte existe déjà')
+        # Compte déjà créé : la page ne le dit pas ; l'e-mail, envoyé à l'adresse de la fiche, le dit
+        r = self.client.post(reverse('etu_creer_compte'), {'matricule': 'M0', 'email': 'm0@exemple.org'})
+        self.assertContains(r, "un e-mail vient d'être envoyé")
+        self.assertNotContains(r, 'existe déjà')
+        self.assertEqual(mail.outbox[-1].to, ['m0@exemple.org'])
+        self.assertIn('Votre compte existe déjà', mail.outbox[-1].body)
         n = len(mail.outbox)
         r = self.client.post(reverse('login'), {'username': 'M0', 'password': 'Mamou-2026!'})
         self.assertRedirects(r, '/', fetch_redirect_response=False)             # connecté, sans code par e-mail
@@ -6478,9 +6407,14 @@ class EspaceEtudiantTests(TestCase):
         self.assertRedirects(self.client.get(reverse('etudiants_liste')), reverse('etu_accueil'))
         for nom in ('notes_liste', 'emploi_du_temps', 'enseignants_liste', 'espace_enseignant'):
             self.assertIn(self.client.get(reverse(nom)).status_code, (302, 403), nom)
-        # Mon compte : téléphone et e-mail sur la fiche
+        # Mon compte : téléphone et e-mail sur la fiche ; nouvelle adresse = mot de passe, puis code à l'ancienne
         self.client.post(reverse('mon_compte'), {'coordonnees': '1', 'email': 'm0.nouveau@exemple.org',
-                                                 'telephone': '620 00 00 99'})
+                                                 'telephone': '620 00 00 99', 'mot_de_passe': 'Mamou-2026!'})
+        self.assertEqual(mail.outbox[-1].to, ['m0@exemple.org'])
+        code = _re.search(r'\b(\d{6})\b', mail.outbox[-1].subject).group(1)
+        self.e0.refresh_from_db()
+        self.assertEqual((self.e0.email, self.e0.telephone), ('m0@exemple.org', '620 00 00 99'))
+        self.client.post(reverse('mon_compte'), {'confirmer_email': '1', 'code': code})
         self.e0.refresh_from_db()
         self.assertEqual((self.e0.email, self.e0.telephone, self.e0.utilisateur.email),
                          ('m0.nouveau@exemple.org', '620 00 00 99', 'm0.nouveau@exemple.org'))
@@ -6493,7 +6427,10 @@ class EspaceEtudiantTests(TestCase):
         self.assertTrue(self.e0.compte_bloque)
         self.client.logout()
         r = self.client.post(reverse('login'), {'username': 'M0', 'password': 'Mamou-2026!'})
-        self.assertContains(r, 'Votre compte étudiant est bloqué')
+        # Même réponse qu'un mauvais mot de passe : rien ne dit que celui-ci est bon
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, 'bloqué')
+        self.assertFalse('_auth_user_id' in self.client.session)
         self.connecter('scol')
         self.client.post(reverse('etudiant_compte_action', args=[self.e0.pk]), {'action': 'debloquer'})
         self.e0.refresh_from_db()
@@ -6918,3 +6855,138 @@ class HeuresEnseignantsTests(EmploisDuTempsTests):
         self.connecter('info')
         r = self.client.get(reverse('emploi_du_temps'), base)
         self.assertEqual([l['enseignant'] for l in r.context['heures']], [e1])
+
+
+class SecuriteTests(TestCase):
+    """Corrections de l'audit de sécurité du 13/12/2026."""
+    setUpTestData = GpedTests.__dict__['setUpTestData']
+    connecter = GpedTests.connecter
+
+    # --- Export des listes d'étudiants : scolarité, Direction, départements, programmes
+    def test_export_reserve(self):
+        url = reverse('etudiants_export') + '?format=csv'
+        self.connecter('dep')                                    # autre service (ni direction, ni département)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.get(reverse('etudiants_export') + '?format=pdf').status_code, 403)
+        self.assertNotContains(self.client.get(reverse('etudiants_liste')), 'data-export=')
+        for login in ('scol', 'info'):
+            self.connecter(login)
+            self.assertEqual(self.client.get(url).status_code, 200, login)
+            self.assertContains(self.client.get(reverse('etudiants_liste')), 'data-export=')
+        Service.objects.filter(pk=self.dep.pk).update(nom='Direction Générale des Études')
+        self.connecter('dep')
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    # --- Formules neutralisées dans les exports
+    def test_exports_sans_formule(self):
+        from .tableur import cellule_csv, texte_sur
+        self.assertEqual(texte_sur('=HYPERLINK("http://x")'), '\'=HYPERLINK("http://x")')
+        self.assertEqual(texte_sur('+224 620'), '+224 620')
+        self.assertEqual(cellule_csv('@SUM(A1)'), "'@SUM(A1)")
+        self.assertEqual(cellule_csv('-3,5'), '-3,5')            # un nombre négatif : laissé tel quel
+        self.assertEqual(cellule_csv('+224 628 00 00 00'), '+224 628 00 00 00')
+        self.assertEqual(cellule_csv('=cmd|"/c calc"!A1'), '\'=cmd|"/c calc"!A1')
+        Etudiant.objects.filter(matricule='M0').update(adresse='=HYPERLINK("http://pirate.example","x")')
+        self.connecter('scol')
+        r = self.client.get(reverse('etudiants_export'), {'format': 'xlsx'})
+        ws = openpyxl.load_workbook(io.BytesIO(r.content)).active
+        adresses = [c.value for c in next(ws.iter_cols(min_col=[c.value for c in ws[1]].index('Adresse') + 1,
+                                                       max_col=[c.value for c in ws[1]].index('Adresse') + 1))]
+        cellules = [c for c in ws.iter_rows() for c in c if c.data_type == 'f']
+        self.assertEqual(cellules, [])
+        self.assertIn('\'=HYPERLINK("http://pirate.example","x")', adresses)
+        r = self.client.get(reverse('etudiants_export'), {'format': 'csv'})
+        contenu = b''.join(r.streaming_content).decode('utf-8-sig')
+        self.assertIn(';\'=HYPERLINK(', contenu.replace('"', ''))
+
+    # --- Changement d'e-mail : mot de passe, puis code envoyé à l'ancienne adresse
+    def test_changement_email_mot_de_passe_et_code(self):
+        from django.core import mail
+        Personnel.objects.filter(utilisateur__username='info').update(email='info@exemple.org')
+        User.objects.filter(username='info').update(email='info@exemple.org')
+        self.connecter('info')
+        base = {'coordonnees': '1', 'email': 'nouveau@exemple.org', 'telephone': '2'}
+        r = self.client.post(reverse('mon_compte'), base)
+        self.assertIn('mot_de_passe', r.context['form_coord'].errors)
+        r = self.client.post(reverse('mon_compte'), {**base, 'mot_de_passe': 'faux'})
+        self.assertIn('mot_de_passe', r.context['form_coord'].errors)
+        self.assertEqual(len(mail.outbox), 0)
+        self.client.post(reverse('mon_compte'), {**base, 'mot_de_passe': 'x'})
+        self.assertEqual(mail.outbox[-1].to, ['info@exemple.org'])            # l'ANCIENNE adresse
+        self.assertIn('nouveau@exemple.org', mail.outbox[-1].body)
+        code = re.search(r'\b(\d{6})\b', mail.outbox[-1].subject).group(1)
+        p = Personnel.objects.get(utilisateur__username='info')
+        self.assertEqual((p.email, p.telephone), ('info@exemple.org', '2'))   # téléphone tout de suite, e-mail non
+        self.assertContains(self.client.get(reverse('mon_compte')), 'Confirmer la nouvelle adresse')
+        faux = '000000' if code != '000000' else '111111'
+        self.client.post(reverse('mon_compte'), {'confirmer_email': '1', 'code': faux})
+        p.refresh_from_db()
+        self.assertEqual(p.email, 'info@exemple.org')
+        self.client.post(reverse('mon_compte'), {'confirmer_email': '1', 'code': code})
+        p.refresh_from_db()
+        self.assertEqual((p.email, p.utilisateur.email), ('nouveau@exemple.org', 'nouveau@exemple.org'))
+        self.assertNotContains(self.client.get(reverse('mon_compte')), 'Confirmer la nouvelle adresse')
+        # 5 codes faux : la demande tombe
+        self.client.post(reverse('mon_compte'), {**base, 'email': 'troisieme@exemple.org', 'mot_de_passe': 'x'})
+        for _ in range(5):
+            self.client.post(reverse('mon_compte'), {'confirmer_email': '1', 'code': faux})
+        self.assertNotIn('changement_email', self.client.session)
+        p.refresh_from_db()
+        self.assertEqual(p.email, 'nouveau@exemple.org')
+
+    # --- Retours après une action : jamais vers un autre site
+    def test_redirections_internes_seulement(self):
+        self.connecter('scol')
+        e = Etudiant.objects.get(matricule='M0')
+        for suivant in ('https://pirate.example/', '//pirate.example/', '/\\pirate.example/'):
+            r = self.client.post(reverse('etudiant_compte_action', args=[e.pk]), {'action': 'debloquer',
+                                                                                  'suivant': suivant})
+            self.assertEqual(r['Location'], reverse('etudiants_liste'), suivant)
+        r = self.client.post(reverse('etudiant_compte_action', args=[e.pk]), {'action': 'debloquer',
+                                                                              'suivant': '/etudiants/?page=2'})
+        self.assertEqual(r['Location'], '/etudiants/?page=2')
+
+    # --- Directeur de Master : seulement les comptes des étudiants de ses Masters
+    def test_blocage_compte_par_directeur_de_master(self):
+        master = Service.objects.create(nom='MASTER EN ENERGIE', code='M03', programme=True, cycle='Master')
+        m1 = Licence.objects.create(nom='MASTER 1')
+        u = User.objects.create_user('directeur', password='x')
+        p = Personnel.objects.create(utilisateur=u, prenom='Awa', nom='Bah', telephone='901', email='dir@t.local',
+                                     fonc='Directeur du Master', chef=True)
+        p.service.add(master)
+        etu = Etudiant.objects.create(matricule='MM1', prenom='Ali', nom='SOW', email='mm1@t.local')
+        Inscription.objects.create(etudiant=etu, session=self.session, licence=m1, filiere=master, cycle='Master')
+        licence = Etudiant.objects.get(matricule='M0')
+        self.connecter('directeur')
+        url = lambda e: reverse('etudiant_compte_action', args=[e.pk])
+        self.assertEqual(self.client.post(url(licence), {'action': 'bloquer', 'motif': 'x'}).status_code, 404)
+        self.client.post(url(etu), {'action': 'bloquer', 'motif': 'Essai'})
+        licence.refresh_from_db()
+        etu.refresh_from_db()
+        self.assertEqual((licence.compte_bloque, etu.compte_bloque), (False, True))
+
+    # --- QR code d'un relevé brouillon : 30 jours
+    def test_releve_brouillon_expire(self):
+        import time
+        from unittest import mock
+        from django.core import signing
+        from .views_etudiant import SEL_BROUILLON, VALIDITE_BROUILLON
+        e = Etudiant.objects.get(matricule='M0')
+        jeton = signing.dumps({'e': e.pk, 'i': 0, 't': int(time.time())}, salt=SEL_BROUILLON, compress=True)
+        r = self.client.get(reverse('releve_brouillon', args=[jeton]))
+        self.assertContains(r, 'Ce relevé est un brouillon')
+        self.assertContains(r, 'N0')
+        plus_tard = time.time() + VALIDITE_BROUILLON + 60
+        with mock.patch('django.core.signing.time.time', return_value=plus_tard):
+            r = self.client.get(reverse('releve_brouillon', args=[jeton]))
+        self.assertContains(r, 'Ce QR code a expiré')
+        self.assertNotContains(r, 'N0')
+
+    # --- Démonstration : jamais hors développement, aucun mot de passe dans le code
+    def test_gped_demo_refuse_hors_developpement(self):
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+        with self.assertRaises(CommandError):
+            call_command('gped_demo', '--etudiants', '1')
+        from .management.commands import gped_demo
+        self.assertFalse(hasattr(gped_demo, 'MOT_DE_PASSE_DEMO'))

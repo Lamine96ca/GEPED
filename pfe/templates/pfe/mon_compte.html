@@ -51,12 +51,35 @@
   </div>
 
   <div class="col-lg-8 d-flex flex-column gap-3">
+    {% if email_en_attente %}
+    <!-- Changement d'adresse : code envoyé à l'ancienne adresse -->
+    <div class="card carte-gped">
+      <div class="card-body">
+        <div class="entete-carte">
+          <span class="icone-carte"><i class="bi bi-shield-lock"></i></span>
+          <div><h3>Confirmer la nouvelle adresse</h3><p>Un code a été envoyé à votre adresse actuelle ({{ email_en_attente.ancienne_masquee }}). La nouvelle adresse, <strong>{{ email_en_attente.email }}</strong>, n'est enregistrée qu'avec ce code.</p></div>
+        </div>
+        <form method="post" novalidate autocomplete="off" class="row g-3 align-items-end">
+          {% csrf_token %}
+          <div class="col-md-6">
+            <label class="form-label" for="code-email">Code reçu (6 chiffres)</label>
+            <input type="text" name="code" id="code-email" class="form-control" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>
+          </div>
+          <div class="col-md-6 d-flex flex-wrap gap-2">
+            <button class="btn btn-primary" name="confirmer_email"><i class="bi bi-check-lg"></i> Confirmer</button>
+            <button class="btn btn-light" name="annuler_email" formnovalidate><i class="bi bi-x-lg"></i> Annuler</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
     <!-- Coordonnées -->
     <div class="card carte-gped">
       <div class="card-body">
         <div class="entete-carte">
           <span class="icone-carte"><i class="bi bi-envelope-at"></i></span>
-          <div><h3>Coordonnées</h3><p>Votre e-mail sert aussi à récupérer votre mot de passe.</p></div>
+          <div><h3>Coordonnées</h3><p>Votre e-mail sert aussi à récupérer votre mot de passe. Pour en changer : votre mot de passe actuel, puis un code envoyé à l'adresse actuelle.</p></div>
         </div>
         <form method="post" novalidate>
           {% csrf_token %}
@@ -74,6 +97,12 @@
               {% else %}
                 <div class="note-verrou mt-md-4"><i class="bi bi-info-circle"></i><span>Aucune fiche personnel n'est liée à ce compte : le téléphone n'est pas enregistrable.</span></div>
               {% endif %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="{{ form_coord.mot_de_passe.id_for_label }}">{{ form_coord.mot_de_passe.label }}</label>
+              <div class="champ-icone"><i class="bi bi-lock"></i>{{ form_coord.mot_de_passe }}</div>
+              <div class="form-text">{{ form_coord.mot_de_passe.help_text }}</div>
+              {% for err in form_coord.mot_de_passe.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
             </div>
             <div class="col-12">
               <button class="btn btn-primary" name="coordonnees"><i class="bi bi-check-lg"></i> Enregistrer les coordonnées</button>

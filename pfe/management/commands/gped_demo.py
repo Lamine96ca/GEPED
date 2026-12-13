@@ -4,21 +4,24 @@ Données de démonstration GePed (développement uniquement).
     python manage.py gped_demo --etudiants 10000
 
 Crée les référentiels, des comptes de test et N étudiants inscrits sur la session en cours.
-Comptes créés (mot de passe commun : MOT_DE_PASSE_DEMO ci-dessous) :
+Refusé hors développement (DEBUG désactivé) : jamais sur le serveur.
+Comptes créés, avec un mot de passe commun TIRÉ AU HASARD et affiché une seule fois (aucun mot de passe dans le code) ;
+un compte qui existe déjà garde le sien :
     admin        superutilisateur (scolarité + paramétrage)
     scolarite    personnel du Service Scolarité
     departement  personnel de la Direction Générale Des Etudes (non-programme)
     prog_info    personnel du programme Génie Informatique
 """
 import random
+import secrets
+import string
 
+from django.conf import settings
 from django.contrib.auth.models import User
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from pfe.models import Etudiant, Inscription, Licence, Personnel, Promotion, Semestre, Service, Session
-
-MOT_DE_PASSE_DEMO = 'gped-demo-2026'
 
 # Noms des données de démonstration : Mariame CAMARA et Aboubacar SYLLA seulement (aucune personne réelle)
 PRENOMS_M = ['Aboubacar']
@@ -36,6 +39,11 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **opts):
+        if not settings.DEBUG:
+            raise CommandError("Données de démonstration : réservé au poste de développement (GPED_DEBUG=1). "
+                               "Jamais sur le serveur.")
+        mot_de_passe = ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(14))
+        crees = []
         session, _ = Session.objects.get_or_create(annee='2025 - 2026', defaults={'en_cours': True})
         Session.objects.get_or_create(annee='2024 - 2025')
         licences = [Licence.objects.get_or_create(nom=f'LICENCE {i}')[0] for i in (1, 2, 3)]
@@ -55,12 +63,14 @@ class Command(BaseCommand):
         info = Service.objects.filter(programme=True, nom__icontains='INFORMATIQUE').first() or programmes[0]
 
         if not User.objects.filter(username='admin').exists():
-            User.objects.create_superuser('admin', 'admin@gped.local', MOT_DE_PASSE_DEMO)
+            User.objects.create_superuser('admin', 'admin@gped.local', mot_de_passe)
+            crees.append('admin')
         for i, (login, service) in enumerate([('scolarite', scol), ('departement', dep), ('prog_info', info)]):
             user, cree = User.objects.get_or_create(username=login)
             if cree:
-                user.set_password(MOT_DE_PASSE_DEMO)
+                user.set_password(mot_de_passe)
                 user.save()
+                crees.append(login)
             pers, _ = Personnel.objects.get_or_create(utilisateur=user, defaults={
                 'prenom': login.capitalize(), 'nom': 'DEMO', 'telephone': f'60000000{i}',
                 'email': f'{login}@gped.local', 'fonc': 'Agent'})
@@ -88,3 +98,6 @@ class Command(BaseCommand):
                 cycle='Tronc commun' if 'TRONC' in prog.nom.upper() else 'Licence'))
         Inscription.objects.bulk_create(inscriptions, batch_size=1000)
         self.stdout.write(self.style.SUCCESS(f'{n} étudiants de démonstration créés (session {session}).'))
+        if crees:
+            self.stdout.write(self.style.WARNING(f"Comptes créés : {', '.join(crees)}. Mot de passe (affiché une seule "
+                                                 f"fois, notez-le) : {mot_de_passe}"))

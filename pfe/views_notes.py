@@ -14,9 +14,9 @@ from django.db.models import Count, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from .redirections import adresse_interne
 from .forms import ImportNotesForm
 from .import_notes import OBLIGATOIRES as OBLIGATOIRES_NOTES, importer_notes, modele_notes_xlsx
 from .models import (Deliberation, Etudiant, ImportNotes, Inscription, Licence, Matiere, Note, Resultat, Semestre,
@@ -221,8 +221,7 @@ def notes_saisie(request, pk):
         inscrits = inscrits.filter(etudiant_id=seul)
     inscrits = list(inscrits)
     retour = request.GET.get('retour') or ''
-    if not url_has_allowed_host_and_scheme(retour, allowed_hosts={request.get_host()}) or not retour.startswith('/'):
-        retour = ''
+    retour = adresse_interne(request, retour)
     notes = {n.etudiant_id: n for n in Note.objects.filter(matiere=matiere)}
     erreurs, valeurs_postees, erreur_motif = {}, {}, ''
     if request.method == 'GET' and request.GET.get('imprimer') == 'pdf':
@@ -469,6 +468,7 @@ def _export_notes(qs):
     import openpyxl
     from openpyxl.cell import WriteOnlyCell
     from openpyxl.styles import Font, PatternFill
+    from .tableur import ligne_sure
     wb = openpyxl.Workbook(write_only=True)
     ws = wb.create_sheet('Notes')
     entetes = ['Matricule', 'Prénom', 'Nom', 'Matière', 'Code', 'Crédits', 'Semestre', 'Licence', 'Programme',
@@ -483,10 +483,10 @@ def _export_notes(qs):
     ws.append(ligne)
     for n in qs.iterator(chunk_size=2000):
         e, m = n.etudiant, n.matiere
-        ws.append([e.matricule, e.prenom, e.nom, m.nom, m.code, m.credit, m.semestre.nom, m.licence.nom,
+        ws.append(ligne_sure([e.matricule, e.prenom, e.nom, m.nom, m.code, m.credit, m.semestre.nom, m.licence.nom,
                    str(m.filiere or ''), m.session.annee, n.promotion_nom or '', n.controle, n.tp, n.examen, n.moyenne,
                    'oui' if n.moyenne_deposee else 'non', n.rattrapage, n.moyenne_finale, n.mention,
-                   'oui' if n.par_session else 'non', 'oui' if n.validee else 'non'])
+                   'oui' if n.par_session else 'non', 'oui' if n.validee else 'non']))
     flux = io.BytesIO()
     wb.save(flux)
     reponse = HttpResponse(flux.getvalue(),
@@ -811,6 +811,8 @@ def _export_deliberation(matieres, lignes, titre):
         for j, c in enumerate(l['cases']):
             ws.cell(row=k + 2, column=7 + j).fill = vert if c['ok'] else rouge
     flux = io.BytesIO()
+    from .tableur import proteger_classeur
+    proteger_classeur(wb)
     wb.save(flux)
     reponse = HttpResponse(flux.getvalue(),
                            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')

@@ -14,6 +14,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.views.decorators.http import require_POST
 
+from .redirections import adresse_interne
 from .comptes import envoyer_lien, jeton_invitation, statut
 from .forms import NouveauMotDePasseForm, PersonnelForm
 from .models import Personnel, Service
@@ -139,23 +140,16 @@ def personnel_action(request, pk):
         u.is_active = False
         u.save(update_fields=['is_active'])
         messages.success(request, f"Compte de {p.prenom} {p.nom} désactivé : il ne peut plus se connecter.")
-    elif action in ('reactiver', 'relancer'):
+    elif action == 'reactiver':
         u.is_active = True
         u.save(update_fields=['is_active'])
-        if p.presentation:                       # compte de présentation : une nouvelle heure, dès sa connexion
-            p.presentation_debut = None
-            p.save(update_fields=['presentation_debut'])
-            messages.success(request, f"Présentation relancée : le compte de {p.prenom} {p.nom} est utilisable une "
-                                      f"heure à partir de sa prochaine connexion.")
-        else:
-            messages.success(request, f"Compte de {p.prenom} {p.nom} réactivé.")
+        messages.success(request, f"Compte de {p.prenom} {p.nom} réactivé.")
     elif action in ('invitation', 'reinitialiser'):
         if not u.is_active:
             messages.error(request, "Ce compte est désactivé : réactivez-le avant d'envoyer un e-mail.")
         else:
             _envoyer(request, u, invitation=(action == 'invitation'))
-    return redirect(request.POST.get('suivant') if str(request.POST.get('suivant', '')).startswith('/')
-                    else reverse('personnel_liste'))
+    return redirect(adresse_interne(request, request.POST.get('suivant')) or reverse('personnel_liste'))
 
 
 class ActivationCompte(auth_views.PasswordResetConfirmView):

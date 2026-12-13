@@ -11,6 +11,7 @@ réinscriptions sont ouvertes) ; mes notes (provisoires dès la saisie, définit
 BROUILLON à imprimer, au format de l'espace étudiant, sans valeur officielle) ; emploi du temps de sa classe ;
 cours à valider (délégués) ; mon compte.
 """
+import logging
 import time
 from collections import defaultdict
 
@@ -28,12 +29,15 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
+from .redirections import adresse_interne
 from . import emplois
 from .models import (CongeAcademique, DelegueClasse, Etudiant, Inscription, Matiere, Note, Resultat, Seance,
                      SeanceCours)
-from .roles import etudiants_requise, get_profil
+from .roles import etudiants_geres, etudiants_requise, get_profil
 
+logger = logging.getLogger(__name__)
 SEL_BROUILLON = 'gped-releve-brouillon'
+VALIDITE_BROUILLON = 30 * 24 * 3600       # QR code d'un relevé brouillon : 30 jours, puis plus aucun nom affiché
 ESSAIS_HEURE = 10                         # demandes de création de compte par appareil et par heure
 
 
@@ -42,8 +46,13 @@ def _norm(v):
 
 
 def _ip(request):
-    return (request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()
-            or request.META.get('REMOTE_ADDR', '') or 'inconnu')
+    """Adresse vue par le serveur : X-Forwarded-For est choisi par le client (il contournerait la limite)."""
+    return request.META.get('REMOTE_ADDR', '') or 'inconnu'
+
+
+def _adresse_site_req(request, nom):
+    from .comptes import _adresse_site
+    return _adresse_site(request) + reverse(nom)
 
 
 def espace_etudiant_requis(vue):
@@ -79,9 +88,30 @@ def _envoyer_activation(request, etudiant, user):
     m.send()
 
 
+def _envoyer_info(request, etudiant, message, lien='', bouton=''):
+    """E-mail à l'adresse de la fiche quand le compte ne peut pas être créé (il existe, il est bloqué…) : la page,
+    elle, répond toujours la même chose (rien n'y dit si le matricule et l'adresse correspondent à un étudiant)."""
+    from django.conf import settings
+    from django.core.mail import EmailMultiAlternatives
+    from django.template.loader import render_to_string
+    from .comptes import _adresse_site
+    site = _adresse_site(request)
+    contexte = {'etudiant': etudiant, 'message': message, 'lien': lien, 'bouton': bouton,
+                'logo': f"{site}{settings.STATIC_URL}pfe/img/logo_ist.png", 'site': site}
+    m = EmailMultiAlternatives("GePed : votre compte étudiant",
+                               render_to_string('pfe/emails/etudiant_compte_info.txt', contexte),
+                               settings.DEFAULT_FROM_EMAIL, [etudiant.email])
+    m.attach_alternative(render_to_string('pfe/emails/etudiant_compte_info.html', contexte), 'text/html')
+    m.send()
+
+
 @never_cache
 def etu_creer_compte(request):
-    """Créer mon compte étudiant : matricule + e-mail de la fiche, puis lien d'activation par e-mail."""
+    """
+    Créer mon compte étudiant : matricule + e-mail de la fiche, puis lien d'activation par e-mail. La page répond
+    toujours de la même façon (« si ces informations correspondent… ») : ce qui empêche la création (compte existant,
+    bloqué, adresse déjà prise) n'est dit que dans l'e-mail envoyé à l'adresse de la fiche.
+    """
     contexte = {'erreur': '', 'envoye': '', 'valeurs': {}}
     if request.method == 'POST':
         matricule, email = _norm(request.POST.get('matricule')), (request.POST.get('email') or '').strip().lower()
@@ -93,23 +123,31 @@ def etu_creer_compte(request):
             return render(request, 'pfe/etudiant/creer_compte.html', contexte)
         essais['n'] += 1
         cache.set(cle, essais, 3600)
+        if not matricule or '@' not in email:
+            contexte['erreur'] = "Saisissez votre matricule et votre adresse e-mail."
+            return render(request, 'pfe/etudiant/creer_compte.html', contexte)
         etudiants = [e for e in Etudiant.objects.filter(email__iexact=email, preinscrit=False)
-                     if _norm(e.matricule) == matricule] if matricule and '@' in email else []
-        if len(etudiants) != 1:
-            contexte['erreur'] = ("Aucun étudiant ne correspond à ce matricule et à cet e-mail. Vérifiez-les, ou "
-                                  "faites enregistrer votre e-mail par le Service de la Scolarité.")
-        else:
+                     if _norm(e.matricule) == matricule]
+        contexte['envoye'] = True                    # même réponse, que l'étudiant existe ou non
+        if len(etudiants) == 1:
             e = etudiants[0]
             u = e.utilisateur
+            info = None
             if e.compte_bloque:
-                contexte['erreur'] = ("Votre compte étudiant est bloqué par le Service de la Scolarité : présentez-vous "
-                                      "à la scolarité.")
+                info = ("Votre compte étudiant est bloqué par le Service de la Scolarité : présentez-vous à la "
+                        "scolarité.", '', '')
             elif u is not None and u.has_usable_password():
-                contexte['erreur'] = ("Votre compte existe déjà : connectez-vous avec votre matricule, ou utilisez "
-                                      "« Mot de passe oublié ».")
+                info = ("Votre compte existe déjà : connectez-vous avec votre matricule et votre mot de passe. Mot de "
+                        "passe oublié ? Utilisez ce lien :", _adresse_site_req(request, 'password_reset'),
+                        "Mot de passe oublié")
             elif u is None and User.objects.filter(email__iexact=e.email).exists():
-                contexte['erreur'] = ("Cette adresse e-mail est déjà celle d'un autre compte GePed : adressez-vous au "
-                                      "Service de la Scolarité.")
+                info = ("Votre adresse e-mail est déjà celle d'un autre compte GePed : adressez-vous au Service de la "
+                        "Scolarité.", '', '')
+            if info is not None:
+                try:
+                    _envoyer_info(request, e, *info)
+                except Exception:
+                    logger.exception("Compte étudiant : e-mail d'information non envoyé (étudiant %s)", e.pk)
             else:
                 with transaction.atomic():
                     if u is None:
@@ -125,10 +163,7 @@ def etu_creer_compte(request):
                 try:
                     _envoyer_activation(request, e, u)
                 except Exception:
-                    contexte['erreur'] = "L'e-mail n'a pas pu être envoyé. Réessayez dans un instant."
-                else:
-                    from .views_connexion import masquer
-                    contexte['envoye'] = masquer(e.email)
+                    logger.exception("Compte étudiant : lien d'activation non envoyé (étudiant %s)", e.pk)
     return render(request, 'pfe/etudiant/creer_compte.html', contexte)
 
 
@@ -138,8 +173,9 @@ def etu_creer_compte(request):
 @etudiants_requise
 @require_POST
 def etudiant_compte_action(request, pk):
-    """Scolarité : bloquer (motif) ou débloquer le compte de l'espace étudiant."""
-    e = get_object_or_404(Etudiant, pk=pk)
+    """Scolarité (tous les étudiants) ou directeur de Master (ceux de ses Masters) : bloquer (motif) ou débloquer le
+    compte de l'espace étudiant."""
+    e = get_object_or_404(etudiants_geres(get_profil(request)), pk=pk)
     action = request.POST.get('action')
     if action == 'bloquer':
         motif = (request.POST.get('motif') or '').strip()
@@ -154,7 +190,7 @@ def etudiant_compte_action(request, pk):
         e.save(update_fields=['compte_bloque', 'compte_bloque_motif', 'compte_bloque_le'])
         messages.success(request, f"Compte étudiant de {e.prenom} {e.nom} débloqué.")
     suivant = request.POST.get('suivant', '')
-    return redirect(suivant if suivant.startswith('/') and not suivant.startswith('//') else 'etudiants_liste')
+    return redirect(adresse_interne(request, suivant) or 'etudiants_liste')
 
 
 # ------------------------------------------------------------------ données communes
@@ -370,14 +406,19 @@ def etu_releve_brouillon(request, pk):
 
 @never_cache
 def releve_brouillon(request, jeton):
-    """Page PUBLIQUE du QR code d'un relevé brouillon : il n'a aucune valeur officielle."""
+    """Page PUBLIQUE du QR code d'un relevé brouillon : il n'a aucune valeur officielle. Après VALIDITE_BROUILLON, le
+    nom de l'étudiant n'est plus affiché (la page dit seulement que le brouillon a expiré)."""
+    expire = False
     try:
-        d = signing.loads(jeton, salt=SEL_BROUILLON)
+        d = signing.loads(jeton, salt=SEL_BROUILLON, max_age=VALIDITE_BROUILLON)
+    except signing.SignatureExpired:
+        d, expire = None, True
     except signing.BadSignature:
         d = None
     e = Etudiant.objects.filter(pk=d['e']).first() if d else None
     return render(request, 'pfe/etudiant/releve_brouillon.html', {
-        'etudiant': e, 'date': timezone.datetime.fromtimestamp(d['t'], tz=timezone.get_current_timezone()) if d else None})
+        'etudiant': e, 'expire': expire, 'jours': VALIDITE_BROUILLON // 86400,
+        'date': timezone.datetime.fromtimestamp(d['t'], tz=timezone.get_current_timezone()) if d else None})
 
 
 @espace_etudiant_requis

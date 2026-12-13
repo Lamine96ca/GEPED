@@ -20,6 +20,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from .redirections import adresse_interne
 from .comptes import envoyer_mail_enseignant, statut as statut_compte
 from .forms import EnseignantForm
 from .models import Enseignant
@@ -112,6 +113,8 @@ def _export(qs):
     for col, largeur in zip('ABCDEFGHIJ', (5, 9, 22, 18, 22, 12, 34, 30, 16, 32)):
         ws.column_dimensions[col].width = largeur
     flux = io.BytesIO()
+    from .tableur import proteger_classeur
+    proteger_classeur(wb)
     wb.save(flux)
     reponse = HttpResponse(flux.getvalue(),
                            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -234,4 +237,4 @@ def enseignant_action(request, pk):
         else:
             _envoyer(request, e, {'invitation': 'activation'}.get(action, action))
     suivant = request.POST.get('suivant', '')
-    return redirect(suivant if suivant.startswith('/') and not suivant.startswith('//') else reverse('enseignants_liste'))
+    return redirect(adresse_interne(request, suivant) or reverse('enseignants_liste'))

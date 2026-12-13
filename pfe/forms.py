@@ -181,9 +181,15 @@ class CoordonneesForm(BootstrapMixin, forms.Form):
     """
     Seuls l'e-mail et le téléphone sont modifiables par l'utilisateur.
     Le formulaire ne connaît aucun autre champ : nom, fonction, services, etc. restent intouchables.
+    Changer d'e-mail (l'adresse du code de connexion et du « mot de passe oublié ») : le mot de passe actuel est
+    obligatoire, puis un code est envoyé à l'ANCIENNE adresse (pfe/views.py, mon_compte) ; la nouvelle adresse n'est
+    enregistrée qu'avec ce code.
     """
     email = forms.EmailField(label="E-mail", max_length=150)
     telephone = forms.CharField(label="Téléphone", max_length=25, required=False)
+    mot_de_passe = forms.CharField(label="Mot de passe actuel", required=False, strip=False,
+                                   widget=forms.PasswordInput(attrs={'autocomplete': 'current-password'}),
+                                   help_text="Obligatoire pour changer d'adresse e-mail.")
 
     def __init__(self, *args, user, **kwargs):
         self.user = user
@@ -199,20 +205,36 @@ class CoordonneesForm(BootstrapMixin, forms.Form):
             self.fields['telephone'].required = True
         if not self.is_bound:
             self.initial = {
-                'email': self.personnel.email if self.personnel else user.email,
+                'email': self.email_actuel,
                 'telephone': (self.personnel.telephone if self.personnel
                               else (self.etudiant.telephone or '') if self.etudiant else ''),
             }
 
+    @property
+    def email_actuel(self):
+        return ((self.personnel.email if self.personnel else self.user.email) or '').strip()
+
+    @property
+    def email_change(self):
+        """La saisie change l'adresse e-mail (formulaire validé)."""
+        return (self.cleaned_data.get('email') or '').lower() != self.email_actuel.lower()
+
     def clean_email(self):
         email = self.cleaned_data['email'].strip().lower()
-        if email_deja_pris(email, self.user):
-            raise forms.ValidationError("Cette adresse e-mail est déjà utilisée par un autre compte.")
-        if self.etudiant is not None:
-            from .models import Etudiant
-            if Etudiant.objects.filter(email__iexact=email).exclude(pk=self.etudiant.pk).exists():
-                raise forms.ValidationError("Cette adresse e-mail est déjà utilisée par un autre étudiant.")
+        erreur = erreur_email(self.user, email, self.etudiant)
+        if erreur:
+            raise forms.ValidationError(erreur)
         return email
+
+    def clean(self):
+        d = super().clean()
+        if d.get('email') and self.email_change:
+            mdp = d.get('mot_de_passe') or ''
+            if not mdp:
+                self.add_error('mot_de_passe', "Saisissez votre mot de passe actuel pour changer d'adresse e-mail.")
+            elif not self.user.check_password(mdp):
+                self.add_error('mot_de_passe', "Mot de passe incorrect.")
+        return d
 
     def clean_telephone(self):
         tel = ' '.join(self.cleaned_data['telephone'].split())
@@ -222,17 +244,39 @@ class CoordonneesForm(BootstrapMixin, forms.Form):
             raise forms.ValidationError("Ce numéro est déjà utilisé par un autre compte.")
         return tel
 
-    def save(self):
-        from .comptes import synchroniser_email
-        email = self.cleaned_data['email']
-        synchroniser_email(self.user, email)
-        if self.etudiant is not None:                      # étudiant : e-mail et téléphone de sa fiche
-            self.etudiant.email = email
+    def save(self, avec_email=True):
+        """Téléphone ; et l'e-mail si `avec_email` (sinon il attend le code envoyé à l'ancienne adresse)."""
+        if avec_email:
+            appliquer_email(self.user, self.cleaned_data['email'])
+        if self.etudiant is not None:                      # étudiant : téléphone de sa fiche
             self.etudiant.telephone = self.cleaned_data.get('telephone', '')
-            self.etudiant.save(update_fields=['email', 'telephone'])
+            self.etudiant.save(update_fields=['telephone'])
         if self.personnel:
             self.personnel.telephone = self.cleaned_data['telephone']
             self.personnel.save(update_fields=['telephone'])
+
+
+def erreur_email(user, email, etudiant=None):
+    """Message d'erreur si l'adresse est déjà celle d'un autre compte (ou d'un autre étudiant), sinon ''."""
+    if email_deja_pris(email, user):
+        return "Cette adresse e-mail est déjà utilisée par un autre compte."
+    if etudiant is None:
+        etudiant = getattr(user, 'profil_etudiant', None) if not hasattr(user, 'profil_personnel') else None
+    if etudiant is not None:
+        from .models import Etudiant
+        if Etudiant.objects.filter(email__iexact=email).exclude(pk=etudiant.pk).exists():
+            return "Cette adresse e-mail est déjà utilisée par un autre étudiant."
+    return ''
+
+
+def appliquer_email(user, email):
+    """Enregistre la nouvelle adresse : compte, fiches personnel et enseignant, et fiche étudiant s'il y en a une."""
+    from .comptes import synchroniser_email
+    synchroniser_email(user, email)
+    etudiant = getattr(user, 'profil_etudiant', None) if not hasattr(user, 'profil_personnel') else None
+    if etudiant is not None and etudiant.email != email:
+        etudiant.email = email
+        etudiant.save(update_fields=['email'])
 
 
 class MotDePasseForm(BootstrapMixin, PasswordChangeForm):
@@ -255,16 +299,13 @@ class PersonnelForm(BootstrapMixin, forms.ModelForm):
 
     class Meta:
         model = Personnel
-        fields = ['civilite', 'prenom', 'nom', 'fonc', 'email', 'telephone', 'service', 'chef', 'presentation']
+        fields = ['civilite', 'prenom', 'nom', 'fonc', 'email', 'telephone', 'service', 'chef']
         labels = {'fonc': 'Fonction', 'service': 'Services'}
         help_texts = {'chef': "Chef de son service (Scolarité, Direction des Études, Direction générale…) ou de son "
                               "département : son nom et sa fonction sont imprimés sous la signature des documents "
                               "du service. Un chef de département valide aussi les notes ; le chef de la scolarité "
                               "délibère ; le directeur d'un Master signe les documents du Master.",
-                      'fonc': "Imprimée au-dessus de la signature (ex. Le Chef Service de la Scolarité).",
-                      'presentation': "Pour une démonstration à distance : rattaché au Service Scolarité, ce compte voit "
-                                      "tout comme le chef de la scolarité et imprime, mais ne modifie rien. Il se ferme "
-                                      "une heure après sa première connexion."}
+                      'fonc': "Imprimée au-dessus de la signature (ex. Le Chef Service de la Scolarité)."}
         widgets = {'service': forms.CheckboxSelectMultiple, 'email': forms.EmailInput()}
 
     def __init__(self, *args, editeur, **kwargs):
@@ -342,21 +383,9 @@ class PersonnelForm(BootstrapMixin, forms.ModelForm):
             raise forms.ValidationError("Seul un super utilisateur peut désigner un chef.")
         return chef
 
-    def clean_presentation(self):
-        presentation = self.cleaned_data.get('presentation')
-        if presentation != bool(self.instance.presentation) and not self.editeur.is_superuser:
-            raise forms.ValidationError("Seul un super utilisateur crée un compte de présentation.")
-        return presentation
-
     def clean(self):
         d = super().clean()
         services = d.get('service')
-        if d.get('presentation'):
-            if services and not any(s.pk in self.services_scolarite for s in services):
-                self.add_error('presentation', "Un compte de présentation doit être rattaché au Service Scolarité.")
-            if d.get('chef'):
-                self.add_error('presentation', "Un compte de présentation ne peut pas être chef (son nom serait "
-                                               "imprimé sur les documents).")
         if d.get('chef') and services:
             # Chaque service peut avoir un chef (même droits que ses agents hors scolarité et départements) : c'est
             # son nom qui est imprimé sur les documents du service. Un seul chef par service.

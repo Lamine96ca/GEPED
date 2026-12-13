@@ -18,7 +18,7 @@
   <h1>Créer mon compte</h1>
   {% if envoye %}
     <div class="alert alert-success d-flex gap-2"><i class="bi bi-envelope-check"></i>
-      <div>Un lien d'activation a été envoyé à <strong>{{ envoye }}</strong>. Ouvrez-le pour choisir votre mot de passe (valable 7 jours).</div></div>
+      <div>Si ce matricule et cette adresse correspondent à un étudiant de GePed, un e-mail vient d'être envoyé à cette adresse : ouvrez-le pour activer votre compte (lien valable 7 jours). Pensez à regarder dans les courriers indésirables. Rien reçu ? Adressez-vous au Service de la Scolarité.</div></div>
     <a href="{% url 'login' %}" class="btn btn-primary w-100">Aller à la connexion</a>
   {% else %}
     <p class="intro">Saisissez votre matricule et l'adresse e-mail enregistrée à la scolarité.</p>

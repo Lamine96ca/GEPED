@@ -11,6 +11,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from .redirections import adresse_interne
 from .forms import BatimentForm, ImportMatieresForm, SalleForm
 from .models import Batiment, Salle
 from .roles import salles_gestion_requise, salles_lecture_requise
@@ -103,7 +104,7 @@ def salles(request):
 
 def _retour(request):
     suivant = request.POST.get('suivant', '')
-    return redirect(suivant if suivant.startswith('/') and not suivant.startswith('//') else 'salles')
+    return redirect(adresse_interne(request, suivant) or 'salles')
 
 
 @login_required

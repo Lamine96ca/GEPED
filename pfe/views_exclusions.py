@@ -14,6 +14,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from .redirections import adresse_interne
 from . import exclusions
 from .models import Exclusion, Session
 from .roles import (exclusions_gestion_requise, exclusions_lecture_requise, get_profil, inscriptions_visibles,
@@ -47,7 +48,7 @@ def _visibles(profil):
 
 def _retour(request, defaut):
     suivant = request.POST.get('suivant', '')
-    if suivant.startswith('/') and not suivant.startswith('//'):
+    if adresse_interne(request, suivant):
         return redirect(suivant)
     return redirect(defaut)
 
