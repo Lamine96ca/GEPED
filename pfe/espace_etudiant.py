@@ -446,6 +446,49 @@ def cloturer_traitees_ailleurs(session=None):
     return len(a_clore)
 
 
+def demandes_en_ligne_requises(session):
+    """
+    Vrai si l'inscription de cette session doit venir d'une demande en ligne : la session commence au plus tôt
+    l'année de la première session qui a reçu des demandes (avant, les inscriptions se faisaient au guichet).
+    """
+    from .notes import _debut
+    if session is None:
+        return False
+    premiere = min((_debut(a) for a in DemandeEtudiant.objects.values_list('session__annee', flat=True).distinct()),
+                   default=None)
+    return premiere is not None and _debut(session.annee) >= premiere
+
+
+def inscrits_par_demande(session, etudiant_ids):
+    """Étudiants (parmi etudiant_ids) dont la demande en ligne de la session a été validée PAR LA SCOLARITÉ.
+    Une demande « classée » toute seule (inscription faite ailleurs : import, saisie) n'a pas d'auteur : elle ne compte pas."""
+    return set(DemandeEtudiant.objects.filter(
+        session=session, etudiant_id__in=set(etudiant_ids), statut=DemandeEtudiant.VALIDEE,
+        traitee_par__isnull=False).values_list('etudiant_id', flat=True))
+
+
+def raison_sans_demande_validee(inscription):
+    """
+    '' si l'inscription peut avoir son attestation d'inscription ou de réinscription : sa session est d'avant les
+    demandes en ligne, ou la scolarité a validé la demande en ligne de l'étudiant. Sinon : la raison du refus.
+    """
+    if not demandes_en_ligne_requises(inscription.session):
+        return ''
+    d = (DemandeEtudiant.objects.filter(etudiant_id=inscription.etudiant_id, session_id=inscription.session_id)
+         .order_by('-pk').first())
+    session = inscription.session.annee
+    if d is None:
+        return f"aucune demande en ligne déposée pour {session}"
+    if d.statut == DemandeEtudiant.EN_ATTENTE:
+        return f"sa demande en ligne pour {session} n'est pas encore validée"
+    if d.statut == DemandeEtudiant.REFUSEE:
+        return f"sa demande en ligne pour {session} a été refusée"
+    if not d.traitee_par_id:
+        return (f"son inscription {session} a été faite hors des demandes en ligne (import ou saisie) : "
+                f"sa demande n'a pas été validée par la scolarité")
+    return ''
+
+
 def rouvrir_demandes(etudiant_id, session_id):
     """
     Inscription de la session supprimée : la réinscription validée repasse « En attente », l'étudiant

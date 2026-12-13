@@ -666,6 +666,14 @@ class AttestationInscriptionForm(BootstrapMixin, forms.ModelForm):
             else:
                 self.add_error('licence', f"{etudiant.prenom} {etudiant.nom} n'a aucune inscription en {licence}.")
             return donnees
+        if self.TYPE == Attestation.INSCRIPTION and not self.instance.pk:
+            from .espace_etudiant import raison_sans_demande_validee
+            raison = raison_sans_demande_validee(self.inscription)
+            if raison:
+                self.add_error(None, f"{etudiant.prenom} {etudiant.nom} : {raison}. Pas d'attestation "
+                                     f"d'inscription ou de réinscription avant la validation de sa demande en ligne "
+                                     f"par la scolarité (menu Demandes en ligne).")
+                return donnees
         doublon = Attestation.objects.filter(type=self.TYPE, etudiant=etudiant, licence=licence,
                                              session=self.inscription.session)
         if self.instance.pk:
@@ -846,6 +854,7 @@ class AttestationFinEtudesForm(BootstrapMixin, forms.ModelForm):
         self.etudiant = etudiant
         self.manquants = [] if etudiant.ine else ['INE']
         self._verifier_matieres(etudiant)
+        self._verifier_soutenance(etudiant)
         return donnees
 
     def _verifier_matieres(self, e):
@@ -869,6 +878,25 @@ class AttestationFinEtudesForm(BootstrapMixin, forms.ModelForm):
                                  f"{len(self.non_validees)} sur {self.nb_matieres} non validée(s), détaillées "
                                  f"ci-dessous. Pas d'attestation de fin d'études avant la validation de toutes les "
                                  f"matières.")
+
+    def _verifier_soutenance(self, e):
+        """Soutenance du cycle notée et validée (P1 à P19, Master, Ingénieur, et les règlements 877/878/879)."""
+        from .models import Soutenance
+        libelle = dict(Inscription.CYCLE_CHOICES).get(self.cycle, self.cycle)
+        s = (Soutenance.objects.filter(etudiant=e, cycle=self.cycle).first()
+             # Cycle de la soutenance différent de celui de l'inscription : celle du même programme
+             or Soutenance.objects.filter(etudiant=e, filiere_id=self.inscription.filiere_id)
+             .order_by('-session__annee', '-id').first())
+        self.soutenance = s
+        if s is None:
+            self.add_error(None, f"{e.prenom} {e.nom} n'a aucune soutenance enregistrée pour le cycle {libelle} "
+                                 f"(menu Soutenances). Pas d'attestation de fin d'études sans soutenance validée.")
+        elif s.note_finale is None:
+            self.add_error(None, f"La soutenance de {e.prenom} {e.nom} n'est pas encore notée. Pas d'attestation "
+                                 f"de fin d'études sans soutenance validée.")
+        elif not s.validee:
+            self.add_error(None, f"La soutenance de {e.prenom} {e.nom} n'est pas validée (note "
+                                 f"{s.note_finale:g}/10). Pas d'attestation de fin d'études sans soutenance validée.")
 
     def save(self, session_actuelle=None, commit=True):
         attestation = super().save(commit=False)

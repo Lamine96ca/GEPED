@@ -274,7 +274,7 @@ def _attestation_inscription(e, inscriptions):
     (après son inscription ou sa réinscription). Un autre exemplaire : à la scolarité.
     {'inscription', 'attestation' (existante ou None), 'possible', 'raison'}.
     """
-    from . import exclusions, liste
+    from . import espace_etudiant as espace, exclusions, liste
     from .models import Attestation
     etat = {'inscription': None, 'attestation': None, 'possible': False, 'raison': '', 'obtenue': False}
     session = liste.session_par_defaut()
@@ -301,6 +301,9 @@ def _attestation_inscription(e, inscriptions):
         etat['raison'] = "Votre année est en congé académique : adressez-vous à la scolarité."
     elif exclusions.exclusions_en_vigueur([e.pk]).filter(filiere_id=i.filiere_id).exists():
         etat['raison'] = "Adressez-vous au Service de la Scolarité."
+    elif espace.raison_sans_demande_validee(i):
+        etat['raison'] = ("L'attestation sera disponible une fois votre demande d'inscription en ligne validée "
+                          "par la scolarité.")
     else:
         etat['possible'] = True
     return etat

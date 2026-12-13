@@ -447,6 +447,16 @@ class GpedTests(TestCase):
             n.rattrapage = 7
             n.calculer()
             n.save()
+        # Toutes les matières validées, mais pas de soutenance validée : refus
+        from .models import Soutenance
+        self.assertContains(self.client.post(url, {'matricule': 'M0', 'cycle': ''}),
+                            'aucune soutenance enregistrée pour le cycle Licence')
+        s = Soutenance.objects.create(etudiant=e, cycle='Licence', filiere=self.info, session=self.session,
+                                      promotion=self.p18, note=4)
+        self.assertContains(self.client.post(url, {'matricule': 'M0', 'cycle': ''}),
+                            'n&#x27;est pas validée (note 4/10)')
+        s.note = 8
+        s.save()
 
         # Sans choix de cycle : celui de la dernière inscription (Licence 2025-2026, Informatique)
         r = self.client.post(url, {'matricule': 'M0', 'cycle': ''})
@@ -3010,6 +3020,40 @@ class GpedTests(TestCase):
         d.refresh_from_db()
         self.assertEqual((d.statut, d.photo.name), (DemandeEtudiant.VALIDEE, ''))
         self.assertTrue(Inscription.objects.filter(etudiant=e, session=self.session, licence=self.l3).exists())
+
+    def test_attestation_inscription_seulement_apres_demande_validee(self):
+        # Session des demandes en ligne : pas d'attestation d'inscription tant que la scolarité n'a pas validé la
+        # demande de l'étudiant ; les sessions d'avant (inscriptions au guichet) ne sont pas concernées
+        from .attestations_groupees import groupes
+        from .models import Attestation, DemandeEtudiant
+        scol = User.objects.get(username='scol')
+        e = Etudiant.objects.get(matricule='M0')
+        autre = Etudiant.objects.create(matricule='R8', prenom='Kadi', nom='SOW', email='sow@t.local')
+        DemandeEtudiant.objects.create(etudiant=autre, session=self.session, type='reinscription', licence=self.licence)
+        Inscription.objects.create(etudiant=e, session=self.s2425, licence=self.l2, filiere=self.info)
+        self.connecter('scol')
+        url = reverse('attestations_type', args=['inscription'])
+
+        def demander():
+            return self.client.post(url, {'matricule': 'M0', 'licence': self.licence.pk, 'session': self.session.pk})
+        self.assertContains(demander(), 'aucune demande en ligne déposée pour 2025-2026')
+        d = DemandeEtudiant.objects.create(etudiant=e, session=self.session, type='reinscription', licence=self.licence)
+        self.assertContains(demander(), 'n&#x27;est pas encore validée')
+        # Classée toute seule (inscription faite ailleurs) : ne compte pas
+        DemandeEtudiant.objects.filter(pk=d.pk).update(statut=DemandeEtudiant.VALIDEE)
+        self.assertContains(demander(), 'faite hors des demandes en ligne')
+        self.assertEqual([m for g in groupes(self.session, [self.info.pk], True) for i, m in g.ecartes
+                          if i.etudiant_id == e.pk], ['Demande en ligne non validée par la scolarité'])
+        self.assertFalse(Attestation.objects.filter(type=Attestation.INSCRIPTION, etudiant=e).exists())
+        # Validée par la scolarité : l'attestation est délivrée
+        DemandeEtudiant.objects.filter(pk=d.pk).update(traitee_par=scol)
+        demander()
+        self.assertTrue(Attestation.objects.filter(type=Attestation.INSCRIPTION, etudiant=e,
+                                                   session=self.session).exists())
+        # Session d'avant les demandes en ligne : rien à vérifier
+        self.client.post(url, {'matricule': 'M0', 'licence': self.l2.pk, 'session': self.s2425.pk})
+        self.assertTrue(Attestation.objects.filter(type=Attestation.INSCRIPTION, etudiant=e,
+                                                   session=self.s2425).exists())
 
     def test_demandes_reglees_ailleurs_quittent_la_liste(self):
         from .models import DemandeEtudiant

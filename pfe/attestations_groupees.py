@@ -47,6 +47,7 @@ class Groupe:
 
 def groupes(session, filiere_ids, inclure_redoublants=False):
     """[Groupe] par programme (ordre alphabétique des programmes, puis des étudiants)."""
+    from .espace_etudiant import demandes_en_ligne_requises, inscrits_par_demande
     from .exclusions import exclusions_en_vigueur
     niveaux = niveaux_premiere_annee()
     inscriptions = list(Inscription.objects.filter(session=session, filiere_id__in=list(filiere_ids),
@@ -60,13 +61,15 @@ def groupes(session, filiere_ids, inclure_redoublants=False):
               .select_related('filiere', 'session').order_by('session__annee')):
         autres[x.etudiant_id].append(x)
     exclus = {(e.etudiant_id, e.filiere_id) for e in exclusions_en_vigueur(etudiants)}
+    # Session des demandes en ligne : seuls les étudiants dont la scolarité a validé la demande
+    par_demande = inscrits_par_demande(session, etudiants) if demandes_en_ligne_requises(session) else None
     existantes = {(a.etudiant_id, a.licence_id, a.session_id): a for a in Attestation.objects.filter(
         type=Attestation.INSCRIPTION, session=session, etudiant_id__in=etudiants)}
 
     par_programme = {}
     for i in inscriptions:
         g = par_programme.setdefault(i.filiere_id, Groupe(i.filiere))
-        motif = _motif_ecart(i, autres[i.etudiant_id], exclus, inclure_redoublants)
+        motif = _motif_ecart(i, autres[i.etudiant_id], exclus, inclure_redoublants, par_demande)
         if motif:
             g.ecartes.append((i, motif))
         else:
@@ -75,9 +78,11 @@ def groupes(session, filiere_ids, inclure_redoublants=False):
     return list(par_programme.values())
 
 
-def _motif_ecart(inscription, toutes, exclus, inclure_redoublants):
+def _motif_ecart(inscription, toutes, exclus, inclure_redoublants, par_demande=None):
     if inscription.etudiant.preinscrit:
         return 'Préinscrit (inscription pas encore faite)'
+    if par_demande is not None and inscription.etudiant_id not in par_demande:
+        return 'Demande en ligne non validée par la scolarité'
     if getattr(inscription, 'conge', None) is not None:
         return 'En congé académique'
     if (inscription.etudiant_id, inscription.filiere_id) in exclus:
