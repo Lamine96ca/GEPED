@@ -98,10 +98,10 @@
                 <div class="note-verrou mt-md-4"><i class="bi bi-info-circle"></i><span>Aucune fiche personnel n'est liée à ce compte : le téléphone n'est pas enregistrable.</span></div>
               {% endif %}
             </div>
-            <div class="col-md-6">
-              <label class="form-label" for="{{ form_coord.mot_de_passe.id_for_label }}">{{ form_coord.mot_de_passe.label }}</label>
+            <div class="col-md-6" id="bloc-mdp-email" data-email-actuel="{{ form_coord.email_actuel }}"
+                 {% if not form_coord.mot_de_passe.errors %}hidden{% endif %}>
+              <label class="form-label" for="{{ form_coord.mot_de_passe.id_for_label }}">Mot de passe actuel, pour confirmer la nouvelle adresse</label>
               <div class="champ-icone"><i class="bi bi-lock"></i>{{ form_coord.mot_de_passe }}</div>
-              <div class="form-text">{{ form_coord.mot_de_passe.help_text }}</div>
               {% for err in form_coord.mot_de_passe.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
             </div>
             <div class="col-12">
@@ -153,6 +153,19 @@
 {% block scripts %}
 {% if fiche_photo %}{% include 'pfe/_modal_photo.html' %}{% endif %}
 <script>
+  // Coordonnées : le mot de passe n'est demandé que si l'adresse e-mail change
+  (function () {
+    var bloc = document.getElementById('bloc-mdp-email');
+    var email = document.getElementById('{{ form_coord.email.id_for_label }}');
+    if (!bloc || !email) return;
+    function suivre() {
+      var change = email.value.trim().toLowerCase() !== bloc.dataset.emailActuel.toLowerCase();
+      bloc.hidden = !change && !bloc.querySelector('.invalid-feedback');
+    }
+    email.addEventListener('input', suivre);
+    suivre();
+  })();
+
   // Afficher / masquer les mots de passe
   document.querySelectorAll('[data-voir-mdp]').forEach(function (b) {
     b.addEventListener('click', function () {

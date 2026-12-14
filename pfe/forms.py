@@ -204,11 +204,7 @@ class CoordonneesForm(BootstrapMixin, forms.Form):
         else:
             self.fields['telephone'].required = True
         if not self.is_bound:
-            self.initial = {
-                'email': self.email_actuel,
-                'telephone': (self.personnel.telephone if self.personnel
-                              else (self.etudiant.telephone or '') if self.etudiant else ''),
-            }
+            self.initial = {'email': self.email_actuel, 'telephone': self.telephone_actuel}
 
     @property
     def email_actuel(self):
@@ -218,6 +214,17 @@ class CoordonneesForm(BootstrapMixin, forms.Form):
     def email_change(self):
         """La saisie change l'adresse e-mail (formulaire validé)."""
         return (self.cleaned_data.get('email') or '').lower() != self.email_actuel.lower()
+
+    @property
+    def telephone_actuel(self):
+        if self.personnel:
+            return self.personnel.telephone or ''
+        return (self.etudiant.telephone or '') if self.etudiant else ''
+
+    @property
+    def telephone_change(self):
+        """La saisie change le téléphone (formulaire validé ; compte sans téléphone : jamais)."""
+        return 'telephone' in self.fields and (self.cleaned_data.get('telephone') or '') != self.telephone_actuel
 
     def clean_email(self):
         email = self.cleaned_data['email'].strip().lower()
@@ -280,7 +287,11 @@ def appliquer_email(user, email):
 
 
 class MotDePasseForm(BootstrapMixin, PasswordChangeForm):
-    pass
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Django place le curseur sur « Mot de passe actuel » : sur « Mon compte », la page sautait à ce formulaire
+        # (et quittait les coordonnées) à chaque ouverture.
+        self.fields['old_password'].widget.attrs.pop('autofocus', None)
 
 
 # ------------------------------------------------------------------ gestion du personnel

@@ -1045,11 +1045,14 @@ def mon_compte(request):
         form_coord = CoordonneesForm(request.POST, user=request.user)
         if form_coord.is_valid():
             change = form_coord.email_change
+            if not change and not form_coord.telephone_change:
+                messages.info(request, "Aucune modification : vos coordonnées sont déjà à jour.")
+                return redirect('mon_compte')
             ancienne = adresse_utilisable(form_coord.email_actuel) if change else ''
             form_coord.save(avec_email=change and not ancienne)
             if not change:
                 request.session.pop(CLE_CHANGEMENT_EMAIL, None)
-                messages.success(request, "Vos coordonnées ont été mises à jour.")
+                messages.success(request, "Votre numéro de téléphone a été mis à jour.")
             elif not ancienne:
                 # Aucune ancienne adresse où envoyer un code : le mot de passe, vérifié, suffit
                 messages.success(request, "Vos coordonnées ont été mises à jour.")

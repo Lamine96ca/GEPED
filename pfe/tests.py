@@ -7000,6 +7000,28 @@ class SecuriteTests(TestCase):
         p.refresh_from_db()
         self.assertEqual(p.email, 'nouveau@exemple.org')
 
+    # --- Mon compte : pas de faux succès, et la page ne saute plus au formulaire du mot de passe
+    def test_mon_compte_coordonnees_sans_changement(self):
+        self.connecter('info')
+        r = self.client.get(reverse('mon_compte'))
+        self.assertNotIn('autofocus', r.content.decode())
+        self.assertContains(r, 'id="bloc-mdp-email"')
+        r = self.client.post(reverse('mon_compte'), {'coordonnees': '1', 'email': 'INFO@t.local', 'telephone': ' 2 '},
+                             follow=True)
+        self.assertContains(r, 'Aucune modification')
+        self.assertNotContains(r, 'ont été mises à jour')
+        self.assertNotContains(r, 'téléphone a été mis à jour')
+        r = self.client.post(reverse('mon_compte'), {'coordonnees': '1', 'email': 'info@t.local', 'telephone': '3'},
+                             follow=True)
+        self.assertContains(r, 'Votre numéro de téléphone a été mis à jour.')
+        self.assertEqual(Personnel.objects.get(utilisateur__username='info').telephone, '3')
+        # Nouvelle adresse sans mot de passe : l'erreur reste visible dans les coordonnées
+        r = self.client.post(reverse('mon_compte'), {'coordonnees': '1', 'email': 'autre@exemple.org', 'telephone': '3'})
+        html = r.content.decode()
+        bloc = html.split('id="bloc-mdp-email"', 1)[1].split('</div>', 1)[0]
+        self.assertNotIn('hidden', bloc)
+        self.assertIn("Saisissez votre mot de passe actuel", html)
+
     # --- Retours après une action : jamais vers un autre site
     def test_redirections_internes_seulement(self):
         self.connecter('scol')
