@@ -5217,6 +5217,11 @@ class ConnexionDeuxEtapesTests(TestCase):
         User.objects.create_user('sans_mail', email='', password=cls.MDP)
         User.objects.create_user('fictif', email='admin@gped.local', password=cls.MDP)
 
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()                                    # essais de connexion comptés : chaque test repart de zéro
+        self.addCleanup(cache.clear)
+
     def etape1(self, login='agent', **extra):
         return self.client.post(reverse('login'), {'username': login, 'password': self.MDP, **extra})
 
@@ -5294,7 +5299,7 @@ class ConnexionDeuxEtapesTests(TestCase):
         self.client.post(reverse('connexion_code'), {'code': second})
         self.assertTrue(self.connecte())
 
-    def test_tous_sauf_le_super_utilisateur(self):
+    def test_super_utilisateur_aussi_sauf_sans_adresse(self):
         from django.core import mail
         # Sans adresse utilisable (vide, ou fictive en .local) : connexion refusée, avec un message clair
         for login in ('sans_mail', 'fictif'):
@@ -5302,12 +5307,71 @@ class ConnexionDeuxEtapesTests(TestCase):
             r = self.etape1(login)
             self.assertContains(r, "n'a pas d'adresse e-mail valide")
             self.assertFalse(self.connecte(), login)
-        # Super utilisateur : le mot de passe suffit, même sans adresse
-        User.objects.create_superuser('patron', email='', password=self.MDP)
+        # Super utilisateur avec une vraie adresse : code par e-mail, comme le personnel
+        User.objects.create_superuser('patron', email='patron@exemple.org', password=self.MDP)
         r = self.etape1('patron')
+        self.assertRedirects(r, reverse('connexion_code'))
+        self.assertFalse(self.connecte())
+        self.assertEqual(mail.outbox[-1].to, ['patron@exemple.org'])
+        self.client.post(reverse('connexion_code'), {'code': self.code_recu()})
+        self.assertTrue(self.connecte())
+        # Super utilisateur sans adresse utilisable : le mot de passe suffit (jamais enfermé dehors)
+        self.client.logout()
+        n = len(mail.outbox)
+        User.objects.create_superuser('secours', email='secours@gped.local', password=self.MDP)
+        r = self.etape1('secours')
         self.assertRedirects(r, reverse('tableau_de_bord'), fetch_redirect_response=False)
         self.assertTrue(self.connecte())
-        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(len(mail.outbox), n)
+
+    def test_essais_limites_par_identifiant(self):
+        from unittest import mock
+        from django.core.cache import cache
+        cache.clear()
+        for _ in range(5):
+            r = self.client.post(reverse('login'), {'username': 'agent', 'password': 'faux'})
+            self.assertContains(r, 'Identifiant ou mot de passe incorrect')
+        # Au seuil : bloqué, même avec le bon mot de passe, et rien n'est envoyé
+        r = self.etape1()
+        self.assertContains(r, 'Trop de tentatives de connexion')
+        self.assertNotIn('connexion_en_attente', self.client.session)
+        # Identifiant qui n'existe pas : exactement le même comportement (rien ne dit si le compte existe)
+        for _ in range(5):
+            self.client.post(reverse('login'), {'username': 'personne', 'password': 'faux'}, REMOTE_ADDR='10.9.9.9')
+        r = self.client.post(reverse('login'), {'username': 'personne', 'password': 'faux'}, REMOTE_ADDR='10.9.9.9')
+        self.assertContains(r, 'Trop de tentatives de connexion')
+        # Changer d'adresse ou d'écriture de l'identifiant n'y change rien
+        r = self.client.post(reverse('login'), {'username': ' AGENT ', 'password': self.MDP}, REMOTE_ADDR='10.1.1.1',
+                             HTTP_X_FORWARDED_FOR='10.2.2.2')
+        self.assertContains(r, 'Trop de tentatives de connexion')
+        # Une minute plus tard : un essai de plus est permis ; un nouvel échec double l'attente
+        import time
+        plus_tard = time.time() + 61
+        with mock.patch('pfe.views_connexion.time.time', return_value=plus_tard):
+            r = self.client.post(reverse('login'), {'username': 'agent', 'password': 'faux'})
+            self.assertContains(r, 'Identifiant ou mot de passe incorrect')
+            r = self.etape1()
+            self.assertContains(r, 'réessayez dans 2 minutes')
+        with mock.patch('pfe.views_connexion.time.time', return_value=plus_tard + 121):
+            r = self.etape1()                                             # bon mot de passe : remis à zéro
+        self.assertRedirects(r, reverse('connexion_code'))
+        self.client.get(reverse('login'))
+        with mock.patch('pfe.views_connexion.time.time', return_value=plus_tard + 122):
+            r = self.client.post(reverse('login'), {'username': 'agent', 'password': 'faux'})
+        self.assertContains(r, 'Identifiant ou mot de passe incorrect')
+
+    def test_essais_limites_par_appareil(self):
+        from django.core.cache import cache
+        cache.clear()
+        # 20 identifiants différents depuis la même adresse : l'appareil est bloqué, même pour un vrai compte
+        for i in range(20):
+            self.client.post(reverse('login'), {'username': f'essai{i}', 'password': 'faux'}, REMOTE_ADDR='10.5.5.5',
+                             HTTP_X_FORWARDED_FOR=f'1.2.3.{i}')
+        r = self.client.post(reverse('login'), {'username': 'agent', 'password': self.MDP}, REMOTE_ADDR='10.5.5.5')
+        self.assertContains(r, 'Trop de tentatives de connexion')
+        # Une autre adresse n'est pas touchée
+        r = self.client.post(reverse('login'), {'username': 'agent', 'password': self.MDP}, REMOTE_ADDR='10.5.5.6')
+        self.assertRedirects(r, reverse('connexion_code'))
 
     def test_interrupteur_d_urgence(self):
         from django.test import override_settings
@@ -5318,6 +5382,8 @@ class ConnexionDeuxEtapesTests(TestCase):
 
     def test_mauvais_mot_de_passe_et_echec_d_envoi(self):
         from unittest import mock
+        from django.core.cache import cache
+        cache.clear()
         r = self.client.post(reverse('login'), {'username': 'agent', 'password': 'faux'})
         self.assertContains(r, 'Identifiant ou mot de passe incorrect')
         with mock.patch('django.core.mail.EmailMultiAlternatives.send', side_effect=OSError('SMTP')):
@@ -6990,3 +7056,20 @@ class SecuriteTests(TestCase):
             call_command('gped_demo', '--etudiants', '1')
         from .management.commands import gped_demo
         self.assertFalse(hasattr(gped_demo, 'MOT_DE_PASSE_DEMO'))
+
+    # --- DEBUG : désactivé tant que GPED_DEBUG=1 n'est pas écrit
+    def test_debug_desactive_par_defaut(self):
+        # Sans GPED_DEBUG : production (site Passenger, migrate, gped_demo…), sauf runserver et test sur le poste
+        import subprocess
+        import sys
+        racine = pathlib_path(__file__).resolve().parent.parent
+        if (racine / '.env').exists():
+            self.skipTest('.env présent : il fixe GPED_DEBUG')
+        env = {k: v for k, v in os.environ.items() if k != 'GPED_DEBUG'}
+        for commande, attendu in (('passenger', 'False True'), ('migrate', 'False True'), ('gped_demo', 'False True'),
+                                  ('runserver', 'True None'), ('test', 'True None')):
+            code = (f"import sys; sys.argv=['manage.py', '{commande}'];"
+                    "import config.settings as s; print(s.DEBUG, getattr(s, 'SECURE_SSL_REDIRECT', None))")
+            sortie = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, env=env,
+                                    cwd=str(racine))
+            self.assertEqual(sortie.stdout.strip(), attendu, f'{commande} : {sortie.stderr}')

@@ -258,8 +258,8 @@ def modele_xlsx():
 # ------------------------------------------------------------------ vérification publique
 
 def _appareil(request):
-    relais = request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[-1].strip()
-    brut = f"{request.META.get('REMOTE_ADDR', '') or 'inconnue'}|{relais[:45]}"
+    """Adresse vue par le serveur (REMOTE_ADDR) ; jamais X-Forwarded-For, que le client peut écrire lui-même."""
+    brut = request.META.get('REMOTE_ADDR', '') or 'inconnue'
     return 'diplome:' + hashlib.sha256(brut.encode()).hexdigest()[:32]
 
 

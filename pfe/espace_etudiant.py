@@ -50,11 +50,10 @@ def _norm(v):
 
 def _ip(request):
     """
-    Adresse de l'appareil. La PREMIÈRE valeur de X-Forwarded-For est choisie par le client (falsifiable) :
-    on prend l'adresse vue par le serveur, et la DERNIÈRE valeur ajoutée par le relais s'il y en a un.
+    Adresse de l'appareil : celle vue par le serveur (REMOTE_ADDR). X-Forwarded-For n'est pas lu : le client
+    peut l'écrire lui-même (il contournerait la limite en le changeant à chaque essai).
     """
-    relais = request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[-1].strip()
-    return f"{request.META.get('REMOTE_ADDR', '') or 'inconnue'}|{relais[:45]}"
+    return request.META.get('REMOTE_ADDR', '') or 'inconnue'
 
 
 def _cles(request, ine):

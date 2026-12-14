@@ -65,7 +65,7 @@ Aucun secret n'est écrit dans le code :
 
 - **Clé secrète** : variable `GPED_SECRET_KEY` en production ; en local, fichier `config/cle_secrete.txt`
   (créé automatiquement au premier lancement).
-- **Mode développement** : `GPED_DEBUG=1` par défaut ; en production, `GPED_DEBUG=0`.
+- **Mode développement** : actif d'office pour `manage.py runserver` et `manage.py test` (le poste n'a pas de `.env`). Toute autre commande, et le site sur le serveur, démarrent en mode production si `GPED_DEBUG` n'est pas écrit ; pour `gped_demo` sur le poste : `$env:GPED_DEBUG=1`.
 - **Base MySQL** : `GPED_DB_NAME`, `GPED_DB_USER`, `GPED_DB_PASSWORD`, `GPED_DB_HOST`, `GPED_DB_PORT`.
 - **Domaine** : `GPED_ALLOWED_HOSTS` et `GPED_URL_PUBLIQUE` (QR codes des attestations).
 

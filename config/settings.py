@@ -62,8 +62,12 @@ def _cle_secrete():
 
 SECRET_KEY = _cle_secrete()
 
-# Mode développement par défaut ; en production : GPED_DEBUG=0 (pages d'erreur détaillées désactivées)
-DEBUG = os.environ.get('GPED_DEBUG', '1') == '1'
+# Production par défaut (pages d'erreur détaillées désactivées, HTTPS exigé) : un .env oublié ou incomplet sur le
+# serveur ne publie jamais les détails des erreurs. Seules exceptions, sur le poste de développement (qui n'a pas de
+# .env) : « manage.py runserver » et « manage.py test », que le serveur o2switch (Passenger) ne lance jamais.
+# GPED_DEBUG, s'il est écrit (.env, variable d'environnement), décide toujours.
+_COMMANDE_DEV = len(os.sys.argv) > 1 and os.sys.argv[1] in ('runserver', 'test')
+DEBUG = os.environ.get('GPED_DEBUG', '1' if _COMMANDE_DEV else '0') == '1'
 
 # Adresses autorisées : localhost par défaut, plus celles de GPED_ALLOWED_HOSTS (séparées par des virgules),
 # ex. l'adresse du PC sur le Wi-Fi pour tester depuis un téléphone, ou le domaine en production.
