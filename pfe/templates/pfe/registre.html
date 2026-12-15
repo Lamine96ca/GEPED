@@ -1,0 +1,136 @@
+{% extends 'pfe/base.html' %}
+{% load humanize %}
+{% block titre %}Registre des références{% endblock %}
+{% block titre_page %}Registre des références{% endblock %}
+{% block sous_titre %}<div class="sous-titre">Tous les numéros sortis de la scolarité : attestations, relevés de notes et documents administratifs · un seul compteur · prochain numéro : <b>{{ prochain }}</b></div>{% endblock %}
+{% block actions %}
+  <a class="btn btn-light" href="?{{ request.GET.urlencode }}{% if request.GET %}&amp;{% endif %}export=xlsx"><i class="bi bi-file-earmark-excel"></i> <span class="d-none d-sm-inline">Exporter</span></a>
+  <button type="button" class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#nouveau-document" aria-expanded="{% if ouvrir_formulaire %}true{% else %}false{% endif %}" aria-controls="nouveau-document"><i class="bi bi-plus-lg"></i> <span class="d-none d-sm-inline">Nouveau document</span></button>
+{% endblock %}
+{% block contenu %}
+<!-- Nouveau document administratif : numéro réservé dans GePed, ou document déjà numéroté à la main -->
+<div class="collapse {% if ouvrir_formulaire %}show{% endif %} mb-3" id="nouveau-document">
+  <div class="card carte-gped">
+    <div class="card-header"><i class="bi bi-journal-plus text-primary"></i> Nouveau document administratif</div>
+    <div class="card-body">
+      <form method="post" class="row g-3" id="form-registre">
+        {% csrf_token %}
+        <div class="col-12">
+          {% for code, lib in modes %}
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="mode" id="mode-{{ code }}" value="{{ code }}"
+                     {% if saisie.mode == code or not saisie.mode and forloop.first %}checked{% endif %}>
+              <label class="form-check-label" for="mode-{{ code }}">{{ lib }}</label>
+            </div>
+          {% endfor %}
+          <div class="small text-secondary mt-1" data-mode="reserve">GePed donne le numéro suivant du compteur unique ({{ prochain }} pour l'instant) : recopiez-le sur le document avant de l'imprimer.</div>
+          <div class="small text-secondary mt-1" data-mode="existant" hidden>Pour un document déjà sorti avec un numéro écrit à la main : GePed refuse un numéro déjà enregistré.</div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="intitule">Nom du document *</label>
+          <input class="form-control" id="intitule" name="intitule" list="suggestions-documents" maxlength="150" required value="{{ saisie.intitule|default:'' }}" placeholder="Ex. Lettre d'authentification de diplômes">
+          <datalist id="suggestions-documents">{% for s in suggestions %}<option value="{{ s }}">{% endfor %}</datalist>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="date_document">Date du document *</label>
+          <input class="form-control" type="date" id="date_document" name="date_document" required value="{{ saisie.date_document|default:aujourdhui }}">
+        </div>
+        <div class="col-md-3" data-mode="reserve">
+          <label class="form-label" for="suffixe">Suffixe</label>
+          <select class="form-select" id="suffixe" name="suffixe">
+            {% for code, lib in suffixes %}<option value="{{ code }}"{% if saisie.suffixe == code %} selected{% endif %}>{{ lib }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3" data-mode="existant" hidden>
+          <label class="form-label" for="reference">N° écrit sur le document *</label>
+          <input class="form-control" id="reference" name="reference" maxlength="50" value="{{ saisie.reference|default:'' }}" placeholder="0045/ISTM/SS/26">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="objet">Objet</label>
+          <input class="form-control" id="objet" name="objet" maxlength="255" value="{{ saisie.objet|default:'' }}" placeholder="Ex. Confirmation de l'authenticité des diplômes">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="destinataire">Destinataire</label>
+          <input class="form-control" id="destinataire" name="destinataire" maxlength="200" value="{{ saisie.destinataire|default:'' }}" placeholder="Ex. Ministère de l'Enseignement Supérieur">
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="matricules">Étudiants concernés <span class="text-secondary small">(facultatif : matricules séparés par des espaces ou des virgules)</span></label>
+          <textarea class="form-control" id="matricules" name="matricules" rows="2">{{ saisie.matricules|default:'' }}</textarea>
+        </div>
+        <div class="col-12 d-flex gap-2">
+          <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> <span data-mode="reserve">Réserver le numéro</span><span data-mode="existant" hidden>Enregistrer le document</span></button>
+          <button type="button" class="btn btn-light" data-bs-toggle="collapse" data-bs-target="#nouveau-document">Fermer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Recherche dans tout le registre -->
+<div class="card carte-gped liste">
+  <div class="card-header">
+    <form method="get" class="d-flex flex-wrap gap-2">
+      <div class="champ-icone" style="min-width:220px"><i class="bi bi-hash"></i>
+        <input type="search" name="numero" value="{{ f.numero }}" class="form-control form-control-sm" style="height:38px" placeholder="N° de référence (994, 0994/26…)" autofocus>
+      </div>
+      <div class="champ-icone" style="min-width:220px"><i class="bi bi-search"></i>
+        <input type="search" name="qui" value="{{ f.qui }}" class="form-control form-control-sm" style="height:38px" placeholder="Étudiant, matricule, document, destinataire">
+      </div>
+      <select name="type" class="form-select form-select-sm" style="height:38px;width:auto" title="Type de document" onchange="this.form.submit()">
+        <option value="">Tous les documents</option>
+        {% for code, lib in types %}<option value="{{ code }}"{% if f.type == code %} selected{% endif %}>{{ lib }}</option>{% endfor %}
+      </select>
+      <select name="annee" class="form-select form-select-sm" style="height:38px;width:auto" title="Année" onchange="this.form.submit()">
+        <option value="">Toutes les années</option>
+        {% for a in annees %}<option value="{{ a }}"{% if f.annee == a|stringformat:'s' %} selected{% endif %}>{{ a }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn btn-sm btn-light" style="height:38px"><i class="bi bi-search"></i> Rechercher</button>
+    </form>
+  </div>
+  <div class="px-4 pt-3 small text-secondary"><i class="bi bi-journal-text text-primary"></i> {{ page.paginator.count|intcomma }} document{{ page.paginator.count|pluralize }} avec ces filtres</div>
+  <div class="table-responsive mt-2">
+    <table class="table table-etudiants mb-0">
+      <thead><tr><th>N° de référence</th><th>Document</th><th>Concerne</th><th>Date</th><th></th></tr></thead>
+      <tbody>
+      {% for x in page %}
+        <tr style="cursor:default">
+          <td class="text-nowrap fw-semibold" style="color:var(--encre)">{{ x.num_ref }}{% if x.annule %} <span class="pill pill-danger">Annulé</span>{% endif %}</td>
+          <td style="white-space:normal;max-width:320px">{{ x.titre }}<div class="small text-secondary">{{ x.genre }}{% if x.objet %} · {{ x.objet }}{% endif %}</div></td>
+          <td style="white-space:normal;max-width:280px">{{ x.concerne }}</td>
+          <td class="text-nowrap">{{ x.date|date:'d/m/Y'|default:'—' }}</td>
+          <td class="text-end text-nowrap">
+            {% if x.type == 'attestation' %}<a class="btn btn-icone" href="{% url 'attestation_pdf' x.pk %}" target="_blank" rel="noopener" title="Ouvrir l'attestation (PDF)"><i class="bi bi-file-earmark-pdf"></i></a>
+            {% elif x.type == 'releve' %}<a class="btn btn-icone" href="{% url 'releve_pdf' x.pk %}" target="_blank" rel="noopener" title="Ouvrir le relevé (PDF)"><i class="bi bi-file-earmark-pdf"></i></a>
+            {% else %}{% if x.scan %}<a class="btn btn-icone" href="{% url 'registre_scan' x.pk %}" target="_blank" rel="noopener" title="Document signé (PDF)"><i class="bi bi-file-earmark-pdf"></i></a>{% endif %}<a class="btn btn-icone" href="{% url 'registre_document' x.pk %}" title="Fiche du document"><i class="bi bi-eye"></i></a>{% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5"><div class="etat-vide"><i class="bi bi-journal-text"></i>Aucun document avec ces filtres.</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page.paginator.num_pages > 1 %}
+    <div class="d-flex justify-content-between align-items-center px-4 py-3 small">
+      <span class="text-secondary">Page {{ page.number }} / {{ page.paginator.num_pages }}</span>
+      <div class="d-flex gap-2">
+        {% if page.has_previous %}<a class="btn btn-sm btn-light" href="?numero={{ f.numero|urlencode }}&amp;qui={{ f.qui|urlencode }}&amp;type={{ f.type }}&amp;annee={{ f.annee }}&amp;page={{ page.previous_page_number }}"><i class="bi bi-chevron-left"></i> Précédente</a>{% endif %}
+        {% if page.has_next %}<a class="btn btn-sm btn-light" href="?numero={{ f.numero|urlencode }}&amp;qui={{ f.qui|urlencode }}&amp;type={{ f.type }}&amp;annee={{ f.annee }}&amp;page={{ page.next_page_number }}">Suivante <i class="bi bi-chevron-right"></i></a>{% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>
+<script>
+  (function () {
+    var form = document.getElementById('form-registre');
+    if (!form) return;
+    function appliquer() {
+      var mode = form.querySelector('input[name="mode"]:checked').value;
+      form.querySelectorAll('[data-mode]').forEach(function (el) { el.hidden = el.getAttribute('data-mode') !== mode; });
+      document.getElementById('reference').required = mode === 'existant';
+    }
+    form.querySelectorAll('input[name="mode"]').forEach(function (r) { r.addEventListener('change', appliquer); });
+    appliquer();
+  })();
+</script>
+{% endblock %}

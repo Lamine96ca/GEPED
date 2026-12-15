@@ -137,6 +137,9 @@
       {% if profil.gere_etudiants %}
         <a class="nav-link {% if actif == 'releves' %}active{% endif %}" href="{% url 'releves' %}"><i class="bi bi-file-earmark-spreadsheet"></i> Relevés de notes</a>
       {% endif %}
+      {% if profil.est_scolarite %}
+        <a class="nav-link {% if actif == 'registre' %}active{% endif %}" href="{% url 'registre' %}"><i class="bi bi-journal-text"></i> Registre des références</a>
+      {% endif %}
       <!-- 3. Matières -->
       {% if profil.voit_matieres %}
       <a class="nav-link {% if actif == 'matieres' %}active{% endif %}" href="{% url 'matieres_liste' %}"><i class="bi bi-journal-bookmark"></i> Matières</a>

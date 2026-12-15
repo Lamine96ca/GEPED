@@ -1,0 +1,66 @@
+{% extends 'pfe/base.html' %}
+{% block titre %}{{ doc.num_ref }}{% endblock %}
+{% block titre_page %}{{ doc.num_ref }}{% endblock %}
+{% block sous_titre %}<div class="sous-titre">{{ doc.intitule }} · {{ doc.get_mode_display }}{% if doc.annule %} · <span class="pill pill-danger">Annulé</span>{% endif %}</div>{% endblock %}
+{% block actions %}
+  <a href="{% url 'registre' %}" class="btn btn-light"><i class="bi bi-arrow-left"></i> <span class="d-none d-sm-inline">Registre</span></a>
+{% endblock %}
+{% block contenu %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card carte-gped">
+      <div class="card-header"><i class="bi bi-journal-text text-primary"></i> Document</div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-sm-4">N° de référence</dt><dd class="col-sm-8 fw-semibold">{{ doc.num_ref }}</dd>
+          <dt class="col-sm-4">Document</dt><dd class="col-sm-8">{{ doc.intitule }}</dd>
+          <dt class="col-sm-4">Date du document</dt><dd class="col-sm-8">{{ doc.date_document|date:'d/m/Y' }}</dd>
+          <dt class="col-sm-4">Étudiants concernés</dt>
+          <dd class="col-sm-8">{% for e in doc.etudiants.all %}<a href="{% url 'etudiant_fiche' e.pk %}">{{ e.prenom }} {{ e.nom }}</a> · {{ e.matricule }}{% if not forloop.last %}<br>{% endif %}{% empty %}—{% endfor %}</dd>
+          <dt class="col-sm-4">Enregistré</dt><dd class="col-sm-8">le {{ doc.date_creation|date:'d/m/Y à H:i' }}{% if doc.cree_par %} par {{ doc.cree_par.get_full_name|default:doc.cree_par.username }}{% endif %}</dd>
+          {% if doc.annule %}
+            <dt class="col-sm-4 text-danger">Annulé</dt><dd class="col-sm-8">le {{ doc.annule_le|date:'d/m/Y à H:i' }}{% if doc.annule_par %} par {{ doc.annule_par.get_full_name|default:doc.annule_par.username }}{% endif %} · {{ doc.motif_annulation }}</dd>
+          {% endif %}
+        </dl>
+        <hr>
+        <form method="post" class="row g-2">
+          {% csrf_token %}<input type="hidden" name="action" value="modifier">
+          <div class="col-md-6"><label class="form-label small" for="objet">Objet</label><input class="form-control" id="objet" name="objet" maxlength="255" value="{{ doc.objet }}"></div>
+          <div class="col-md-6"><label class="form-label small" for="destinataire">Destinataire</label><input class="form-control" id="destinataire" name="destinataire" maxlength="200" value="{{ doc.destinataire }}"></div>
+          <div class="col-12"><button class="btn btn-sm btn-light" type="submit"><i class="bi bi-check2"></i> Enregistrer</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card carte-gped mb-3">
+      <div class="card-header"><i class="bi bi-file-earmark-pdf text-primary"></i> Document signé (PDF)</div>
+      <div class="card-body">
+        {% if doc.scan %}
+          <a class="btn btn-light mb-3" href="{% url 'registre_scan' doc.pk %}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Ouvrir le document signé</a>
+        {% else %}
+          <p class="small text-secondary">Aucun scan joint. Après signature, scannez le document et joignez-le ici (PDF, 10 Mo au plus).</p>
+        {% endif %}
+        <form method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2">
+          {% csrf_token %}<input type="hidden" name="action" value="scan">
+          <input class="form-control" type="file" name="scan" accept=".pdf,application/pdf" required style="max-width:280px">
+          <button class="btn btn-primary" type="submit"><i class="bi bi-upload"></i> {% if doc.scan %}Remplacer{% else %}Joindre{% endif %}</button>
+        </form>
+      </div>
+    </div>
+    {% if profil.est_chef_scolarite and not doc.annule %}
+      <div class="card carte-gped">
+        <div class="card-header text-danger"><i class="bi bi-x-octagon"></i> Annuler ce numéro</div>
+        <div class="card-body">
+          <p class="small text-secondary">Le numéro reste dans le registre, marqué « Annulé », et n'est jamais réattribué.</p>
+          <form method="post" class="d-flex flex-wrap gap-2" onsubmit="return confirm('Annuler le numéro {{ doc.num_ref }} ?');">
+            {% csrf_token %}<input type="hidden" name="action" value="annuler">
+            <input class="form-control" name="motif" maxlength="255" required placeholder="Motif de l'annulation" style="max-width:280px">
+            <button class="btn btn-outline-danger" type="submit">Annuler le numéro</button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

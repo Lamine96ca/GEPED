@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (views_attestations_groupees, views, views_conges, views_demandes, views_diplomes, views_exclusions, views_emplois, views_enseignants, views_espace_enseignant, views_ciaq, views_etudiant, views_guides, views_salles, views_notes, views_listes_notes, views_messages, views_personnel, views_releves,
+from . import (views_attestations_groupees, views, views_conges, views_demandes, views_diplomes, views_exclusions, views_emplois, views_enseignants, views_espace_enseignant, views_ciaq, views_etudiant, views_guides, views_salles, views_notes, views_listes_notes, views_messages, views_personnel, views_registre, views_releves,
                views_soutenances,
                views_suivi_notes)
 
@@ -178,6 +178,9 @@ urlpatterns = [
     path('scolarite/personnel/<int:pk>/compte/', views_personnel.personnel_action, name='personnel_action'),
     path('compte/activer/<uidb64>/<token>/', views_personnel.ActivationCompte.as_view(), name='compte_activer'),
     path('scolarite/releves/', views_releves.releves, name='releves'),
+    path('scolarite/registre/', views_registre.registre_liste, name='registre'),
+    path('scolarite/registre/<int:pk>/', views_registre.registre_document, name='registre_document'),
+    path('scolarite/registre/<int:pk>/scan/', views_registre.registre_scan, name='registre_scan'),
     path('scolarite/releves/delivrer/', views_releves.releve_creer, name='releve_creer'),
     path('scolarite/releves/<int:pk>/pdf/', views_releves.releve_pdf, name='releve_pdf'),
     path('scolarite/releves/<int:pk>/supprimer/', views_releves.releve_supprimer, name='releve_supprimer'),

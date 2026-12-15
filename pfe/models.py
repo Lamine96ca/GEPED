@@ -221,7 +221,11 @@ def nouveau_code_verification():
 
 
 class CompteurAttestation(models.Model):
-    """Dernier n° d'attestation attribué pour une année (numérotation continue, jamais réutilisée)."""
+    """
+    COMPTEUR UNIQUE de la scolarité pour une année : attestations, relevés de notes et documents administratifs
+    saisis à la main (registre) prennent leur numéro dans la même suite, jamais réutilisée (voir
+    dernier_numero_scolarite). Le nom vient de l'époque où il ne servait qu'aux attestations.
+    """
     annee = models.PositiveIntegerField(unique=True, verbose_name="Année")
     dernier = models.PositiveIntegerField(default=0, verbose_name="Dernier numéro attribué")
 
@@ -261,10 +265,10 @@ class Attestation(models.Model):
     moyenne = models.FloatField('Moyenne (sur 10)', null=True, blank=True, editable=False)
     mention = models.CharField('Mention', max_length=20, blank=True, default='', editable=False)
 
-    # Suffixe du n° selon le type (l'orientation est en DG, les autres en SC, ou en SEA pour le Master).
-    # Le NUMÉRO, lui, est continu pour tous : 0139/ISTM/SC/26, 0140/ISTM/DG/26, 0141/ISTM/SEA/26, etc.
+    # Suffixe du n° selon le type (l'orientation est en DG, les autres en SS — Service de la Scolarité —, ou en SEA pour le Master).
+    # Le NUMÉRO, lui, est continu pour tous : 0139/ISTM/SS/26, 0140/ISTM/DG/26, 0141/ISTM/SEA/26, etc.
     SUFFIXES_REF = {ORIENTATION: '/ISTM/DG/'}
-    SUFFIXE_REF = '/ISTM/SC/'
+    SUFFIXE_REF = '/ISTM/SS/'
     SUFFIXE_MASTER = '/ISTM/SEA/'
 
     @classmethod
@@ -274,21 +278,16 @@ class Attestation(models.Model):
 
     @classmethod
     def _dernier_numero(cls, annee):
-        """Plus grand numéro attribué cette année, tous types et suffixes : compteur ou attestations existantes."""
-        motif = re.compile(rf"^(\d+)/ISTM/[A-Z]+/{str(annee)[-2:]}$")
-        numeros = [int(m.group(1)) for ref in
-                   cls.objects.filter(num_ref__endswith=f"/{str(annee)[-2:]}").values_list('num_ref', flat=True)
-                   if (m := motif.match(ref))]
-        compteur = CompteurAttestation.objects.filter(annee=annee).values_list('dernier', flat=True).first() or 0
-        return max(numeros + [compteur])
+        """Plus grand numéro de la scolarité cette année (attestations, relevés, documents du registre)."""
+        return dernier_numero_scolarite(annee)
 
     @classmethod
     def prochaine_reference(cls, type_attestation=None, annee=None, master=False):
         """
-        N° suivant, CONTINU pour tous les types d'attestation (orientation, inscription,
-        niveau, fin d'études) et repris à 0001 chaque année : 0139/ISTM/SC/26 (SEA en Master).
+        N° suivant, CONTINU pour tous les documents de la scolarité (attestations, relevés, documents du
+        registre) et repris à 0001 chaque année : 0139/ISTM/SS/26 (SEA en Master).
         Un compteur par année garde le dernier numéro attribué : même après la suppression
-        d'une attestation, son numéro n'est jamais réattribué.
+        d'un document, son numéro n'est jamais réattribué.
         """
         annee = annee or timezone.localdate().year
         return f"{cls._dernier_numero(annee) + 1:04d}{cls.suffixe_pour(type_attestation, annee, master)}"
@@ -300,10 +299,7 @@ class Attestation(models.Model):
             annee = timezone.localdate().year
             master = est_master(self.cycle, self.licence, self.filiere)
             with transaction.atomic():
-                compteur, _ = CompteurAttestation.objects.select_for_update().get_or_create(annee=annee)
-                compteur.dernier = Attestation._dernier_numero(annee) + 1
-                compteur.save(update_fields=['dernier'])
-                self.num_ref = f"{compteur.dernier:04d}{Attestation.suffixe_pour(self.type, annee, master)}"
+                self.num_ref = f"{attribuer_numero_scolarite(annee):04d}{Attestation.suffixe_pour(self.type, annee, master)}"
                 super().save(*args, **kwargs)
             return
         super().save(*args, **kwargs)
@@ -982,7 +978,11 @@ from django.utils import timezone
 
 
 class CompteurReleve(models.Model):
-    """Dernier n° de relevé attribué pour une année : compteur PROPRE aux relevés (pas celui des attestations)."""
+    """
+    ANCIEN compteur propre aux relevés (jusqu'en décembre 2026) : il n'avance plus, les relevés prennent leur
+    numéro dans le compteur unique de la scolarité (CompteurAttestation). Gardé pour que la suite reparte
+    au-delà des numéros déjà délivrés.
+    """
     annee = models.PositiveIntegerField(unique=True, verbose_name="Année")
     dernier = models.PositiveIntegerField(default=0, verbose_name="Dernier numéro attribué")
 
@@ -996,7 +996,8 @@ class ReleveNote(models.Model):
       - semestre : matières d'un semestre, dans le programme, la session et la licence d'une inscription ;
       - annuel   : toutes les matières de la licence de l'inscription ;
       - extrait  : tout le parcours de l'étudiant dans UN programme (le Tronc commun a son propre extrait).
-    N° 0001/ISTM/SC/26 (SEA en Master), continu sur l'année pour tous les relevés, repris à 0001 chaque année.
+    N° 0001/ISTM/SS/26 (SEA en Master), pris dans le compteur unique de la scolarité (attestations, relevés et
+    documents du registre), repris à 0001 chaque année.
     """
     SEMESTRE, ANNUEL, EXTRAIT = 'S', 'A', 'E'
     TYPES = [(SEMESTRE, 'Relevé semestriel'), (ANNUEL, 'Relevé annuel'), (EXTRAIT, 'Extrait du livret')]
@@ -1025,8 +1026,7 @@ class ReleveNote(models.Model):
     @classmethod
     def prochaine_reference(cls, annee=None, master=False):
         annee = annee or timezone.localdate().year
-        dernier = CompteurReleve.objects.filter(annee=annee).values_list('dernier', flat=True).first() or 0
-        return f"{dernier + 1:04d}{cls.suffixe_pour(annee, master)}"
+        return f"{dernier_numero_scolarite(annee) + 1:04d}{cls.suffixe_pour(annee, master)}"
 
     def save(self, *args, **kwargs):
         if self.num_ref:
@@ -1036,11 +1036,77 @@ class ReleveNote(models.Model):
         annee = timezone.localdate().year
         master = releve_est_master(self)
         with transaction.atomic():
-            compteur, _ = CompteurReleve.objects.select_for_update().get_or_create(annee=annee)
-            compteur.dernier += 1
-            compteur.save(update_fields=['dernier'])
-            self.num_ref = f"{compteur.dernier:04d}{ReleveNote.suffixe_pour(annee, master)}"
+            self.num_ref = f"{attribuer_numero_scolarite(annee):04d}{ReleveNote.suffixe_pour(annee, master)}"
             super().save(*args, **kwargs)
+
+#REGISTRE DES RÉFÉRENCES (scolarité)
+MOTIF_REFERENCE = re.compile(r'^(\d{1,5})/ISTM/([A-Z]{2,4})/(\d{2})$')
+
+
+def dernier_numero_scolarite(annee):
+    """
+    Plus grand numéro déjà attribué cette année par la scolarité, tous documents et tous suffixes confondus
+    (SS, ancien SC, DG, SEA) : compteur unique, ancien compteur des relevés, attestations, relevés et documents du
+    registre. Le numéro suivant est celui-là + 1 : aucun numéro ne sert deux fois.
+    """
+    fin = f"/{str(annee)[-2:]}"
+    numeros = [0]
+    for modele in (Attestation, ReleveNote, DocumentScolarite):
+        numeros += [int(m.group(1)) for ref in modele.objects.filter(num_ref__endswith=fin).values_list('num_ref', flat=True)
+                    if (m := MOTIF_REFERENCE.match(ref))]
+    for compteur in (CompteurAttestation, CompteurReleve):
+        numeros.append(compteur.objects.filter(annee=annee).values_list('dernier', flat=True).first() or 0)
+    return max(numeros)
+
+
+def attribuer_numero_scolarite(annee):
+    """Réserve le numéro suivant du compteur unique (à appeler dans une transaction : la ligne du compteur est
+    verrouillée jusqu'à l'enregistrement du document, deux documents ne peuvent pas recevoir le même numéro)."""
+    compteur, _ = CompteurAttestation.objects.select_for_update().get_or_create(annee=annee)
+    compteur.dernier = dernier_numero_scolarite(annee) + 1
+    compteur.save(update_fields=['dernier'])
+    return compteur.dernier
+
+
+class DocumentScolarite(models.Model):
+    """
+    Document administratif sorti de la scolarité et numéroté hors des attestations et relevés (lettre
+    d'authentification, note de service, bordereau…). Son numéro est pris dans le MÊME compteur que les attestations
+    et les relevés (« réservé »), ou repris tel qu'il a été écrit à la main sur un document déjà sorti (« existant »).
+    Un numéro n'est jamais supprimé : le chef de la scolarité peut l'annuler, avec un motif.
+    """
+    RESERVE, EXISTANT = 'reserve', 'existant'
+    MODES = [(RESERVE, 'Numéro réservé dans GePed'), (EXISTANT, 'Document déjà numéroté')]
+    SUFFIXES = [('SS', 'SS · Service de la Scolarité'), ('SEA', 'SEA · Master'), ('DG', 'DG · Direction Générale')]
+
+    num_ref = models.CharField('N° de référence', max_length=50, unique=True)
+    annee = models.PositiveSmallIntegerField('Année', db_index=True)
+    numero = models.PositiveIntegerField('Numéro', db_index=True)
+    intitule = models.CharField('Document', max_length=150)
+    objet = models.CharField('Objet', max_length=255, blank=True, default='')
+    destinataire = models.CharField('Destinataire', max_length=200, blank=True, default='')
+    etudiants = models.ManyToManyField(Etudiant, blank=True, related_name='documents_scolarite',
+                                       verbose_name='Étudiants concernés')
+    date_document = models.DateField('Date du document')
+    mode = models.CharField('Numérotation', max_length=10, choices=MODES, default=RESERVE)
+    scan = models.FileField('Document signé (PDF)', upload_to='registre/%Y', storage=stockage_prive, blank=True)
+    cree_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                 verbose_name='Enregistré par')
+    date_creation = models.DateTimeField('Enregistré le', auto_now_add=True)
+    annule = models.BooleanField('Annulé', default=False)
+    motif_annulation = models.CharField("Motif de l'annulation", max_length=255, blank=True, default='')
+    annule_le = models.DateTimeField('Annulé le', null=True, blank=True)
+    annule_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                   verbose_name='Annulé par')
+
+    class Meta:
+        ordering = ['-annee', '-numero', '-id']
+        verbose_name = 'document de la scolarité'
+        verbose_name_plural = 'documents de la scolarité'
+
+    def __str__(self):
+        return f"{self.num_ref} · {self.intitule}"
+
 
 #ORIENTATION
 class CritereAdmission(models.Model):

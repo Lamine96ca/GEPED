@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import (Licence, Personnel, Promotion, Promotion_Licence_Session, ReglageAffichage, Semestre, Service,
+from .models import (DocumentScolarite, Licence, Personnel, Promotion, Promotion_Licence_Session, ReglageAffichage, Semestre, Service,
                      Session)
 
 admin.site.site_header = "GePed · Paramétrage"
@@ -84,3 +84,11 @@ class ReglageAffichageAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(DocumentScolarite)
+class DocumentScolariteAdmin(admin.ModelAdmin):
+    list_display = ('num_ref', 'intitule', 'date_document', 'mode', 'annule')
+    search_fields = ('num_ref', 'intitule', 'objet', 'destinataire')
+    list_filter = ('annee', 'mode', 'annule')
+    readonly_fields = ('num_ref', 'annee', 'numero', 'mode', 'cree_par', 'date_creation')

@@ -185,6 +185,11 @@ CATALOGUE = [
      "Délivrer un relevé semestriel, annuel ou un extrait du parcours ; réimprimer un relevé délivré.",
      'relevé relevés bulletin notes extrait semestre annuel imprimer délivrer', 'releves', (),
      'bi-file-earmark-spreadsheet', _etudiants),
+    ('Documents', 'Registre des références',
+     "Rechercher un n° de référence (attestation, relevé, document administratif) ; réserver ou enregistrer le "
+     "numéro d'un document administratif ; joindre le document signé.",
+     'registre référence références numéro n° courrier lettre document administratif authentification note de '
+     'service bordereau rechercher', 'registre', (), 'bi-journal-text', _scolarite),
 
     ('Pédagogie', 'Matières', "Matières par programme, niveau et semestre, avec leurs crédits.",
      'matière matières cours module UE unité crédits programme', 'matieres_liste', (), 'bi-journal-bookmark', _matieres_lecture),
