@@ -27,6 +27,10 @@ def _attestations(profil, user):     # @attestations_requise
     return profil.gere_attestations
 
 
+def _registre(profil, user):         # @registre_lecture_requise : scolarité seulement
+    return profil.voit_registre
+
+
 def _scolarite(profil, user):        # @scolarite_requise
     return profil.est_scolarite
 
@@ -189,7 +193,7 @@ CATALOGUE = [
      "Rechercher un n° de référence (attestation, relevé, document administratif) ; réserver ou enregistrer le "
      "numéro d'un document administratif ; joindre le document signé.",
      'registre référence références numéro n° courrier lettre document administratif authentification note de '
-     'service bordereau rechercher', 'registre', (), 'bi-journal-text', _scolarite),
+     'service bordereau rechercher', 'registre', (), 'bi-journal-text', _registre),
 
     ('Pédagogie', 'Matières', "Matières par programme, niveau et semestre, avec leurs crédits.",
      'matière matières cours module UE unité crédits programme', 'matieres_liste', (), 'bi-journal-bookmark', _matieres_lecture),

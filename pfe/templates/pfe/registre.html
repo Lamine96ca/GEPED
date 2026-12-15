@@ -2,13 +2,14 @@
 {% load humanize %}
 {% block titre %}Registre des références{% endblock %}
 {% block titre_page %}Registre des références{% endblock %}
-{% block sous_titre %}<div class="sous-titre">Tous les numéros sortis de la scolarité : attestations, relevés de notes et documents administratifs · un seul compteur · prochain numéro : <b>{{ prochain }}</b></div>{% endblock %}
+{% block sous_titre %}<div class="sous-titre">Tous les numéros sortis de la scolarité : attestations, relevés de notes et documents administratifs · un seul compteur · prochain numéro : <b>{{ prochain }}</b>{% if not profil.gere_registre %} · consultation{% endif %}</div>{% endblock %}
 {% block actions %}
   <a class="btn btn-light" href="?{{ request.GET.urlencode }}{% if request.GET %}&amp;{% endif %}export=xlsx"><i class="bi bi-file-earmark-excel"></i> <span class="d-none d-sm-inline">Exporter</span></a>
-  <button type="button" class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#nouveau-document" aria-expanded="{% if ouvrir_formulaire %}true{% else %}false{% endif %}" aria-controls="nouveau-document"><i class="bi bi-plus-lg"></i> <span class="d-none d-sm-inline">Nouveau document</span></button>
+  {% if profil.gere_registre %}<button type="button" class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#nouveau-document" aria-expanded="{% if ouvrir_formulaire %}true{% else %}false{% endif %}" aria-controls="nouveau-document"><i class="bi bi-plus-lg"></i> <span class="d-none d-sm-inline">Nouveau document</span></button>{% endif %}
 {% endblock %}
 {% block contenu %}
-<!-- Nouveau document administratif : numéro réservé dans GePed, ou document déjà numéroté à la main -->
+{# Nouveau document administratif : numéro réservé dans GePed, ou document déjà numéroté à la main #}
+{% if profil.gere_registre %}
 <div class="collapse {% if ouvrir_formulaire %}show{% endif %} mb-3" id="nouveau-document">
   <div class="card carte-gped">
     <div class="card-header"><i class="bi bi-journal-plus text-primary"></i> Nouveau document administratif</div>
@@ -66,6 +67,8 @@
   </div>
 </div>
 
+{% endif %}
+
 <!-- Recherche dans tout le registre -->
 <div class="card carte-gped liste">
   <div class="card-header">
@@ -99,9 +102,9 @@
           <td style="white-space:normal;max-width:280px">{{ x.concerne }}</td>
           <td class="text-nowrap">{{ x.date|date:'d/m/Y'|default:'—' }}</td>
           <td class="text-end text-nowrap">
-            {% if x.type == 'attestation' %}<a class="btn btn-icone" href="{% url 'attestation_pdf' x.pk %}" target="_blank" rel="noopener" title="Ouvrir l'attestation (PDF)"><i class="bi bi-file-earmark-pdf"></i></a>
-            {% elif x.type == 'releve' %}<a class="btn btn-icone" href="{% url 'releve_pdf' x.pk %}" target="_blank" rel="noopener" title="Ouvrir le relevé (PDF)"><i class="bi bi-file-earmark-pdf"></i></a>
-            {% else %}{% if x.scan %}<a class="btn btn-icone" href="{% url 'registre_scan' x.pk %}" target="_blank" rel="noopener" title="Document signé (PDF)"><i class="bi bi-file-earmark-pdf"></i></a>{% endif %}<a class="btn btn-icone" href="{% url 'registre_document' x.pk %}" title="Fiche du document"><i class="bi bi-eye"></i></a>{% endif %}
+            {% if x.type == 'attestation' and profil.gere_attestations %}<a class="btn btn-icone" href="{% url 'attestation_pdf' x.pk %}" target="_blank" rel="noopener" title="Ouvrir l'attestation (PDF)"><i class="bi bi-file-earmark-pdf"></i></a>
+            {% elif x.type == 'releve' and profil.gere_etudiants %}<a class="btn btn-icone" href="{% url 'releve_pdf' x.pk %}" target="_blank" rel="noopener" title="Ouvrir le relevé (PDF)"><i class="bi bi-file-earmark-pdf"></i></a>
+            {% elif x.type == 'document' %}{% if x.scan %}<a class="btn btn-icone" href="{% url 'registre_scan' x.pk %}" target="_blank" rel="noopener" title="Document signé (PDF)"><i class="bi bi-file-earmark-pdf"></i></a>{% endif %}<a class="btn btn-icone" href="{% url 'registre_document' x.pk %}" title="Fiche du document"><i class="bi bi-eye"></i></a>{% endif %}
           </td>
         </tr>
       {% empty %}

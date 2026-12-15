@@ -22,6 +22,7 @@
             <dt class="col-sm-4 text-danger">Annulé</dt><dd class="col-sm-8">le {{ doc.annule_le|date:'d/m/Y à H:i' }}{% if doc.annule_par %} par {{ doc.annule_par.get_full_name|default:doc.annule_par.username }}{% endif %} · {{ doc.motif_annulation }}</dd>
           {% endif %}
         </dl>
+        {% if profil.gere_registre %}
         <hr>
         <form method="post" class="row g-2">
           {% csrf_token %}<input type="hidden" name="action" value="modifier">
@@ -29,6 +30,12 @@
           <div class="col-md-6"><label class="form-label small" for="destinataire">Destinataire</label><input class="form-control" id="destinataire" name="destinataire" maxlength="200" value="{{ doc.destinataire }}"></div>
           <div class="col-12"><button class="btn btn-sm btn-light" type="submit"><i class="bi bi-check2"></i> Enregistrer</button></div>
         </form>
+        {% else %}
+        <dl class="row mb-0">
+          <dt class="col-sm-4">Objet</dt><dd class="col-sm-8">{{ doc.objet|default:'—' }}</dd>
+          <dt class="col-sm-4">Destinataire</dt><dd class="col-sm-8">{{ doc.destinataire|default:'—' }}</dd>
+        </dl>
+        {% endif %}
       </div>
     </div>
   </div>
@@ -38,14 +45,18 @@
       <div class="card-body">
         {% if doc.scan %}
           <a class="btn btn-light mb-3" href="{% url 'registre_scan' doc.pk %}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Ouvrir le document signé</a>
-        {% else %}
+        {% elif profil.gere_registre %}
           <p class="small text-secondary">Aucun scan joint. Après signature, scannez le document et joignez-le ici (PDF, 10 Mo au plus).</p>
+        {% else %}
+          <p class="small text-secondary mb-0">Aucun scan joint.</p>
         {% endif %}
+        {% if profil.gere_registre %}
         <form method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2">
           {% csrf_token %}<input type="hidden" name="action" value="scan">
           <input class="form-control" type="file" name="scan" accept=".pdf,application/pdf" required style="max-width:280px">
           <button class="btn btn-primary" type="submit"><i class="bi bi-upload"></i> {% if doc.scan %}Remplacer{% else %}Joindre{% endif %}</button>
         </form>
+        {% endif %}
       </div>
     </div>
     {% if profil.est_chef_scolarite and not doc.annule %}

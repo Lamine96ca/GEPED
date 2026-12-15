@@ -210,6 +210,17 @@ class Profil:
         return self.est_scolarite
 
     @property
+    def voit_registre(self):
+        """Registre des références (n° des documents de la scolarité) : la scolarité seulement (pas la Direction
+        pour le moment)."""
+        return self.est_scolarite
+
+    @property
+    def gere_registre(self):
+        """Réserver, enregistrer, joindre un scan : la scolarité ; annuler un numéro : son chef (voir la vue)."""
+        return self.est_scolarite
+
+    @property
     def voit_diplomes(self):
         """Registre des diplômés et journal des vérifications : la scolarité et la Direction (consultation)."""
         return self.est_scolarite or self.est_direction
@@ -685,6 +696,16 @@ def conges_requis(vue):
     def wrapper(request, *args, **kwargs):
         if not get_profil(request).est_chef_scolarite:
             raise PermissionDenied("Congés académiques : réservé au chef de la scolarité et à l'administrateur.")
+        return vue(request, *args, **kwargs)
+    return wrapper
+
+
+def registre_lecture_requise(vue):
+    """Registre des références : la scolarité seulement."""
+    @wraps(vue)
+    def wrapper(request, *args, **kwargs):
+        if not get_profil(request).voit_registre:
+            raise PermissionDenied("Registre des références réservé à la scolarité.")
         return vue(request, *args, **kwargs)
     return wrapper
 

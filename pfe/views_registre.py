@@ -15,7 +15,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from . import registre
 from .models import DocumentScolarite, Etudiant, dernier_numero_scolarite
-from .roles import get_profil, scolarite_requise
+from .roles import get_profil, registre_lecture_requise
 
 XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
@@ -44,11 +44,18 @@ def _filtres(request):
             'type': g.get('type') if g.get('type') in dict(registre.TYPES) else ''}
 
 
+def _gestion(request):
+    """Toute modification du registre : la scolarité seulement."""
+    if not get_profil(request).gere_registre:
+        raise PermissionDenied("Registre des références : la Direction consulte, seule la scolarité le modifie.")
+
+
 @login_required
-@scolarite_requise
+@registre_lecture_requise
 def registre_liste(request):
     saisie = {}
     if request.method == 'POST':
+        _gestion(request)
         p = request.POST
         saisie = p
         date_doc = _date(p.get('date_document'))
@@ -111,11 +118,12 @@ def _export(lignes):
 
 
 @login_required
-@scolarite_requise
+@registre_lecture_requise
 def registre_document(request, pk):
     doc = get_object_or_404(DocumentScolarite.objects.prefetch_related('etudiants'), pk=pk)
     profil = get_profil(request)
     if request.method == 'POST':
+        _gestion(request)
         action = request.POST.get('action')
         try:
             if action == 'scan':
@@ -145,7 +153,7 @@ def registre_document(request, pk):
 
 
 @login_required
-@scolarite_requise
+@registre_lecture_requise
 def registre_scan(request, pk):
     doc = get_object_or_404(DocumentScolarite, pk=pk)
     if not doc.scan:

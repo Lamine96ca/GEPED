@@ -5253,6 +5253,19 @@ class GpedTests(TestCase):
         finally:
             doc.scan.delete(save=False)
 
+        # Direction Générale : pas d'accès au registre (réservé à la scolarité pour le moment)
+        dg = User.objects.create_user('dg_reg', password='x')
+        pdg = Personnel.objects.create(utilisateur=dg, prenom='Awa', nom='EXEMPLE', telephone='78', email='dg@t.local',
+                                       fonc='Directrice')
+        pdg.service.add(Service.objects.create(nom='Direction Générale', code='DG'))
+        self.connecter('dg_reg')
+        for adresse in (reverse('registre'), url, reverse('registre_scan', args=[doc.pk])):
+            self.assertEqual(self.client.get(adresse).status_code, 403)
+        self.assertNotContains(self.client.get(reverse('tableau_de_bord')), reverse('registre'))
+        self.connecter('dep')                                                     # autre service : refusé
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.connecter('scol')
+
         # Annulation : chef de la scolarité seulement, avec un motif ; le numéro n'est jamais réattribué
         self.client.post(url, {'action': 'annuler', 'motif': 'Erreur'})
         self.assertFalse(DocumentScolarite.objects.get(pk=doc.pk).annule)                # agent : refusé
