@@ -1318,9 +1318,9 @@ class GuideUtilisation(models.Model):
     nouveautés ; c'est la plus récente qui s'ouvre. Voir pfe/guides.py.
     """
     SCOLARITE, CHEF_DEPARTEMENT, DIRECTEUR, DGE = 'scolarite', 'chef_departement', 'directeur', 'dge'
-    ENSEIGNANT, CIAQ, MASTER = 'enseignant', 'ciaq', 'master'
+    ENSEIGNANT, CIAQ, MASTER, DG = 'enseignant', 'ciaq', 'master', 'dg'
     PUBLICS = [(SCOLARITE, 'Scolarité'), (CHEF_DEPARTEMENT, 'Chef de département'),
-               (DIRECTEUR, 'Directeur de programme'), (DGE, 'Direction Générale des Études'),
+               (DIRECTEUR, 'Directeur de programme'), (DG, 'Direction Générale'), (DGE, 'Direction Générale des Études'),
                (MASTER, 'Directeur de Master'), (ENSEIGNANT, 'Enseignant'),
                (CIAQ, 'Cellule Interne de Contrôle de Qualité (CIAQ)')]
     public = models.CharField('Comptes concernés', max_length=20, choices=PUBLICS)

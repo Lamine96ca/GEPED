@@ -2,7 +2,7 @@
 Guides d'utilisation (PDF) dans chaque compte.
 
 - Chaque type de compte a son guide : scolarité (et super utilisateur), chef de département, directeur de
-  programme, Direction Générale des Études, enseignant. Dans l'espace enseignant, c'est le guide de l'enseignant
+  programme, Direction Générale, Direction Générale des Études, enseignant. Dans l'espace enseignant, c'est le guide de l'enseignant
   qui s'ouvre, même pour un membre du personnel qui enseigne (son autre guide reste dans son espace habituel).
 - Le super utilisateur dépose les PDF (page « Guides d'utilisation ») ; chaque dépôt est une nouvelle version,
   avec ses nouveautés ; ils sont rangés dans le stockage privé (jamais publics : les captures montrent des
@@ -32,8 +32,10 @@ def public_du_profil(profil, espace_enseignant=False):
         return GuideUtilisation.CHEF_DEPARTEMENT
     if profil.role == 'programme':
         return GuideUtilisation.DIRECTEUR
-    if profil.est_direction:                    # Direction Générale et Direction Générale des Études
+    if profil.est_dge:                          # Direction Générale des Études (même si aussi à la DG)
         return GuideUtilisation.DGE
+    if profil.est_dg:
+        return GuideUtilisation.DG
     if profil.est_ciaq:
         return GuideUtilisation.CIAQ
     return ''
@@ -43,7 +45,10 @@ def guide_courant(public):
     """Dernière version déposée du guide de ce public (ou None)."""
     if not public:
         return None
-    return GuideUtilisation.objects.filter(public=public).order_by('-date', '-id').first()
+    guide = GuideUtilisation.objects.filter(public=public).order_by('-date', '-id').first()
+    if guide is None and public == GuideUtilisation.DG:   # pas encore de guide propre : celui de la DGE
+        return guide_courant(GuideUtilisation.DGE)
+    return guide
 
 
 def etat_pour(user, profil, espace_enseignant=False):

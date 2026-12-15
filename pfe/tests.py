@@ -5413,6 +5413,21 @@ class EspaceDirectionTests(TestCase):
                                          fonc='Directeur', chef=True)
             p.service.add(svc)
 
+    def test_guide_de_la_direction_generale(self):
+        """La Direction Générale a son guide ; sans guide déposé, elle garde celui de la DGE."""
+        from .guides import guide_courant, public_du_profil
+        from .models import GuideUtilisation
+        from .roles import _calculer_profil
+        dg, dge = (_calculer_profil(User.objects.get(username=n)) for n in ('dg', 'dge'))
+        self.assertEqual(public_du_profil(dg), GuideUtilisation.DG)
+        self.assertEqual(public_du_profil(dge), GuideUtilisation.DGE)
+        self.assertIsNone(guide_courant(GuideUtilisation.DG))
+        g_dge = GuideUtilisation.objects.create(public=GuideUtilisation.DGE, fichier='guides/test/dge.pdf')
+        self.assertEqual(guide_courant(GuideUtilisation.DG), g_dge)
+        g_dg = GuideUtilisation.objects.create(public=GuideUtilisation.DG, fichier='guides/test/dg.pdf')
+        self.assertEqual(guide_courant(GuideUtilisation.DG), g_dg)
+        self.assertEqual(guide_courant(GuideUtilisation.DGE), g_dge)
+
     def test_profil_direction(self):
         from .roles import _calculer_profil
         for login in ('dg', 'dge'):
