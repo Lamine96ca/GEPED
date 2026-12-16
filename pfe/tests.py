@@ -548,6 +548,46 @@ class GpedTests(TestCase):
         self.assertEqual(list(Note.objects.values_list('etudiant__matricule', flat=True)), ['M1'])
         self.assertIn('Rien à corriger', lancer())
 
+    def test_recherche_dans_les_messages(self):
+        """Recherche (comme WhatsApp) : texte des messages, fichiers, nom ; dans ses conversations seulement."""
+        from .models import Conversation, MessageCollegue, Participation
+        from .views_messages import NB_MESSAGES
+        scol, info, dep = (User.objects.get(username=x) for x in ('scol', 'info', 'dep'))
+        c = Conversation.objects.create(est_groupe=False)
+        Participation.objects.bulk_create([Participation(conversation=c, utilisateur=u) for u in (scol, info)])
+        autre = Conversation.objects.create(est_groupe=False)                     # conversation sans la scolarité
+        Participation.objects.bulk_create([Participation(conversation=autre, utilisateur=u) for u in (info, dep)])
+        ancien = MessageCollegue.objects.create(conversation=c, auteur=info, texte='Le PV de *délibération* du S5 est prêt')
+        MessageCollegue.objects.create(conversation=c, auteur=scol, texte='', nom_fichier='Notes_S5_EXEMPLE.xlsx', taille=10)
+        MessageCollegue.objects.create(conversation=autre, auteur=info, texte='délibération confidentielle')
+        MessageCollegue.objects.bulk_create([MessageCollegue(conversation=c, auteur=info, texte=f'message {i}')
+                                             for i in range(NB_MESSAGES + 5)])
+        self.connecter('scol')
+        r = self.client.get(reverse('messages_liste'), {'q': 'délibération'})
+        self.assertEqual([m.pk for m in r.context['trouves']], [ancien.pk])           # pas l'autre conversation
+        self.assertContains(r, '<mark>délibération</mark>')
+        self.assertNotContains(r, 'confidentielle')
+        lien = f"{reverse('conversation', args=[c.pk])}?vers={ancien.pk}#m{ancien.pk}"
+        self.assertContains(r, lien)
+        self.assertEqual(len(r.context['lignes']), 1)                                  # la conversation reste listée
+        r = self.client.get(reverse('messages_liste'), {'q': 'notes_s5'})                # nom d'un fichier joint
+        self.assertEqual(len(r.context['trouves']), 1)
+        r = self.client.get(reverse('messages_liste'), {'q': 'rien de tel'})
+        self.assertContains(r, 'Aucun message ne contient')
+        # Limitée à une conversation ; une conversation dont on n'est pas membre est ignorée
+        r = self.client.get(reverse('messages_liste'), {'q': 'délibération', 'c': autre.pk})
+        self.assertIsNone(r.context['dans'])
+        self.assertEqual([m.pk for m in r.context['trouves']], [ancien.pk])
+        r = self.client.get(reverse('messages_liste'), {'q': 'message 3', 'c': c.pk})
+        self.assertContains(r, 'Recherche limitée à la conversation')
+        # « Voir dans la conversation » : un message plus ancien que les 200 derniers est affiché et mis en évidence
+        r = self.client.get(reverse('conversation', args=[c.pk]))
+        self.assertNotContains(r, f'id="m{ancien.pk}"')
+        r = self.client.get(reverse('conversation', args=[c.pk]), {'vers': ancien.pk})
+        self.assertContains(r, f'id="m{ancien.pk}"')
+        self.assertContains(r, f'data-vers="{ancien.pk}"')
+        self.assertContains(r, 'Rechercher dans la conversation')
+
     def test_messagerie_entre_collegues(self):
         """Conversations du personnel, fichiers privés aux membres, non-lus, groupes, suppression de ses messages."""
         from django.core.files.uploadedfile import SimpleUploadedFile
@@ -570,12 +610,10 @@ class GpedTests(TestCase):
         c = Conversation.objects.get()
         self.assertRedirects(r, reverse('conversation', args=[c.pk]))
         self.assertFalse(c.est_groupe)
-        # Bouton flottant « Nouvelle conversation » : sur la liste, et dans une conversation (hors de la carte du fil)
-        nouvelle = 'class="bouton-nouvelle-conversation non-imprime'
-        self.assertContains(self.client.get(reverse('messages_liste')), nouvelle)
-        r = self.client.get(reverse('conversation', args=[c.pk]))
-        self.assertContains(r, nouvelle + ' a-cote-du-fil" href="' + reverse('messages_nouvelle'))
-        self.assertNotContains(self.client.get(reverse('messages_nouvelle')), nouvelle)
+        # Plus de bouton flottant « Nouvelle conversation » (place laissée au fil) : le bouton du haut de la liste reste
+        self.assertNotContains(self.client.get(reverse('conversation', args=[c.pk])), 'bouton-nouvelle-conversation')
+        self.assertNotContains(self.client.get(reverse('messages_liste')), 'bouton-nouvelle-conversation')
+        self.assertContains(self.client.get(reverse('messages_liste')), 'href="' + reverse('messages_nouvelle') + '"')
         # Rouvrir avec le même collègue : la même conversation
         self.client.post(reverse('messages_nouvelle'), {'membres': [info.pk]})
         self.assertEqual(Conversation.objects.count(), 1)
@@ -4930,7 +4968,7 @@ class GpedTests(TestCase):
         neuf = Etudiant.objects.create(matricule='N1', prenom='Nene', nom='NOUVEAU', email='n1@t.local')
         i_neuf = Inscription.objects.create(etudiant=neuf, session=s2627, licence=self.licence, filiere=meca,
                                             cycle='Licence', promotion=self.p20)
-        ancien = Etudiant.objects.create(matricule='A1', prenom='Alpha', nom='ANCIEN', email='a1@t.local')
+        ancien = Etudiant.objects.create(matricule='A1', prenom='Sékou', nom='ANCIEN', email='a1@t.local')
         Inscription.objects.create(etudiant=ancien, session=self.session, licence=self.licence, filiere=meca,
                                    cycle='Licence')                          # déjà inscrit en 2025-2026
         i_ancien = Inscription.objects.create(etudiant=ancien, session=s2627, licence=self.licence, filiere=meca,
@@ -5893,7 +5931,7 @@ class DiplomesTests(TestCase):
         self.connecter('scol')
         fichier = fichier_xlsx([
             ['Mat', 'Réf', 'Nom', 'Prénoms', 'Date_Naiss', 'Lieu_naiss', 'Date'],
-            ['1100000001', 'AB/06/14/0001', 'BAH', 'Alpha', 1988, 'Labé', '03/06/2014'],          # année seule (nombre)
+            ['1100000001', 'AB/06/14/0001', 'BAH', 'Sékou', 1988, 'Labé', '03/06/2014'],          # année seule (nombre)
             ['1100000002', 'AB/06/14/0002', 'SOW', 'Binta', 'Né(e) en 1990', 'Mamou', '03/06/2014'],
             ['1100000003', 'AB/06/14/0003', 'DIALLO', 'Sory', '05/05/1992', 'Pita', '03/06/2014'],
             ['1100000004', 'AB/06/14/0004', 'CAMARA', 'Fodé', '', '', '03/06/2014'],              # âge inconnu
@@ -6995,7 +7033,7 @@ class EmploisParDepartementTests(EmploisDuTempsTests):
         self.connecter('info')
         r = self.client.get(reverse('emploi_du_temps'), base)
         self.assertEqual([g['departement'] for g in r.context['groupes']], [self.info])
-        self.assertEqual(nom_court(type('E', (), {'prenom': 'Alpha  Issa', 'nom': 'DIALLO'})), 'A.-I. DIALLO')
+        self.assertEqual(nom_court(type('E', (), {'prenom': 'Sékou  Oumar', 'nom': 'DIALLO'})), 'S.-O. DIALLO')
 
 
 class HeuresEnseignantsTests(EmploisDuTempsTests):

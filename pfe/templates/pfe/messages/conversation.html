@@ -40,21 +40,27 @@ Tous les messages et tous les fichiers partagés du groupe seront effacés défi
       <div class="fil-titre">{{ titre }}</div>
       <div class="fil-membres">{% for m in membres %}{% if m.u.pk == request.user.pk %}Vous{% else %}{{ m.nom }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
     </div>
-    <span class="fil-legende d-none d-md-flex"><span class="pastille autre"></span> Collègues <span class="pastille moi ms-2"></span> Vous</span>
+    <form method="get" action="{% url 'messages_liste' %}" class="fil-recherche" id="fil-recherche" role="search">
+      <input type="hidden" name="c" value="{{ c.pk }}">
+      <i class="bi bi-search"></i><input type="search" name="q" class="form-control form-control-sm" placeholder="Rechercher dans la conversation" aria-label="Rechercher dans la conversation">
+    </form>
+    <button type="button" class="fil-recherche-bouton" data-recherche-bouton aria-expanded="false" aria-controls="fil-recherche" title="Rechercher dans la conversation"><i class="bi bi-search"></i></button>
+    <span class="fil-legende d-none d-xl-flex"><span class="pastille autre"></span> Collègues <span class="pastille moi ms-2"></span> Vous</span>
   </div>
-  <div class="fil-messages" data-fil data-url="{% url 'conversation_nouveaux' c.pk %}" data-dernier="{{ dernier }}">
-    {% if tronque %}<div class="text-center small text-secondary py-2">Seuls les 200 derniers messages sont affichés ; tous les fichiers restent dans « Fichiers partagés ».</div>{% endif %}
+  <div class="fil-messages" data-fil data-url="{% url 'conversation_nouveaux' c.pk %}" data-dernier="{{ dernier }}"{% if vers %} data-vers="{{ vers }}"{% endif %}>
+    {% if tronque %}<div class="text-center small text-secondary py-2">Seuls les {{ nb_affiches }} derniers messages sont affichés ; recherchez un message plus ancien avec la loupe, et tous les fichiers restent dans « Fichiers partagés ».</div>{% endif %}
     {% include 'pfe/messages/_bulles.html' %}
     <div class="etat-vide py-4" data-fil-vide{% if fil %} hidden{% endif %}><i class="bi bi-chat-dots"></i>Pas encore de message. Écrivez le premier ou joignez un fichier.</div>
     <div id="bas"></div>
   </div>
   <form method="post" enctype="multipart/form-data" class="fil-saisie" data-saisie>{% csrf_token %}
-    <label class="btn btn-light piece-bouton" title="Joindre des fichiers : {{ nb_fichiers_max }} au plus, 15 Mo chacun (ou glissez-les ici)">
-      <i class="bi bi-paperclip"></i><input type="file" name="fichier" accept="{{ extensions }}" multiple hidden data-fichier>
-    </label>
-    <div class="flex-grow-1">
+    <div class="flex-grow-1" style="min-width:0">
       <div class="fichiers-choisis small" data-fichiers-choisis hidden></div>
-      <div class="barre-forme" role="toolbar" aria-label="Mise en forme du texte">
+      <div class="barre-forme" role="toolbar" aria-label="Pièces jointes et mise en forme du texte">
+        <label class="btn-forme piece-bouton" title="Joindre des fichiers : {{ nb_fichiers_max }} au plus, 15 Mo chacun (ou glissez-les ici)">
+          <i class="bi bi-paperclip"></i><input type="file" name="fichier" accept="{{ extensions }}" multiple hidden data-fichier>
+        </label>
+        <span class="separateur-forme" aria-hidden="true"></span>
         <button type="button" class="btn-forme" data-forme="*" title="Gras (Ctrl + B) : *texte*"><i class="bi bi-type-bold"></i></button>
         <button type="button" class="btn-forme" data-forme="_" title="Italique (Ctrl + I) : _texte_"><i class="bi bi-type-italic"></i></button>
         <button type="button" class="btn-forme" data-forme="~" title="Barré : ~texte~"><i class="bi bi-type-strikethrough"></i></button>
@@ -62,12 +68,11 @@ Tous les messages et tous les fichiers partagés du groupe seront effacés défi
         <button type="button" class="btn-forme" data-puces title="Liste à puces : « - » en début de ligne"><i class="bi bi-list-ul"></i></button>
         <span class="aide-forme d-none d-md-inline">*gras* · _italique_ · ~barré~ · `code` · - puce</span>
       </div>
-      <textarea name="texte" class="form-control" rows="3" maxlength="5000" placeholder="Écrire un message… (Ctrl + Entrée pour envoyer)" data-texte></textarea>
+      <textarea name="texte" class="form-control" rows="2" maxlength="5000" placeholder="Écrire un message… (Ctrl + Entrée pour envoyer)" data-texte></textarea>
     </div>
-    <button class="btn btn-primary" title="Envoyer"><i class="bi bi-send"></i><span class="d-none d-sm-inline"> Envoyer</span></button>
+    <button class="btn btn-primary btn-envoyer" title="Envoyer (Ctrl + Entrée)"><i class="bi bi-send"></i><span class="d-none d-md-inline"> Envoyer</span></button>
   </form>
 </div>
-{% include 'pfe/messages/_bouton_nouvelle.html' with a_cote_du_fil=True %}
 {% endblock %}
 {% block scripts %}
 <script>
@@ -77,9 +82,47 @@ Tous les messages et tous les fichiers partagés du groupe seront effacés défi
   var choisis = form.querySelector('[data-fichiers-choisis]');
   var MAX_FICHIERS = {{ nb_fichiers_max }}, MAX_TAILLE = 15 * 1024 * 1024;
   function enBas() { fil.scrollTop = fil.scrollHeight; }
-  enBas();
-  // Zone de saisie : grandit avec le texte ; Ctrl + Entrée envoie
-  texte.addEventListener('input', function () { texte.style.height = 'auto'; texte.style.height = Math.min(texte.scrollHeight, 260) + 'px'; });
+  // Message trouvé par la recherche : on l'affiche et on le met en évidence, sinon on va au dernier message
+  var cible = fil.dataset.vers && document.getElementById('m' + fil.dataset.vers);
+  if (cible) {
+    cible.classList.add('trouve');
+    fil.scrollTop = Math.max(0, cible.offsetTop - fil.offsetTop - fil.clientHeight / 3);
+    setTimeout(function () { cible.classList.remove('trouve'); }, 6000);
+  } else {
+    enBas();
+  }
+  requestAnimationFrame(function () { fil.classList.add('fluide'); });   // défilement doux, après la mise en place
+  // La recherche est une loupe qui se déplie ; Échap la replie
+  var bRecherche = document.querySelector('[data-recherche-bouton]'), recherche = document.getElementById('fil-recherche');
+  var champRecherche = recherche.querySelector('input[type=search]');
+  function plier(ouvrir) {
+    recherche.classList.toggle('ouverte', ouvrir);
+    bRecherche.setAttribute('aria-expanded', ouvrir ? 'true' : 'false');
+    if (ouvrir) champRecherche.focus(); else bRecherche.focus();
+  }
+  bRecherche.addEventListener('click', function () { plier(!recherche.classList.contains('ouverte')); });
+  champRecherche.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); plier(false); } });
+  // Zone de saisie (comme WhatsApp) : elle grandit avec le texte jusqu'à environ 6 lignes, puis on défile dedans ;
+  // le fil des messages rétrécit d'autant, pour que la zone et le bouton Envoyer restent à l'écran.
+  // Ctrl + Entrée envoie.
+  var hauteurTexte = 0, hauteurFil = 0;
+  function mesurer() {
+    fil.style.height = ''; fil.style.minHeight = ''; texte.style.height = '';
+    hauteurTexte = texte.offsetHeight; hauteurFil = fil.offsetHeight;
+  }
+  function ajuster() {
+    var enFin = fil.scrollHeight - fil.scrollTop - fil.clientHeight < 40;
+    texte.style.height = 'auto';
+    var max = parseFloat(getComputedStyle(texte).maxHeight) || 170;
+    texte.style.height = Math.min(Math.max(texte.scrollHeight + 2, hauteurTexte), max) + 'px';
+    var surplus = texte.offsetHeight - hauteurTexte;
+    fil.style.height = surplus > 0 ? Math.max(160, hauteurFil - surplus) + 'px' : '';
+    fil.style.minHeight = surplus > 0 ? '160px' : '';
+    if (enFin) enBas();
+  }
+  mesurer();
+  texte.addEventListener('input', ajuster);
+  window.addEventListener('resize', function () { var v = texte.value; mesurer(); if (v) ajuster(); });
   texte.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); return; }
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
@@ -175,7 +218,9 @@ Tous les messages et tous les fichiers partagés du groupe seront effacés défi
         if (!d) return;
         if (d.html.trim()) {
           var enFin = fil.scrollHeight - fil.scrollTop - fil.clientHeight < 80;
+          var avant = +fil.dataset.dernier;
           document.getElementById('bas').insertAdjacentHTML('beforebegin', d.html);
+          fil.querySelectorAll('.bulle-ligne').forEach(function (l) { if (+l.dataset.id > avant) l.classList.add('nouvelle'); });
           fil.dataset.dernier = d.dernier;
           document.querySelector('[data-fil-vide]').hidden = true;
           if (enFin) enBas();

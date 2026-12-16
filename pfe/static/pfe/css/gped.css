@@ -1356,8 +1356,8 @@ a.hs-carte:hover, a.hs-carte:focus-visible { transform: translateY(-2px); box-sh
 .pastille { display: inline-block; width: 12px; height: 12px; border-radius: 4px; }
 .pastille.moi { background: var(--accent-clair); outline: 2px solid rgba(255, 255, 255, .6); }
 .pastille.autre { background: #fff; border-left: 4px solid var(--or); }
-.fil-messages { height: calc(100vh - 470px); min-height: 280px; overflow-y: auto; padding: 1rem 1.1rem;
-  display: flex; flex-direction: column; gap: .55rem;
+.fil-messages { height: calc(100vh - 470px); min-height: 280px; overflow-y: auto; padding: 1rem 1.4rem;
+  display: flex; flex-direction: column; gap: .45rem; overscroll-behavior: contain;
   background-color: #eef2f6;
   background-image: radial-gradient(rgba(65, 98, 124, .09) 1px, transparent 1px); background-size: 16px 16px; }
 .fil-jour { display: flex; justify-content: center; margin: .4rem 0; }
@@ -1365,16 +1365,20 @@ a.hs-carte:hover, a.hs-carte:focus-visible { transform: translateY(-2px); box-sh
   padding: .15rem .8rem; font-size: .75rem; font-weight: 700; box-shadow: 0 1px 2px rgba(16, 24, 40, .06); }
 .bulle-ligne { display: flex; align-items: flex-end; gap: .5rem; }
 .bulle-ligne.moi { justify-content: flex-end; }
-.bulle-avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--or); color: #fff; font-size: .72rem; font-weight: 700; box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
-.bulle { max-width: min(76%, 600px); padding: .45rem .8rem .35rem; border-radius: 16px; }
+.bulle-avatar { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--or); color: #fff; font-size: .62rem; font-weight: 700; box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+.bulle { max-width: min(72%, 560px); padding: .38rem .75rem .28rem; border-radius: 14px; font-size: .86rem; }
+.fil-messages.fluide { scroll-behavior: smooth; }
+@keyframes bulle-arrive { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.bulle-ligne.nouvelle { animation: bulle-arrive .25s ease-out; }
+@media (prefers-reduced-motion: reduce) { .fil-messages.fluide { scroll-behavior: auto; } .bulle-ligne.nouvelle { animation: none; } }
 .bulle-ligne.autre .bulle { background: #fff; color: var(--texte); border: 1px solid #f1dfa6; border-left: 4px solid var(--or);
   border-bottom-left-radius: 4px; box-shadow: 0 1px 3px rgba(16, 24, 40, .08); }
 .bulle-ligne.moi .bulle { background: var(--accent); color: #fff; border-bottom-right-radius: 4px;
-  box-shadow: 0 2px 6px rgba(65, 98, 124, .35); }
-.bulle-auteur { font-size: .76rem; font-weight: 700; margin-bottom: .15rem; color: var(--or-fonce); }
-.bulle-ligne.moi .bulle-auteur { color: #f5c451; text-align: right; }
-.bulle-texte { white-space: normal; word-wrap: break-word; line-height: 1.4; }
+  box-shadow: 0 1px 3px rgba(65, 98, 124, .25); }
+.bulle-auteur { font-size: .7rem; font-weight: 700; margin-bottom: .1rem; color: var(--or-fonce); }
+.bulle-ligne.moi .bulle-auteur { display: none; }        /* vos messages : à droite, en bleu, sans « Vous » */
+.bulle-texte { white-space: normal; word-wrap: break-word; line-height: 1.45; }
 .bulle-ligne.moi .bulle-texte a { color: #fff; }
 /* Mise en forme des messages (*gras*, _italique_, ~barré~, `code`) */
 .bulle-texte code { font-size: .88em; padding: .05rem .3rem; border-radius: 5px; background: rgba(65, 98, 124, .1);
@@ -1385,10 +1389,10 @@ a.hs-carte:hover, a.hs-carte:focus-visible { transform: translateY(-2px); box-sh
   display: grid; place-items: center; font-size: 1rem; }
 .btn-forme:hover, .btn-forme:focus-visible { background: var(--accent-doux, #eef3f7); }
 .aide-forme { margin-left: .5rem; font-size: .72rem; color: var(--texte-doux, #6b7280); }
-.bulle-pied { display: flex; justify-content: flex-end; align-items: center; gap: .4rem; font-size: .72rem; opacity: .7; margin-top: .2rem; }
-.piece-jointe { display: flex; align-items: center; gap: .6rem; padding: .5rem .65rem; margin: .15rem 0 .3rem;
+.bulle-pied { display: flex; justify-content: flex-end; align-items: center; gap: .35rem; font-size: .64rem; opacity: .7; margin-top: .05rem; }
+.piece-jointe { display: flex; align-items: center; gap: .55rem; padding: .4rem .6rem; margin: .1rem 0 .25rem;
   border-radius: 10px; background: rgba(65, 98, 124, .08); color: inherit; text-decoration: none; }
-.piece-jointe i { font-size: 1.6rem; color: #1d6f42; }
+.piece-jointe i { font-size: 1.35rem; color: #1d6f42; }
 .piece-jointe .bi-file-earmark-pdf { color: #c0392b; }
 .piece-jointe .bi-file-earmark-word { color: #2b579a; }
 .piece-jointe span { display: flex; flex-direction: column; min-width: 0; }
@@ -1396,20 +1400,46 @@ a.hs-carte:hover, a.hs-carte:focus-visible { transform: translateY(-2px); box-sh
 .piece-jointe small { opacity: .75; }
 .bulle-ligne.moi .piece-jointe { background: rgba(255, 255, 255, .16); }
 .bulle-ligne.moi .piece-jointe i { color: #fff; }
-.fil-saisie { display: flex; align-items: flex-end; gap: .5rem; padding: .65rem; border-top: 1px solid var(--bord); background: #fff; }
-.fil-saisie textarea { resize: none; min-height: 84px; max-height: 260px; }
-@media (max-width: 575.98px) { .fil-saisie textarea { min-height: 64px; max-height: 200px; } }
+.fil-saisie { display: flex; align-items: flex-end; gap: .5rem; padding: .5rem .65rem .6rem; border-top: 1px solid var(--bord); background: #fff; }
+/* Zone de saisie : grandit avec le texte jusqu'à environ 6 lignes (voir conversation.html), puis défile dedans */
+.fil-saisie textarea { resize: none; min-height: 56px; max-height: 170px; overflow-y: auto; font-size: .9rem; }
+@media (max-width: 575.98px) { .fil-saisie textarea { min-height: 46px; max-height: 140px; } }
+.separateur-forme { width: 1px; height: 18px; background: var(--bord); margin: 0 .25rem; }
+.carte-gped .btn-envoyer { height: 34px; padding: 0 .75rem; font-size: .82rem; border-radius: 10px; flex: none; gap: .3rem; }
+/* Recherche dans les messages : une loupe qui se déplie (ordinateur et téléphone) */
+.fil-recherche { position: relative; display: none; flex: 0 1 260px; min-width: 150px; }
+.fil-recherche.ouverte { display: block; animation: recherche-ouvre .18s ease-out; }
+@keyframes recherche-ouvre { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+.fil-recherche i { position: absolute; left: .6rem; top: 50%; transform: translateY(-50%); color: var(--texte-doux, #6c757d); font-size: .85rem; }
+.fil-recherche input { padding-left: 1.85rem; }
+.fil-recherche-bouton { display: grid; flex: none; width: 34px; height: 34px; border-radius: 50%; border: 0;
+  background: rgba(255, 255, 255, .18); color: #fff; place-items: center; }
+.fil-recherche-bouton:hover { background: rgba(255, 255, 255, .3); }
+.fil-recherche-bouton[aria-expanded="true"] { background: #fff; color: var(--accent); }
+@media (max-width: 575.98px) {
+  .fil-entete { flex-wrap: wrap; }
+  .fil-entete > .flex-grow-1 { flex: 1 1 0; }      /* titre et loupe sur une ligne */
+  .fil-recherche { flex-basis: 100%; order: 3; }
+}
+@media (prefers-reduced-motion: reduce) { .fil-recherche.ouverte { animation: none; } }
+.bulle-ligne.trouve .bulle { box-shadow: 0 0 0 3px #f5c451; transition: box-shadow .4s; }
+.resultats-messages { display: flex; flex-direction: column; }
+.resultat-message { display: flex; flex-direction: column; gap: .15rem; padding: .65rem 1.1rem; border-top: 1px solid var(--bord);
+  color: var(--texte); text-decoration: none; }
+.resultat-message:first-child { border-top: 0; }
+.resultat-message:hover { background: #fbf6e6; }
+.resultat-message mark { background: #f9e3a3; padding: 0 .1em; border-radius: 3px; }
 .fichiers-choisis { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .35rem; }
 .puce-fichier { display: inline-flex; align-items: center; gap: .25rem; max-width: 100%; padding: .15rem .25rem .15rem .55rem;
   border: 1px solid var(--bord); border-radius: 999px; background: #f8fafc; color: var(--accent);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .puce-fichier .btn-lien { color: #6b7280; line-height: 1; }
 .fil-carte.depot-actif { outline: 3px dashed var(--accent); outline-offset: -3px; }
-.piece-bouton { cursor: pointer; }
+.piece-bouton { cursor: pointer; margin: 0; }
 .fichiers-partages { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .75rem; max-width: 980px; }
 .fichier-carte { background: #fff; border: 1px solid var(--bord); border-radius: 14px; padding: .75rem; }
 @media (max-width: 575.98px) {
-  .fil-messages { height: calc(100vh - 330px); padding: .6rem; }
+  .fil-messages { height: calc(100vh - 330px); padding: .7rem .75rem; }
   .fil-entete { padding: .6rem .75rem; }
   .bulle { max-width: 88%; }
 }
@@ -1426,27 +1456,6 @@ a.hs-carte:hover, a.hs-carte:focus-visible { transform: translateY(-2px); box-sh
 @media (min-width: 992px) { .bouton-messages { right: 26px; bottom: 24px; } }
 @media (prefers-reduced-motion: reduce) { .bouton-messages { animation: none !important; transition: none; } }
 body:has(.bouton-messages) .gped-contenu { padding-bottom: 90px; }   /* le bouton ne cache pas le bas de la page */
-/* Bouton flottant « Nouvelle conversation » des pages de la messagerie, en bas à droite de l'écran. Dans une
-   conversation, il reste hors de la carte du fil (aucun message caché) : sur grand écran la carte lui laisse la place
-   à droite ; sur téléphone et tablette, il se place sous la carte, à droite. */
-.bouton-nouvelle-conversation { position: fixed; right: 16px; bottom: 16px; z-index: 1030; width: 56px; height: 56px;
-  border-radius: 50%; display: grid; place-items: center; background: var(--or); color: #fff; font-size: 1.35rem;
-  border: 3px solid #fff; box-shadow: 0 6px 18px rgba(47, 63, 78, .35); text-decoration: none;
-  transition: transform .15s, background .15s; }
-.bouton-nouvelle-conversation:hover, .bouton-nouvelle-conversation:focus-visible { transform: scale(1.07);
-  background: var(--or-fonce); color: #fff; }
-@media (min-width: 992px) { .bouton-nouvelle-conversation { right: 26px; bottom: 24px; } }
-body:has(.bouton-nouvelle-conversation) .gped-contenu { padding-bottom: 90px; }
-@media (min-width: 992px) {
-  body:has(.bouton-nouvelle-conversation.a-cote-du-fil) .fil-carte { max-width: min(980px, calc(100% - 84px)); }
-}
-@media (max-width: 991.98px) {
-  .bouton-nouvelle-conversation.a-cote-du-fil { position: static; margin: .75rem 0 0 auto; }
-  body:has(.bouton-nouvelle-conversation.a-cote-du-fil) .gped-contenu { padding-bottom: 24px; }
-  /* fil un peu plus court : la zone de saisie et le bouton restent visibles sans faire défiler la page */
-  body:has(.bouton-nouvelle-conversation.a-cote-du-fil) .fil-messages { height: calc(100vh - 470px); min-height: 260px; }
-}
-@media (prefers-reduced-motion: reduce) { .bouton-nouvelle-conversation { transition: none; } }
 /* Coches de vos messages, comme WhatsApp : ✓ envoyé, ✓✓ gris reçu, ✓✓ bleu lu */
 .coches { display: inline-flex; font-size: 1.05rem; line-height: 1; }
 .bulle-ligne.moi .bulle-pied { opacity: 1; color: rgba(255, 255, 255, .75); }

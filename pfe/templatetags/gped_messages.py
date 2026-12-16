@@ -65,3 +65,25 @@ def sans_mise_en_forme(texte, longueur=90):
     for motif, _ in MOTIFS:
         t = motif.sub(r'\1', t)
     return Truncator(PUCE.sub(r'\1• ', t)).chars(int(longueur))
+
+
+@register.filter
+def extrait_trouve(texte, recherche):
+    """Résultat de recherche : extrait du message (texte simple) autour du premier mot cherché, mots surlignés.
+    Le texte est échappé avant d'ajouter les <mark>."""
+    t = ' '.join(sans_mise_en_forme(texte, 5000).split())
+    mots = [m for m in str(recherche or '').split()[:5] if m]
+    if not t:
+        return ''
+    debut = 0
+    for mot in mots:
+        i = t.lower().find(mot.lower())
+        if i >= 0:
+            debut = max(0, i - 50)
+            break
+    morceau = t[debut:debut + 170]
+    morceau = ('…' if debut else '') + morceau + ('…' if debut + 170 < len(t) else '')
+    html = escape(morceau)
+    for mot in sorted({escape(m) for m in mots}, key=len, reverse=True):
+        html = re.sub(f'({re.escape(mot)})', r'<mark>\1</mark>', html, flags=re.I)
+    return mark_safe(html)

@@ -5,10 +5,35 @@
 {% block sous_titre %}<div class="sous-titre">Échanges et fichiers entre collègues (Excel des notes, PDF…), visibles des seuls membres de chaque conversation</div>{% endblock %}
 {% block actions %}<a class="btn btn-primary" href="{% url 'messages_nouvelle' %}"><i class="bi bi-plus-lg"></i> <span class="d-none d-sm-inline">Nouvelle conversation</span></a>{% endblock %}
 {% block contenu %}
-<form method="get" class="mb-3" role="search" style="max-width:420px">
+<form method="get" class="mb-3" role="search" style="max-width:520px">
+  {% if dans %}<input type="hidden" name="c" value="{{ dans.pk }}">{% endif %}
   <div class="input-group"><span class="input-group-text"><i class="bi bi-search"></i></span>
-    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Rechercher une conversation (nom, groupe)" aria-label="Rechercher une conversation"></div>
+    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="{% if dans %}Rechercher dans « {{ titre_dans }} »{% else %}Rechercher : collègue, groupe, texte d'un message, fichier{% endif %}" aria-label="Rechercher dans les messages"{% if dans %} autofocus{% endif %}>
+    {% if q or dans %}<a class="btn btn-light" href="{% url 'messages_liste' %}" title="Effacer la recherche"><i class="bi bi-x-lg"></i></a>{% endif %}
+  </div>
+  {% if dans %}<div class="small text-secondary mt-1"><i class="bi bi-funnel"></i> Recherche limitée à la conversation « {{ titre_dans }} » · <a href="{% url 'messages_liste' %}?q={{ q|urlencode }}">chercher dans toutes</a></div>{% endif %}
 </form>
+
+{% if q %}
+  <!-- Messages trouvés : texte ou fichier joint ; un clic ouvre la conversation sur le message -->
+  <div class="card carte-gped mb-3">
+    <div class="card-header"><i class="bi bi-chat-text text-primary"></i> {% if trouves %}{{ trouves|length }}{% if trouves|length == nb_resultats_max %} derniers{% endif %} message{{ trouves|length|pluralize }} trouvé{{ trouves|length|pluralize }}{% else %}Aucun message ne contient « {{ q }} »{% endif %}</div>
+    {% if trouves %}
+    <div class="resultats-messages">
+      {% for m in trouves %}
+        <a class="resultat-message" href="{% url 'conversation' m.conversation_id %}?vers={{ m.pk }}#m{{ m.pk }}">
+          <span class="d-flex justify-content-between gap-2">
+            <span class="fw-semibold text-truncate">{{ m.titre_conversation }}</span>
+            <span class="small text-secondary text-nowrap">{{ m.date|date:"d/m/Y H:i" }}</span>
+          </span>
+          <span class="small"><b>{{ m.nom_auteur }} :</b> {% if m.fichier %}<i class="bi bi-paperclip"></i> {{ m.nom_fichier|extrait_trouve:q }}{% if m.texte %} · {% endif %}{% endif %}{{ m.texte|extrait_trouve:q }}</span>
+        </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% if lignes %}<div class="small text-secondary mb-2"><i class="bi bi-chat-dots"></i> Conversations</div>{% endif %}
+{% endif %}
 <div class="conversations">
   {% for l in lignes %}
     <a class="conversation-carte{% if l.non_lus %} non-lue{% endif %}" href="{% url 'conversation' l.c.pk %}#bas">
@@ -24,10 +49,9 @@
     </a>
   {% empty %}
     <div class="card carte-gped"><div class="card-body"><div class="etat-vide py-4"><i class="bi bi-chat-dots"></i>
-      {% if q %}Aucune conversation ne correspond à « {{ q }} ».{% else %}Aucune conversation pour l'instant. Écrivez à un collègue ou créez un groupe pour partager vos fichiers.{% endif %}
+      {% if q %}Aucune conversation ni aucun message ne correspond à « {{ q }} ».{% else %}Aucune conversation pour l'instant. Écrivez à un collègue ou créez un groupe pour partager vos fichiers.{% endif %}
       <div class="mt-3"><a class="btn btn-primary" href="{% url 'messages_nouvelle' %}"><i class="bi bi-plus-lg"></i> Nouvelle conversation</a></div>
     </div></div></div>
   {% endfor %}
 </div>
-{% include 'pfe/messages/_bouton_nouvelle.html' %}
 {% endblock %}

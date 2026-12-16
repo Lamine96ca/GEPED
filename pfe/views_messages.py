@@ -28,6 +28,8 @@ EXTENSIONS = {'xlsx', 'xls', 'xlsm', 'csv', 'ods', 'pdf', 'doc', 'docx', 'odt', 
 TAILLE_MAX = 15 * 1024 * 1024
 NB_FICHIERS_MAX = 10                        # fichiers joints en un seul envoi (un message par fichier)
 NB_MESSAGES = 200                          # derniers messages affichés
+NB_RESULTATS = 50                          # messages trouvés par une recherche
+NB_MESSAGES_VERS = 1000                    # « Voir dans la conversation » : du message trouvé jusqu'au dernier
 
 
 # ------------------------------------------------------------------ outils
@@ -137,17 +139,36 @@ def messages_liste(request):
         pk__in=MessageCollegue.objects.filter(conversation__in=conversations).values('conversation')
         .annotate(d=Max('id')).values('d')).select_related('auteur__profil_personnel')}
     q = (request.GET.get('q') or '').strip().lower()
+    # Recherche (comme WhatsApp) : nom de la conversation, texte des messages, noms des fichiers joints ; on peut la
+    # limiter à une conversation (?c=). Les conversations dont un message correspond restent dans la liste.
+    dans = None
+    if (request.GET.get('c') or '').isdigit():
+        dans = next((c for c in conversations if c.pk == int(request.GET['c'])), None)
+    trouves = []
+    if q:
+        qs = MessageCollegue.objects.filter(conversation__in=[dans] if dans else conversations)
+        for mot in q.split()[:5]:
+            qs = qs.filter(Q(texte__icontains=mot) | Q(nom_fichier__icontains=mot))
+        trouves = list(qs.select_related('auteur__profil_personnel', 'conversation').order_by('-pk')[:NB_RESULTATS])
+        titres = {c.pk: _titre(c, user) for c in conversations}
+        for m in trouves:
+            m.titre_conversation = titres.get(m.conversation_id, '')
+            m.nom_auteur = 'Vous' if m.auteur_id == user.pk else nom_de(m.auteur)
+    avec_message = {m.conversation_id for m in trouves}
     lignes = []
     for c in conversations:
         titre = _titre(c, user)
-        if q and q not in titre.lower():
+        if dans and c.pk != dans.pk:
+            continue
+        if q and q not in titre.lower() and c.pk not in avec_message:
             continue
         d = derniers.get(c.pk)
         lignes.append({'c': c, 'titre': titre, 'non_lus': nb.get(c.pk, 0), 'dernier': d,
                        'auteur_dernier': ('Vous' if d and d.auteur_id == user.pk else nom_de(d.auteur) if d else ''),
                        'membres': len(c.participations.all())})
-    return render(request, 'pfe/messages/liste.html', {'lignes': lignes, 'q': request.GET.get('q', ''),
-                                                       'actif': 'messages'})
+    return render(request, 'pfe/messages/liste.html', {
+        'lignes': lignes, 'q': request.GET.get('q', ''), 'trouves': trouves, 'nb_resultats_max': NB_RESULTATS,
+        'dans': dans, 'titre_dans': _titre(dans, user) if dans else '', 'actif': 'messages'})
 
 
 @login_required
@@ -230,13 +251,19 @@ def conversation(request, pk):
                 Participation.objects.filter(pk=p.pk).update(dernier_lu=m.pk)
         return redirect(f"{reverse('conversation', args=[c.pk])}#bas")
     fil = list(c.messages.select_related('auteur__profil_personnel').order_by('-pk')[:NB_MESSAGES])[::-1]
+    # Message trouvé par la recherche, plus ancien que les 200 derniers : le fil part de lui jusqu'au dernier
+    vers = int(request.GET['vers']) if (request.GET.get('vers') or '').isdigit() else None
+    if vers and fil and vers < fil[0].pk and c.messages.filter(pk=vers).exists():
+        fil = list(c.messages.select_related('auteur__profil_personnel').filter(pk__gte=vers)
+                   .order_by('-pk')[:NB_MESSAGES_VERS])[::-1]
     if fil and fil[-1].pk > p.dernier_lu:
         Participation.objects.filter(pk=p.pk).update(dernier_lu=fil[-1].pk, dernier_recu=fil[-1].pk)
     membres = list(c.participations.select_related('utilisateur__profil_personnel').order_by('ajoute_le'))
     recu, lu = etat_lecture(c, request.user)
     return render(request, 'pfe/messages/conversation.html', {
         'c': c, 'titre': _titre(c, request.user), 'fil': _preparer(fil, request.user, recu=recu, lu=lu),
-        'tronque': c.messages.count() > NB_MESSAGES, 'dernier': fil[-1].pk if fil else 0,
+        'tronque': c.messages.count() > len(fil), 'nb_affiches': len(fil), 'dernier': fil[-1].pk if fil else 0,
+        'vers': vers,
         'membres': [{'u': x.utilisateur, 'nom': nom_de(x.utilisateur)} for x in membres],
         'gere_membres': c.est_groupe and (c.cree_par_id == request.user.pk or request.user.is_superuser),
         'a_ajouter': collegues(request.user).exclude(utilisateur__in=[x.utilisateur_id for x in membres]),

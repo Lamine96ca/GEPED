@@ -73,7 +73,7 @@ def conflits(matiere, jour, debut, fin, salle, enseignant_ids, autres, exclure=N
 
 
 def nom_court(e):
-    """« Mariame CAMARA » → « M. CAMARA » (prénom abrégé, nom en entier) ; « Alpha Issa » → « A.-I. »."""
+    """« Mariame CAMARA » → « M. CAMARA » (prénom abrégé, nom en entier) ; « Sékou Oumar » → « S.-O. »."""
     initiales = '-'.join(p[:1].upper() + '.' for p in e.prenom.split() if p)
     return f"{initiales} {e.nom}".strip()
 
