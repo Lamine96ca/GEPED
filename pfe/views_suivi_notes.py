@@ -23,7 +23,7 @@ from .roles import chef_scolarite_requis, get_profil, scolarite_requise, suivi_n
 from .views_notes import promotions_de
 
 LIBELLES = [('controle', 'Contrôle'), ('tp', 'TP'), ('examen', 'Examen'), ('moyenne', 'Moyenne'),
-            ('rattrapage', 'Rattrapage'), ('moyenne_finale', 'Finale')]
+            ('rattrapage', 'Rattrapage'), ('moyenne_finale', 'Finale'), ('mention', 'Mention spéciale')]
 
 
 def _entier(valeur):
@@ -46,7 +46,9 @@ def _params(request):
 def _ecarts(h):
     """Champs qui ont changé : [(libellé, avant, après)]."""
     avant, apres = h.avant or {}, h.apres or {}
-    return [(lib, avant.get(c), apres.get(c)) for c, lib in LIBELLES if avant.get(c) != apres.get(c)]
+    vide = {'mention': ''}                       # historique d'avant les mentions spéciales : pas de clé
+    return [(lib, avant.get(c, vide.get(c)), apres.get(c, vide.get(c))) for c, lib in LIBELLES
+            if avant.get(c, vide.get(c)) != apres.get(c, vide.get(c))]
 
 
 # ------------------------------------------------------------------ historique

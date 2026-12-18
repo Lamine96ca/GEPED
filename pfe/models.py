@@ -321,6 +321,19 @@ class Matiere(models.Model):
     promotion = models.ForeignKey(Promotion, on_delete=models.CASCADE, blank=True, null=True)
     # Cycle de la matière (vide à la saisie ou à l'import → cycle du programme)
     cycle = models.CharField(max_length=20, choices=CYCLE_CHOICES, verbose_name="Cycle", blank=True, null=True)
+    # Arrêtés 878 et 879 (Licence et DUT, nouveaux étudiants) : la matière est un ECUE de son UE (art. 16). Les
+    # matières d'un même semestre qui ont le même code d'UE forment l'UE ; sans code, la matière est sa propre UE.
+    # Les anciens règlements n'en tiennent aucun compte.
+    ue_code = models.CharField("Code de l'UE", max_length=20, blank=True, default='')
+    ue_intitule = models.CharField("Intitulé de l'UE", max_length=150, blank=True, default='')
+    ue_compensable = models.BooleanField("UE compensable", default=True,
+                                         help_text="Non : stage, mémoire, SAE, PPP… chaque ECUE doit avoir 5/10.")
+    # Type de cours (art. 6) : les cours optionnels, d'appoint et hors programme n'apparaissent au relevé que si
+    # l'étudiant les a suivis ; appoint et hors programme restent hors moyenne et hors crédits (art. 21).
+    OBLIGATOIRE, OPTIONNEL, PREALABLE, APPOINT, HORS_PROGRAMME = 'O', 'P', 'Q', 'A', 'H'
+    TYPES_COURS = [(OBLIGATOIRE, 'Obligatoire'), (OPTIONNEL, 'Optionnel'), (PREALABLE, 'Préalable'),
+                   (APPOINT, "D'appoint"), (HORS_PROGRAMME, 'Hors programme')]
+    type_cours = models.CharField('Type de cours', max_length=1, choices=TYPES_COURS, default=OBLIGATOIRE)
 
     class Meta:
         # Une même matière peut exister à deux niveaux (ou pour deux promotions) d'un programme la même année :
@@ -385,6 +398,12 @@ class Note(models.Model):
     # Règlement suivi (settings.GPED_NOTES['reglements'], ex. « 877 ») : celui de l'inscription de
     # l'étudiant dans la session, le programme et le niveau de la matière ; '' = règles générales
     reglement = models.CharField('Règlement', max_length=10, blank=True, default='', editable=False)
+    # Mention spéciale du relevé (arrêtés 878 et 879, art. 48) ; vide = note ordinaire. Sans effet sur les anciens
+    # règlements.
+    MENTIONS_SPECIALES = [('K', 'Exemption (K)'), ('S', 'Exigences satisfaites (S)'), ('R', 'Remise différée (R)'),
+                          ('X', 'Annulation autorisée (X)'), ('F', 'Échec par annulation ou infraction (F)')]
+    mention_speciale = models.CharField('Mention spéciale', max_length=1, choices=MENTIONS_SPECIALES, blank=True,
+                                        default='')
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['etudiant', 'matiere'], name='note_unique_par_matiere')]

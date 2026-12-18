@@ -25,6 +25,21 @@
           </div>
         </div>
       </div>
+      <div class="card carte-gped mt-3">
+        <div class="card-body">
+          <div class="entete-carte">
+            <span class="icone-carte"><i class="bi bi-collection"></i></span>
+            <div><h3>Unité d'enseignement</h3>
+              <p>Licence et DUT (arrêtés 878 et 879) : l'UE de la matière et son type ; sans effet pour les anciens étudiants</p></div>
+          </div>
+          <div class="row g-3">
+            {% include 'pfe/_champ.html' with champ=form.ue_code col='col-md-3 col-6' %}
+            {% include 'pfe/_champ.html' with champ=form.ue_intitule col='col-md-9' %}
+            {% include 'pfe/_champ.html' with champ=form.type_cours col='col-md-6' %}
+            {% include 'pfe/_champ.html' with champ=form.ue_compensable col='col-md-6' %}
+          </div>
+        </div>
+      </div>
     </div>
     <div class="col-xl-4">
       <div class="card carte-gped">

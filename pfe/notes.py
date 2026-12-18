@@ -145,6 +145,24 @@ def reglement_de_note(note):
     return codes_reglement([(note.etudiant_id, note.matiere)]).get((note.etudiant_id, note.matiere_id), '')
 
 
+CODES_MENTIONS = ('K', 'S', 'R', 'X', 'F')                # mentions spéciales du relevé (arrêtés 878 et 879, art. 48)
+
+
+def en_mention(valeur):
+    """« k », « K - Exemption » → 'K' ; vide → '' . Lève ValueError pour une autre valeur."""
+    s = str(valeur if valeur is not None else '').strip().upper()
+    if not s:
+        return ''
+    if s[0] in CODES_MENTIONS and (len(s) == 1 or not s[1].isalpha()):
+        return s[0]
+    raise ValueError(f"mention spéciale inconnue « {valeur} » (K, S, R, X ou F)")
+
+
+def mention_permise(code):
+    """Les mentions spéciales n'existent que pour les étudiants des arrêtés 878 et 879 (relevé par UE)."""
+    return bool(regles(code).get('par_ue'))
+
+
 def en_note(valeur):
     """« 6,5 » → 6.5 ; vide → None ; « ABS » → 0 (un absent a 0). Lève ValueError hors barème."""
     s = str(valeur if valeur is not None else '').strip().replace(',', '.')
@@ -166,9 +184,9 @@ def en_note(valeur):
 def saisie_de(note):
     """Ce qui a été saisi pour la note (la moyenne seulement si elle a été déposée)."""
     if note is None:
-        return {c: None for c in CHAMPS_SAISIE}
+        return {**{c: None for c in CHAMPS_SAISIE}, 'mention': ''}
     return {'controle': note.controle, 'tp': note.tp, 'examen': note.examen, 'rattrapage': note.rattrapage,
-            'moyenne': note.moyenne if note.moyenne_deposee else None}
+            'moyenne': note.moyenne if note.moyenne_deposee else None, 'mention': note.mention_speciale or ''}
 
 
 def _etat(note):
@@ -177,9 +195,12 @@ def _etat(note):
 
 
 def appliquer_saisie(note, valeurs):
-    """valeurs : les 5 champs (None = vide). Une moyenne fournie est « déposée » (pas recalculée)."""
+    """valeurs : les 5 champs (None = vide), et 'mention' (mention spéciale) quand elle est donnée.
+    Une moyenne fournie est « déposée » (pas recalculée)."""
     for c in ('controle', 'tp', 'examen', 'rattrapage'):
         setattr(note, c, valeurs.get(c))
+    if 'mention' in valeurs:
+        note.mention_speciale = valeurs['mention'] or ''
     note.moyenne_deposee = valeurs.get('moyenne') is not None
     note.moyenne = valeurs.get('moyenne')
     note.calculer()
@@ -359,7 +380,8 @@ def enregistrer_notes(changements, utilisateur, apres_deliberation=False, motif=
             appliquer_saisie(note, valeurs)
             creees.append(note)
             continue
-        if saisie_de(note) == {c: valeurs.get(c) for c in CHAMPS_SAISIE}:
+        if saisie_de(note) == {**{c: valeurs.get(c) for c in CHAMPS_SAISIE},
+                               'mention': valeurs.get('mention', note.mention_speciale or '')}:
             continue                                         # rien n'a changé
         avant = _etat(note)
         note.reglement = code
@@ -374,7 +396,8 @@ def enregistrer_notes(changements, utilisateur, apres_deliberation=False, motif=
     Note.objects.bulk_create(creees, batch_size=500)
     if modifiees:
         Note.objects.bulk_update(modifiees, ['controle', 'tp', 'examen', 'moyenne', 'moyenne_deposee', 'rattrapage',
-                                             'moyenne_finale', 'par_session', 'date_maj', 'reglement'], batch_size=500)
+                                             'moyenne_finale', 'par_session', 'date_maj', 'reglement',
+                                             'mention_speciale'], batch_size=500)
         NoteHistorique.objects.bulk_create(historiques, batch_size=500)
     return len(creees), len(modifiees)
 
@@ -493,8 +516,11 @@ def observation(note, definitif=False):
     return 'Non validée' if note.rattrapage is not None else 'À rattraper'
 
 
-def _agreger(matieres, notes, etudiant_id, code=''):
-    """Moyenne pondérée par les crédits, crédits validés et notes manquantes d'un ensemble de matières."""
+def _agreger(matieres, notes, etudiant_id, code='', speciales=None):
+    """Moyenne pondérée par les crédits, crédits validés et notes manquantes d'un ensemble de matières.
+    Arrêtés 878 et 879 (« par_ue ») : crédits acquis par UE, voir unites()."""
+    if regles(code).get('par_ue'):
+        return resume_unites(unites(matieres, notes, etudiant_id, speciales), code)
     total = points = valides = manquantes = 0
     for m in matieres:
         note = notes.get((etudiant_id, m.pk))
@@ -508,6 +534,88 @@ def _agreger(matieres, notes, etudiant_id, code=''):
     moyenne = arrondi(points / total) if total and manquantes < len(matieres) else None
     return {'moyenne': moyenne, 'credits_valides': valides, 'credits_total': total,
             'notes_manquantes': manquantes, 'mention': mention(moyenne, code)}
+
+
+# ---------------------------------------------------------------- UE (arrêtés 878 et 879)
+# Une UE = les matières (ECUE) d'un même semestre qui ont le même code d'UE ; une matière sans code est sa propre UE.
+# UE validée si la moyenne pondérée de ses ECUE atteint 5 (compensation entre ECUE, jamais entre UE) ; UE non
+# compensable (stage, mémoire, SAE, PPP) : chaque ECUE doit avoir 5. Les crédits s'acquièrent par UE (art. 16).
+# Mentions spéciales (art. 48) : K (exemption) et S (exigences satisfaites) : crédits acquis, hors moyenne ;
+# R (remise différée) : UE en attente ; X (annulation autorisée) : la matière ne compte plus ; F : échec, compte 0.
+# Cours optionnel, d'appoint ou hors programme : seulement s'il a été suivi ; appoint et hors programme ne comptent
+# ni dans la moyenne ni dans les crédits (art. 21).
+
+HORS_CURSUS = ('A', 'H')            # cours d'appoint, hors programme
+SI_SUIVI = ('P', 'A', 'H')          # n'apparaissent que si l'étudiant les a suivis
+SANS_NOTE = ('K', 'S', 'R', 'X')    # mentions spéciales sans note chiffrée
+
+
+def unites(matieres, notes, etudiant_id, speciales=None):
+    """
+    [UE] dans l'ordre des matières : {'cle', 'semestre_id', 'code', 'intitule', 'compensable', 'hors_cursus',
+    'ecues': [{'matiere', 'note', 'speciale'}], 'credits', 'moyenne', 'validee', 'attente', 'acquis',
+    'points', 'credits_notes', 'manquantes'}. `notes` : {(etudiant_id, matiere_id): note finale ou None} ;
+    `speciales` : {(etudiant_id, matiere_id): 'K'…}.
+    """
+    speciales = speciales or {}
+    groupes = {}
+    for m in matieres:
+        note, sp = notes.get((etudiant_id, m.pk)), speciales.get((etudiant_id, m.pk), '') or ''
+        if m.type_cours in SI_SUIVI and note is None and not sp:
+            continue
+        hors = m.type_cours in HORS_CURSUS
+        code_ue = (m.ue_code or '').strip()
+        cle = (m.semestre_id, code_ue.upper() if code_ue and not hors else f'#{m.pk}')
+        g = groupes.setdefault(cle, {'cle': cle, 'semestre_id': m.semestre_id, 'code': '' if hors else code_ue,
+                                     'intitule': '' if hors else (m.ue_intitule or '').strip(), 'compensable': True,
+                                     'hors_cursus': hors, 'ecues': []})
+        if not g['intitule'] and not hors:
+            g['intitule'] = (m.ue_intitule or '').strip()
+        g['compensable'] = g['compensable'] and m.ue_compensable
+        g['ecues'].append({'matiere': m, 'note': note, 'speciale': sp})
+    for g in groupes.values():
+        comptees = [e for e in g['ecues'] if e['speciale'] != 'X']
+        notees = [e for e in comptees if e['speciale'] not in SANS_NOTE]
+        valeur = lambda e: 0 if e['speciale'] == 'F' or e['note'] is None else e['note']   # noqa: E731
+        g['credits'] = 0 if g['hors_cursus'] else sum(e['matiere'].credit for e in comptees)
+        g['credits_notes'] = sum(e['matiere'].credit for e in notees)
+        g['points'] = sum(valeur(e) * e['matiere'].credit for e in notees)
+        g['manquantes'] = sum(1 for e in notees if e['note'] is None and e['speciale'] != 'F')
+        g['moyenne'] = arrondi(g['points'] / g['credits_notes']) if g['credits_notes'] else None
+        g['attente'] = any(e['speciale'] == 'R' for e in comptees)
+        seuil = regles()['seuil_validation']
+        g['validee'] = bool(comptees) and not g['attente'] and not g['manquantes'] and (
+            g['moyenne'] is None or g['moyenne'] >= seuil) and (
+            g['compensable'] or all(valeur(e) >= seuil for e in notees))
+        g['acquis'] = g['credits'] if g['validee'] else 0
+    return list(groupes.values())
+
+
+def resume_unites(ues, code=''):
+    """Moyenne (pondérée par les crédits des ECUE notés), crédits acquis et totaux d'une liste d'UE."""
+    dans_cursus = [u for u in ues if not u['hors_cursus']]
+    points = sum(u['points'] for u in dans_cursus)
+    credits_notes = sum(u['credits_notes'] for u in dans_cursus)
+    manquantes = sum(u['manquantes'] for u in dans_cursus)
+    notees = sum(1 for u in dans_cursus for e in u['ecues'] if e['speciale'] not in SANS_NOTE)
+    moyenne = arrondi(points / credits_notes) if credits_notes and manquantes < notees else None
+    return {'moyenne': moyenne, 'credits_valides': sum(u['acquis'] for u in dans_cursus),
+            'credits_total': sum(u['credits'] for u in dans_cursus), 'notes_manquantes': manquantes,
+            'mention': mention(moyenne, code)}
+
+
+def decision_passage(credits_valides, credits_total, code='', feminin=False):
+    """Arrêtés 878 et 879 (art. 52) : admis, admis avec dettes (≥ 42 crédits) ou réinscrit au même niveau."""
+    p = regles(code).get('passage')
+    if not p or not credits_total:
+        return ''
+    e = 'e' if feminin else ''
+    dettes = credits_total - credits_valides
+    if dettes <= 0:
+        return f"Admis{e} ({credits_valides} crédits)"
+    if dettes <= p['dettes_max'] and credits_valides >= p['credits_min']:
+        return f"Admis{e} avec dettes ({credits_valides} crédits ≥ {p['credits_min']})"
+    return f"Réinscrit{e} au même niveau ({dettes} crédits de dettes > {p['dettes_max']})"
 
 
 def _rangs(resultats):
@@ -592,6 +700,8 @@ def recalculer(etudiant_ids):
     actualiser_reglements(ids)
     notes = {(etu, mat): moy for etu, mat, moy in
              Note.objects.filter(etudiant_id__in=ids).values_list('etudiant_id', 'matiere_id', 'moyenne_finale')}
+    speciales = {(etu, mat): sp for etu, mat, sp in Note.objects.filter(etudiant_id__in=ids).exclude(
+        mention_speciale='').values_list('etudiant_id', 'matiere_id', 'mention_speciale')}
 
     nouveaux, annees_par_programme = [], defaultdict(list)
     debuts = debuts_cycle(ids)
@@ -607,8 +717,8 @@ def recalculer(etudiant_ids):
             par_semestre[m.semestre_id].append(m)
         for semestre_id, ms in par_semestre.items():
             nouveaux.append(Resultat(niveau=Resultat.SEMESTRE, semestre_id=semestre_id, **commun,
-                                     **_agreger(ms, notes, insc.etudiant_id, code)))
-        annee = _agreger(matieres, notes, insc.etudiant_id, code)
+                                     **_agreger(ms, notes, insc.etudiant_id, code, speciales)))
+        annee = _agreger(matieres, notes, insc.etudiant_id, code, speciales)
         nouveaux.append(Resultat(niveau=Resultat.ANNEE, **commun, **annee))
         annees_par_programme[(insc.etudiant_id, insc.filiere_id)].append((insc.session.annee, insc, annee))
 
@@ -624,7 +734,7 @@ def recalculer(etudiant_ids):
             # Arrêté 877 : moyenne générale cumulative de toutes les matières du programme, pondérée par les
             # crédits (le PFE y entrera comme une matière de S10 ; la soutenance n'est pas ajoutée à part)
             ms = [m for i, _ in retenues for m in matieres_par_triplet[(i.filiere_id, i.session_id, i.licence_id)]]
-            moyenne_cycle = generale = _agreger(ms, notes, etudiant_id, code)['moyenne']
+            moyenne_cycle = generale = _agreger(ms, notes, etudiant_id, code, speciales)['moyenne']
         else:
             moyennes = [a['moyenne'] for _, a in retenues if a['moyenne'] is not None]
             moyenne_cycle = arrondi(sum(moyennes) / len(moyennes)) if moyennes else None

@@ -64,6 +64,8 @@ def _texte(c, x, y, texte, police, taille, largeur=None, align='g'):
 def _entete(c, releve, contenu, url_verification):
     conf = settings.GPED_ATTESTATION
     c.drawImage(_ressource('filigrane.jpg'), 0, 0, LARGEUR, HAUTEUR)
+    if contenu.get('par_ue'):
+        return _entete_ue(c, releve, contenu, url_verification)
     y = dessiner_entete(c, LARGEUR, HAUTEUR, G, D,          # le logo du filigrane commence sous l'en-tête
                         signataire=contenu['signataire'])
     compact = releve.type == 'E'                         # extrait : plus de place pour les tableaux
@@ -118,6 +120,50 @@ def _entete(c, releve, contenu, url_verification):
     if compact:
         return min(y + pas - 12, haut_identite - 58 - 14, y_niveau - 12)
     return min(y, y_niveau - pas) - 6
+
+
+def _entete_ue(c, releve, contenu, url_verification):
+    """Relevé par UE (arrêtés 878 et 879) : même en-tête, remonté et resserré pour laisser la place au tableau."""
+    conf = settings.GPED_ATTESTATION
+    y = dessiner_entete(c, LARGEUR, HAUTEUR, G, D, haut=6, largeur_bandeau=(D - G) * 0.84, taille_service=11,
+                        ecart=13, signataire=contenu['signataire']) - 14
+    c.setFont('Helvetica-Bold', 9)
+    c.drawString(G, y, f"N° Réf : {releve.num_ref}")
+    c.setFont('Helvetica', 9)
+    c.drawRightString(D, y, f"{conf['ville']}, le {_date(releve.date_delivrance)}")
+    y -= 19
+    _texte(c, LARGEUR / 2, y, contenu['titre'], 'Helvetica-Bold', 14, align='c')
+    if not contenu['definitif']:
+        c.setFillColorRGB(0.75, 0.1, 0.1)
+        _texte(c, LARGEUR / 2, y - 11, 'Document provisoire : notes non encore délibérées', 'Helvetica-Oblique', 8,
+               align='c')
+        c.setFillColorRGB(0, 0, 0)
+    e = releve.etudiant
+    lignes = [('Prénoms et Nom :', f"{e.prenom.upper()} {e.nom.upper()}"), ('Matricule :', e.matricule or '—')]
+    if e.ine:
+        lignes.append(('INE :', e.ine))
+    lignes += [('Département :', _nom_departement(releve.filiere)), ('Programme :', releve.filiere.nom)]
+    if contenu.get('session'):
+        lignes.append(('Année universitaire :', contenu['session']))
+    y -= 26
+    haut = y + 11
+    for libelle, valeur in lignes:
+        c.setFillColorRGB(*GRIS_TEXTE)
+        _texte(c, G + 18, y, libelle, 'Helvetica', 9.5)
+        c.setFillColorRGB(0, 0, 0)
+        _texte(c, G + 125, y, valeur, 'Times-Bold', 10.5, largeur=D - G - 125 - 110)
+        y -= 12.5
+    if url_verification:
+        _qr(c, url_verification, D - 54, haut - 50, 50)
+    y_niveau = min(y + 12.5, haut - 50 - 9 - 13) if url_verification else y + 12.5
+    if contenu.get('niveau'):
+        texte, taille = _ajuste(contenu['niveau'], 'Times-Bold', 10.5, 150)
+        c.setFont('Times-Bold', taille)
+        c.drawRightString(D, y_niveau, texte)
+        c.setFillColorRGB(*GRIS_TEXTE)
+        _texte(c, D - stringWidth(texte, 'Times-Bold', taille) - 4, y_niveau, 'Niveau :', 'Helvetica', 9.5, align='d')
+        c.setFillColorRGB(0, 0, 0)
+    return min(y, y_niveau - 12.5) - 6
 
 
 def _qr(c, url, x, y, taille):
@@ -253,8 +299,152 @@ def _resume(c, y, lignes, pas=16, police=('Helvetica', 'Times-Bold'), couleur=GR
     return y + pas                                       # hauteur de la dernière ligne (« Mention »)
 
 
+# ---------------------------------------------------------------- relevé par UE (arrêtés 878 et 879)
+# Colonnes, polices, trames et couleurs du relevé ci-dessus ; la colonne UE (code, intitulé, nature) remplace le N°.
+# Relevé annuel : un bandeau « SEMESTRE n » sur toute la largeur, puis l'en-tête des colonnes, pour chaque semestre.
+
+W_UE = 118
+COLONNES_UE = [('UE', W_UE, 'c'), ('Matières', None, 'g'), ('Crédits', 42, 'c'), ('Note /10', 48, 'c'),
+               ('Notation', 48, 'c'), ('Observation', 104, 'c')]
+H_TETE_UE, H_BANDE_UE = 18, 17
+COULEURS_ETAT = {'ok': (0.1, 0.45, 0.2), 'ko': (0.75, 0.1, 0.1), 'neutre': (0.35, 0.35, 0.38)}
+POLICES_CASE = {'b': 'Times-Bold', 'r': 'Times-Roman', 'i': 'Times-Italic'}
+
+
+def _couper(texte, police, taille, largeur):
+    lignes, courante = [], ''
+    for mot in texte.split():
+        essai = f"{courante} {mot}".strip()
+        if stringWidth(essai, police, taille) > largeur and courante:
+            lignes.append(courante)
+            courante = mot
+        else:
+            courante = essai
+    return lignes + [courante] if courante else lignes
+
+
+def _case_ue(u, t_ue):
+    """Lignes de la case UE : l'intitulé est coupé sur la largeur de la colonne."""
+    lignes = []
+    for texte, style in u['cellule']:
+        if style == 'r':
+            lignes += [(l, 'r') for l in _couper(texte, 'Times-Roman', t_ue, W_UE - 8)]
+        else:
+            lignes.append((texte, style))
+    return lignes
+
+
+def _hauteur_ue(sections, h, t_ue):
+    total = 0
+    for s in sections:
+        total += (H_BANDE_UE if s['titre'] else 0) + H_TETE_UE
+        for u in s['unites']:
+            total += max(h * len(u['lignes']), len(_case_ue(u, t_ue)) * (t_ue + 1.5) + 6)
+    return total
+
+
+def _tableau_ue(c, y, sections, y_min, t_ue_fixe=None):
+    h, taille = 17, 10.5
+    t_ue = min(t_ue_fixe or 99, taille - 0.5)          # la case UE ne grossit jamais avec le reste
+    while _hauteur_ue(sections, h, t_ue) > y - y_min and h > 9:
+        h -= 0.5
+        taille = min(10.5, h * 0.66)
+        t_ue = min(t_ue_fixe or 99, taille - 0.5)
+    fixe = sum(w for _, w, _ in COLONNES_UE if w)
+    cols = [(t, w or (D - G - fixe), a) for t, w, a in COLONNES_UE]
+    c.setStrokeColorRGB(0.55, 0.55, 0.58)
+    c.setLineWidth(0.5)
+    haut_tableau = y
+    for s in sections:
+        if s['titre']:                                       # bandeau du semestre, sur toute la largeur
+            c.setFillColorRGB(*GRIS_TETE)
+            c.rect(G, y - H_BANDE_UE, D - G, H_BANDE_UE, stroke=0, fill=1)
+            c.setFillColorRGB(0, 0, 0)
+            _texte(c, LARGEUR / 2, y - H_BANDE_UE + 5, s['titre'], 'Times-Bold', 10.5, align='c')
+            y -= H_BANDE_UE
+            c.line(G, y, D, y)
+        c.setFillColorRGB(*GRIS_TETE)                        # en-tête des colonnes
+        c.rect(G, y - H_TETE_UE, D - G, H_TETE_UE, stroke=0, fill=1)
+        c.setFillColorRGB(0, 0, 0)
+        x = G
+        for titre, w, _ in cols:
+            _texte(c, x + w / 2, y - 12.5, titre, 'Times-Bold', 10, align='c')
+            x += w
+        haut_lignes = y
+        y -= H_TETE_UE
+        c.line(G, y, D, y)
+        for u in s['unites']:
+            case = _case_ue(u, t_ue)
+            n = len(u['lignes'])
+            hl = max(h, (len(case) * (t_ue + 1.5) + 6) / n)
+            bas = y - hl * n
+            c.setFillColorRGB(0.96, 0.96, 0.97)
+            c.rect(G, bas, W_UE, y - bas, stroke=0, fill=1)
+            c.setFillColorRGB(0, 0, 0)
+            pas = t_ue + 1.5
+            yt = (y + bas) / 2 + len(case) * pas / 2 - pas + 2.5
+            for texte, style in case:
+                _texte(c, G + W_UE / 2, yt, texte, POLICES_CASE[style], t_ue, align='c', largeur=W_UE - 6)
+                yt -= pas
+            for i, l in enumerate(u['lignes']):
+                x = G + W_UE
+                valeurs = [l['matiere'], str(l['credit']), fmt(l['note']), l['lettre'], l['observation']]
+                for (titre, w, align), v in zip(cols[1:], valeurs):
+                    police, t_police = ('Times-Bold' if titre in ('Matières', 'Note /10') else 'Times-Roman'), taille
+                    if titre == 'Observation':
+                        c.setFillColorRGB(*COULEURS_ETAT[l['etat']])
+                        police, t_police = 'Helvetica', taille - 1
+                    _texte(c, x + 4 if align == 'g' else x + w / 2, y - hl + hl * 0.32, v, police, t_police,
+                           largeur=w - 8, align=align)
+                    c.setFillColorRGB(0, 0, 0)
+                    x += w
+                y -= hl
+                c.line(G + W_UE if i < n - 1 else G, y, D, y)
+        x = G
+        for _, w, _ in cols[:-1]:
+            x += w
+            c.line(x, haut_lignes, x, y)
+    c.rect(G, y, D - G, haut_tableau - y, stroke=1, fill=0)
+    return y
+
+
+def _pdf_releve_ue(c, releve, contenu, url, cachet_signature):
+    from .models import ReleveNote
+    y = _entete(c, releve, contenu, url)
+    b = contenu['blocs'][0]
+    annuel = releve.type == ReleveNote.ANNUEL
+    cumul = contenu.get('cumul')
+    if annuel:
+        semestres = sorted(b['semestres'], key=lambda s: s.pk)
+        sections = [{'titre': s.nom.upper(), 'unites': [u for u in b['unites'] if u['semestre_id'] == s.pk]}
+                    for s in semestres]
+        moyennes = '   ·   '.join(f"{s.abrege or s.nom} : {fmt(b['par_semestre'][s.pk]['moyenne'])}"
+                                   for s in semestres if s.pk in b['par_semestre'])
+        lignes = [('Moyennes', f"{moyennes}   ·   Année : {fmt(contenu['moyenne'])}"),
+                  ('Crédits validés', f"{b['credits_valides']} / {b['credits_total']}"
+                   + (f"   ·   cumulés : {cumul['credits_valides']} / {cumul['credits_total']}" if cumul else ''))]
+        if cumul:
+            lignes.append(('Moyenne cumulative', f"{fmt(cumul['moyenne'])}/10"))
+        if contenu.get('decision'):
+            lignes.append(('Décision', contenu['decision']))
+    else:
+        sections = [{'titre': None, 'unites': b['unites']}]
+        lignes = [('Moyenne du semestre', f"{fmt(contenu['moyenne'])}/10"),
+                  ('Crédits validés', f"{b['credits_valides']} / {b['credits_total']}")]
+        if cumul:
+            lignes += [('Moyenne cumulative', f"{fmt(cumul['moyenne'])}/10"),
+                       ('Crédits cumulés', f"{cumul['credits_valides']} / {cumul['credits_total']}")]
+    if b['notes_manquantes']:
+        lignes.insert(0, ('Notes manquantes', str(b['notes_manquantes'])))
+    lignes.append(('Mention', contenu['mention'] or '—'))
+    y = _tableau_ue(c, y, sections, BAS_CADRE + 80 + 20 + 16 * (len(lignes) - 1), t_ue_fixe=7.8 if annuel else None)
+    _pied(c, releve, cachet_signature, _resume(c, y, lignes), contenu['signataire'])
+
+
 def _pdf_releve(c, releve, contenu, url, cachet_signature):
     from .models import ReleveNote
+    if contenu.get('par_ue'):
+        return _pdf_releve_ue(c, releve, contenu, url, cachet_signature)
     y = _entete(c, releve, contenu, url)
     b = contenu['blocs'][0]
     y = _tableau_releve(c, b, y - 8, annuel=releve.type == ReleveNote.ANNUEL)

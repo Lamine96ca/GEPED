@@ -1154,8 +1154,10 @@ class MatiereForm(BootstrapMixin, forms.ModelForm):
     class Meta:
         model = Matiere
         fields = ['nom', 'code', 'credit', 'session', 'filiere', 'cycle', 'licence', 'semestre', 'promotion',
-                  'description']
-        labels = {'credit': 'Crédits', 'filiere': 'Programme', 'promotion': 'Promotion'}
+                  'ue_code', 'ue_intitule', 'ue_compensable', 'type_cours', 'description']
+        labels = {'credit': 'Crédits', 'filiere': 'Programme', 'promotion': 'Promotion', 'ue_code': "Code de l'UE",
+                  'ue_intitule': "Intitulé de l'UE", 'ue_compensable': 'UE compensable',
+                  'type_cours': 'Type de cours'}
         widgets = {'description': forms.Textarea(attrs={'rows': 3}),
                    'credit': forms.NumberInput(attrs={'min': 1, 'max': 60})}
 
@@ -1175,6 +1177,8 @@ class MatiereForm(BootstrapMixin, forms.ModelForm):
         f['cycle'].choices = [('', '— Cycle du programme —')] + Inscription.CYCLE_CHOICES
         f['cycle'].required = False
         f['cycle'].help_text = "Vide : le cycle du programme est repris."
+        f['type_cours'].required = False                    # vide : obligatoire
+        f['ue_code'].help_text = "Licence et DUT (arrêtés 878 et 879) : les matières qui ont le même code forment l'UE."
         if not self.instance.pk:
             self.initial.setdefault('credit', CREDIT_PAR_DEFAUT)
             session = Session.objects.filter(en_cours=True).first() or Session.objects.order_by('-annee').first()
@@ -1193,6 +1197,10 @@ class MatiereForm(BootstrapMixin, forms.ModelForm):
 
     def clean(self):
         d = super().clean()
+        d['type_cours'] = d.get('type_cours') or Matiere.OBLIGATOIRE
+        d['ue_code'], d['ue_intitule'] = (' '.join((d.get(c) or '').split()) for c in ('ue_code', 'ue_intitule'))
+        if not d['ue_code']:
+            d['ue_compensable'] = True                        # sans UE, la case n'a pas de sens
         # Cycle : celui choisi, sinon celui du programme ; il en faut un
         filiere = d.get('filiere')
         if not d.get('cycle') and filiere is not None:

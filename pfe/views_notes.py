@@ -21,7 +21,7 @@ from .forms import ImportNotesForm
 from .import_notes import OBLIGATOIRES as OBLIGATOIRES_NOTES, importer_notes, modele_notes_xlsx
 from .models import (Deliberation, Etudiant, ImportNotes, Inscription, Licence, Matiere, Note, Resultat, Semestre,
                      Session, ValidationSemestre)
-from .notes import (CHAMPS_SAISIE, MOTIF_SUPER_UTILISATEUR, avec_promotion, code_reglement, codes_inscriptions,
+from .notes import (CHAMPS_SAISIE, CODES_MENTIONS, MOTIF_SUPER_UTILISATEUR, en_mention, mention_permise, avec_promotion, code_reglement, codes_inscriptions,
                     en_note,
                     enregistrer_notes, est_delibere,
                     filtrer_promotion, peut_modifier, recalculer, regles, saisie_de, semestres_delibres,
@@ -227,6 +227,9 @@ def notes_saisie(request, pk):
     if request.method == 'GET' and request.GET.get('imprimer') == 'pdf':
         return _imprimer_matiere(request, matiere, inscrits, notes, promotion)
 
+    codes_insc = codes_inscriptions(inscrits)
+    codes = {insc.etudiant_id: codes_insc[insc.pk] for insc in inscrits}
+
     if request.method == 'POST':
         if not modifiable:
             raise PermissionDenied("Notes fermées : semestre validé par le chef de département, délibéré ou année "
@@ -243,10 +246,21 @@ def notes_saisie(request, pk):
                     valeurs[c] = en_note(brut)
                 except ValueError as e:
                     erreurs[(etu, c)] = str(e)
-            if any((etu, c) in erreurs for c in CHAMPS_SAISIE):
-                continue
             note = notes.get(etu)
-            if note is None and all(v is None for v in valeurs.values()):
+            # Mention spéciale (K, S, R, X, F) : seulement pour les étudiants des arrêtés 878 et 879
+            brut = request.POST.get(f'mention_{etu}', '')
+            valeurs_postees[(etu, 'mention')] = brut
+            try:
+                valeurs['mention'] = en_mention(brut)
+                if valeurs['mention'] and not mention_permise(codes[etu]):
+                    raise ValueError("mention spéciale réservée aux étudiants des arrêtés 878 et 879")
+            except ValueError as e:
+                erreurs[(etu, 'mention')] = str(e)
+            if not mention_permise(codes[etu]):
+                valeurs['mention'] = saisie_de(note)['mention']
+            if any((etu, c) in erreurs for c in (*CHAMPS_SAISIE, 'mention')):
+                continue
+            if note is None and all(valeurs[c] is None for c in CHAMPS_SAISIE) and not valeurs['mention']:
                 continue
             if note is not None and saisie_de(note) == valeurs:
                 continue
@@ -281,8 +295,6 @@ def notes_saisie(request, pk):
             return redirect(retour or request.get_full_path())
 
     # Règlement de chaque étudiant (arrêté 877 : CC / CT, rattrapage plafonné) ; en-têtes : celui de tous
-    codes_insc = codes_inscriptions(inscrits)
-    codes = {insc.etudiant_id: codes_insc[insc.pk] for insc in inscrits}
     regle = regles(next(iter(set(codes.values())))) if len(set(codes.values())) == 1 else regles()
     libelles = {c: regle['libelles'].get(c, LIBELLES[c]) for c in CHAMPS_SAISIE}
     lignes = []
@@ -296,6 +308,9 @@ def notes_saisie(request, pk):
                         'erreur': erreurs.get((etu.pk, c)),
                         'calculee': _fmt(note.moyenne) if c == 'moyenne' and note and not note.moyenne_deposee
                                     and note.moyenne is not None else ''} for c in CHAMPS_SAISIE],
+            'mention': {'permise': mention_permise(codes[insc.etudiant_id]),
+                        'valeur': valeurs_postees.get((etu.pk, 'mention'), saisie['mention']),
+                        'erreur': erreurs.get((etu.pk, 'mention'))},
         })
     nb_notes = sum(1 for n in notes.values() if n.moyenne_finale is not None)
     if profil.voit_suivi_notes and notes:              # lien « historique » sur les notes modifiées
@@ -321,6 +336,8 @@ def notes_saisie(request, pk):
                                                         semestre_id=matiere.semestre_id).select_related('par').first(),
         'erreurs': bool(erreurs), 'erreur_motif': erreur_motif, 'motif': request.POST.get('motif', ''),
         'nb_notes': nb_notes, 'regle': regle, 'libelles': libelles, 'actif': 'notes_saisie',
+        'avec_mentions': any(l['mention']['permise'] for l in lignes),
+        'mentions_speciales': [(c, dict(Note.MENTIONS_SPECIALES)[c]) for c in CODES_MENTIONS],
         'reglements': {code: regles(code) for code in set(codes.values()) | {''}},
         'reglements_melanges': len(set(codes.values())) > 1,
         'seul': seul, 'seul_etudiant': Etudiant.objects.filter(pk=seul).first() if seul else None, 'retour': retour,

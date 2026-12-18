@@ -22,8 +22,8 @@ cumulative du programme (CPC pour le Tronc commun, cycle ingénieur sinon), sans
 from django.db.models import Q
 
 from .models import Deliberation, Inscription, Matiere, Note, ReleveNote, Session, Soutenance
-from .notes import (_agreger, annees_retenues, arrondi, code_inscription, est_validee, lettre, mention,
-                    moyenne_generale, observation, regles)
+from .notes import (SANS_NOTE, _agreger, annees_retenues, arrondi, code_inscription, decision_passage,
+                    est_validee, lettre, mention, moyenne_generale, observation, regles, resume_unites, unites)
 
 
 def session_courante():
@@ -72,12 +72,69 @@ def bloc(inscription, semestre=None):
                        'normale': n.moyenne if n else None, 'rattrapage': n.rattrapage if n else None,
                        'observation': observation(n, m.semestre_id in definitifs),
                        'validee': est_validee(valeur)})
-    resultat = _agreger(matieres, {(inscription.etudiant_id, k): v.moyenne_finale for k, v in notes.items()
-                                   if v.moyenne_finale is not None}, inscription.etudiant_id, code)
-    return {'inscription': inscription, 'lignes': lignes, **resultat, 'reglement': code,
-            'detaille': bool(regles(code).get('dettes')),
-            'semestres': [m.semestre for m in {m.semestre_id: m for m in matieres}.values()],
-            'definitif': _definitif(inscription.filiere_id, inscription.session, semestres)}
+    etu = inscription.etudiant_id
+    speciales = {(etu, k): v.mention_speciale for k, v in notes.items() if v.mention_speciale}
+    resultat = _agreger(matieres, {(etu, k): v.moyenne_finale for k, v in notes.items()
+                                   if v.moyenne_finale is not None}, etu, code, speciales)
+    b = {'inscription': inscription, 'lignes': lignes, **resultat, 'reglement': code,
+         'detaille': bool(regles(code).get('dettes')),
+         'semestres': [m.semestre for m in {m.semestre_id: m for m in matieres}.values()],
+         'definitif': _definitif(inscription.filiere_id, inscription.session, semestres)}
+    # Arrêtés 878 et 879 : relevé présenté par UE, dès que les matières portent leur code d'UE
+    if regles(code).get('par_ue') and any((m.ue_code or '').strip() for m in matieres):
+        ues = unites(matieres, {(etu, k): v.moyenne_finale for k, v in notes.items()}, etu, speciales)
+        # Par semestre : les UE dans l'ordre de leur code, puis les matières sans UE, l'appoint et le hors programme
+        ues.sort(key=lambda u: (u['semestre_id'], u['hors_cursus'], not u['code'], u['code'].upper()))
+        b['unites'] = [_bloc_ue(u, notes, u['semestre_id'] in definitifs, code) for u in ues]
+        b['par_semestre'] = {s: resume_unites([u for u in ues if u['semestre_id'] == s], code) for s in semestres}
+    return b
+
+
+NATURE_HORS_CURSUS = {'A': ["Cours d'appoint", 'hors moyenne'], 'H': ['Hors programme', 'hors moyenne']}
+OBSERVATIONS_SPECIALES = {'K': ('Exemption (K)', 'ok'), 'S': ('Satisfait (S)', 'ok'), 'R': ('Note attendue (R)', 'neutre'),
+                          'X': ('Annulé (X)', 'neutre'), 'F': ('Échec (F)', 'ko')}
+
+
+def _observation_ue(e, u, note, definitif, code):
+    """(observation, état 'ok' | 'ko' | 'neutre') d'un ECUE au relevé par UE."""
+    if e['speciale']:
+        return OBSERVATIONS_SPECIALES[e['speciale']]
+    valeur = e['note']
+    if valeur is None:
+        return 'Note manquante', 'ko'
+    if u['hors_cursus']:
+        return ('Réussi', 'ok') if est_validee(valeur) else ('Non réussi', 'ko')
+    if est_validee(valeur):
+        return (regles(code)['libelle_session'] if note is not None and note.par_session else 'Validée'), 'ok'
+    if u['validee']:
+        return 'Compensée', 'ok'
+    if definitif:
+        return 'Dette', 'ko'
+    return ('Non validée' if note is not None and note.rattrapage is not None else 'À rattraper'), 'ko'
+
+
+def _bloc_ue(u, notes, definitif, code):
+    """Une UE du relevé : sa case (code, intitulé, nature) et ses lignes d'ECUE."""
+    types = {e['matiere'].type_cours for e in u['ecues']}
+    if u['hors_cursus']:
+        cellule = [(t, 'i') for t in NATURE_HORS_CURSUS[next(iter(types & set(NATURE_HORS_CURSUS)))]]
+    else:
+        cellule = ([(u['code'], 'b')] if u['code'] else []) + ([(u['intitule'], 'r')] if u['intitule'] else [])
+        if not cellule:                                    # matière sans UE : son nom tient lieu d'intitulé
+            cellule = [(u['ecues'][0]['matiere'].nom, 'r')]
+        nature = ('non compensable' if not u['compensable'] else 'Cours optionnel' if 'P' in types
+                  else 'dont un cours préalable' if 'Q' in types else '')
+        if nature:
+            cellule.append((nature, 'i'))
+    lignes = []
+    for e in u['ecues']:
+        m, n = e['matiere'], notes.get(e['matiere'].pk)
+        obs, etat = _observation_ue(e, u, n, definitif, code)
+        valeur = 0 if e['speciale'] == 'F' else (None if e['speciale'] in SANS_NOTE else e['note'])
+        lt = (e['speciale'] or ('H' if m.type_cours == 'H' else lettre(valeur, code)) or '—')
+        lignes.append({'matiere': m.nom + (' (préal.)' if m.type_cours == 'Q' else ''), 'credit': m.credit,
+                       'note': valeur, 'lettre': lt, 'observation': obs, 'etat': etat})
+    return {'semestre_id': u['semestre_id'], 'cellule': cellule, 'lignes': lignes}
 
 
 def libelle_cumul(inscription):
@@ -108,10 +165,14 @@ def cumul(inscription, jusqu_au_semestre=None):
         if jusqu_au_semestre is not None and i.pk == inscription.pk:
             qs = qs.filter(semestre_id__lte=jusqu_au_semestre.pk)
         matieres.extend(qs)
-    notes = {(inscription.etudiant_id, mat): v for mat, v in Note.objects.filter(
-        etudiant_id=inscription.etudiant_id, matiere__in=[m.pk for m in matieres],
-        moyenne_finale__isnull=False).values_list('matiere_id', 'moyenne_finale')}
-    r = _agreger(matieres, notes, inscription.etudiant_id, code)
+    notes, speciales = {}, {}
+    for mat, v, sp in Note.objects.filter(etudiant_id=inscription.etudiant_id, matiere__in=[m.pk for m in matieres]
+                                          ).values_list('matiere_id', 'moyenne_finale', 'mention_speciale'):
+        if v is not None:
+            notes[(inscription.etudiant_id, mat)] = v
+        if sp:
+            speciales[(inscription.etudiant_id, mat)] = sp
+    r = _agreger(matieres, notes, inscription.etudiant_id, code, speciales)
     return {'libelle': libelle_cumul(inscription), 'moyenne': r['moyenne'], 'mention': r['mention'],
             'credits_valides': r['credits_valides'], 'credits_total': r['credits_total']}
 
@@ -145,6 +206,17 @@ def contenu(releve):
     # règlements (anciens étudiants de Licence, arrêté 877) gardent le relevé de la période seule.
     if regles(b['reglement']).get('releve_cumul'):
         c['cumul'] = cumul(insc, releve.semestre if releve.type == ReleveNote.SEMESTRE else None)
+    if 'unites' in b:
+        c['par_ue'] = True
+        if releve.type == ReleveNote.SEMESTRE:
+            c['titre'] = f"RELEVÉ DE NOTES DU {releve.semestre.nom.upper()}"
+            c['niveau'] = f"{insc.licence.nom} · {releve.semestre.abrege or releve.semestre.nom}"
+        else:
+            c['titre'] = 'RELEVÉ DE NOTES ANNUEL'
+            c['niveau'] = insc.licence.nom
+            if b['definitif']:
+                c['decision'] = decision_passage(b['credits_valides'], b['credits_total'], b['reglement'],
+                                                 feminin=insc.etudiant.sexe == 'F')
     return c
 
 

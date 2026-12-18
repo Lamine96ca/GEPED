@@ -37,12 +37,14 @@ from django.db import transaction
 from .import_matieres import ImportRefuse
 from .importer import _index_programmes, cle, cle_session, lire_lignes, texte
 from .models import Etudiant, Inscription, Matiere, Note, Session
-from .notes import (CHAMPS_SAISIE, autorisations_actives, codes_reglement, en_note, enregistrer_notes,
+from .notes import (CHAMPS_SAISIE, autorisations_actives, codes_reglement, en_mention, en_note, enregistrer_notes,
+                    mention_permise,
                     peut_modifier, recalculer, regles, saisie_de, semestres_delibres, semestres_valides, session_ecoulee,
                     verifier_pdf)
 
 OBLIGATOIRES = ['matricule', 'matiere', 'session']
-COLONNES = OBLIGATOIRES + ['programme'] + list(CHAMPS_SAISIE)
+MENTION = 'mention_speciale'                # K, S, R, X ou F (arrêtés 878 et 879) ; facultative
+COLONNES = OBLIGATOIRES + ['programme'] + list(CHAMPS_SAISIE) + [MENTION]
 ALIAS = {
     'matieres': 'matiere', 'nom_matiere': 'matiere', 'code_matiere': 'matiere', 'intitule': 'matiere',
     'cc': 'controle', 'controle_continu': 'controle', 'devoir': 'controle',
@@ -51,6 +53,7 @@ ALIAS = {
     'moy': 'moyenne', 'moyenne_matiere': 'moyenne', 'rattrapages': 'rattrapage', 'note_rattrapage': 'rattrapage',
     'matricule_etudiant': 'matricule', 'numero_matricule': 'matricule', 'session_academique': 'session',
     'annee_academique': 'session', 'controle_final': 'examen', 'examen_terminal': 'examen',
+    'mention_spe': MENTION, 'mentions_speciales': MENTION, 'code_mention': MENTION,
 }
 # Colonnes d'information (fiche de notes de l'enseignant) : acceptées sans être signalées comme ignorées
 COLONNES_INFO = {'n', 'no', 'numero', 'prenom', 'prenoms', 'nom', 'nom_prenom', 'nom_et_prenom', 'nom_prenoms',
@@ -188,7 +191,7 @@ def importer_notes(fichier, profil, utilisateur=None, simulation=False, pdf_ense
     manquantes = [c for c in OBLIGATOIRES if c not in entetes]
     if manquantes:
         raise ValueError("Colonnes obligatoires manquantes : " + ", ".join(f"« {c} »" for c in manquantes) + ".")
-    if not any(c in entetes for c in CHAMPS_SAISIE):
+    if not any(c in entetes for c in (*CHAMPS_SAISIE, MENTION)):
         raise ValueError("Aucune colonne de note : ajoutez au moins « moyenne », « controle », « tp », « examen » "
                          "ou « rattrapage ».")
 
@@ -209,7 +212,8 @@ def importer_notes(fichier, profil, utilisateur=None, simulation=False, pdf_ense
             total_fiche += fiche_notes.total_ligne(texte(ligne.get('matricule')),
                                                    [ligne.get(c) for c in fiche_notes.CHAMPS_FICHE])
         # Sans note et sans vrai matricule (signature, visa, total sous le tableau) : pas une ligne de notes
-        if not any(texte(ligne.get(c)) for c in CHAMPS_SAISIE) and not re.search(r'\d', texte(ligne.get('matricule'))):
+        if not any(texte(ligne.get(c)) for c in (*CHAMPS_SAISIE, MENTION)) \
+                and not re.search(r'\d', texte(ligne.get('matricule'))):
             continue
         rapport.lignes += 1
         try:
@@ -230,7 +234,12 @@ def importer_notes(fichier, profil, utilisateur=None, simulation=False, pdf_ense
                     valeurs[c] = en_note(ligne.get(c))
                 except ValueError as e:
                     raise ValueError(f"{c} : {e}")
-            if all(v is None for v in valeurs.values()):
+            if MENTION in entetes:
+                try:
+                    valeurs['mention'] = en_mention(ligne.get(MENTION))
+                except ValueError as e:
+                    raise ValueError(f"{MENTION} : {e}")
+            if all(valeurs[c] is None for c in CHAMPS_SAISIE) and not valeurs.get('mention'):
                 raise ValueError("aucune note sur la ligne")
             # Moyenne déposée avec contrôle, TP et examen à 0 : ces 0 ne sont que des cases remplies
             # par défaut dans le fichier → considérés comme vides
@@ -399,11 +408,17 @@ def importer_notes(fichier, profil, utilisateur=None, simulation=False, pdf_ense
             delibres = semestres_delibres([m for _, _, m, _ in retenues])
             ouvertes = set() if profil.est_scolarite else autorisations_actives([m for _, _, m, _ in retenues])
             valides_chef = set() if profil.est_scolarite else semestres_valides([m for _, _, m, _ in retenues])
+            codes_lignes = codes_reglement((etu.pk, m) for _, etu, m, _ in retenues)
             for numero, etu, matiere, valeurs in retenues:
                 note = existantes.get((etu.pk, matiere.pk))
+                if valeurs.get('mention') and not mention_permise(codes_lignes.get((etu.pk, matiere.pk), '')):
+                    rapport.erreur(numero, f"{etu.matricule} · {matiere.nom} : mention spéciale « {valeurs['mention']} » "
+                                           f"réservée aux étudiants des arrêtés 878 et 879 (Licence et DUT)")
+                    continue
                 if note is not None:
                     # Colonnes absentes du fichier : on garde ce qui était saisi
-                    valeurs = {c: valeurs[c] if c in entetes else saisie_de(note)[c] for c in CHAMPS_SAISIE}
+                    valeurs = {**{c: valeurs[c] if c in entetes else saisie_de(note)[c] for c in CHAMPS_SAISIE},
+                               'mention': valeurs['mention'] if MENTION in entetes else saisie_de(note)['mention']}
                     if saisie_de(note) == valeurs:
                         rapport.inchangees += 1
                         continue

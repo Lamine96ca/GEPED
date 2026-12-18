@@ -3,7 +3,9 @@ Import des matières (Excel .xlsx ou CSV) : scolarité et chefs de programme.
 
 Une ligne = une matière. Colonnes repérées par leur nom, dans n'importe quel ordre :
   - obligatoires : nom, programme, licence, semestre, session ;
-  - facultatives : code, credit (vide → 6), cycle (vide → cycle du programme), promotion, description.
+  - facultatives : code, credit (vide → 6), cycle (vide → cycle du programme), promotion, description ;
+    Licence et DUT des arrêtés 878 et 879 : ue (code de l'UE), ue_intitule, compensable (oui / non) et type
+    (obligatoire, optionnel, préalable, appoint, hors programme ; vide → obligatoire).
 Contrôles : le programme, la licence, le semestre, la session et la promotion existent ;
 le semestre appartient à la licence ; les lignes vides sont ignorées.
 
@@ -28,7 +30,8 @@ from .importer import (_index_programmes, cle, cle_compacte, cle_licence, cle_se
 from .models import Licence, Matiere, Promotion, Semestre, Session
 
 OBLIGATOIRES = ['nom', 'programme', 'licence', 'semestre', 'session']
-COLONNES = OBLIGATOIRES + ['code', 'credit', 'cycle', 'promotion', 'description']
+COLONNES = OBLIGATOIRES + ['code', 'credit', 'cycle', 'promotion', 'description', 'ue', 'ue_intitule',
+                           'compensable', 'type']
 CREDIT_PAR_DEFAUT = 6
 
 # En-têtes alternatifs (après normalisation : minuscules, sans accents, « _ » pour les espaces)
@@ -36,8 +39,14 @@ ALIAS = {
     'matiere': 'nom', 'matieres': 'nom', 'nom_matiere': 'nom', 'intitule': 'nom', 'libelle': 'nom',
     'credits': 'credit', 'code_matiere': 'code', 'filiere': 'programme', 'module': 'semestre',
     'niveau': 'licence', 'annee': 'session', 'annee_academique': 'session',
+    'code_ue': 'ue', 'ue_code': 'ue', 'unite_enseignement': 'ue', 'intitule_ue': 'ue_intitule',
+    'libelle_ue': 'ue_intitule', 'ue_compensable': 'compensable', 'type_cours': 'type', 'type_de_cours': 'type',
+    'nature': 'type',
 }
-LONGUEURS = {'nom': Matiere._meta.get_field('nom').max_length, 'code': Matiere._meta.get_field('code').max_length}
+TYPES = {'o': 'O', 'obligatoire': 'O', 'p': 'P', 'optionnel': 'P', 'option': 'P', 'q': 'Q', 'prealable': 'Q',
+         'a': 'A', 'appoint': 'A', 'd_appoint': 'A', 'h': 'H', 'hors_programme': 'H'}
+LONGUEURS = {c: Matiere._meta.get_field(champ).max_length
+             for c, champ in (('nom', 'nom'), ('code', 'code'), ('ue', 'ue_code'), ('ue_intitule', 'ue_intitule'))}
 
 
 class ImportRefuse(ValueError):
@@ -74,6 +83,27 @@ def en_credit(v):
     if not f.is_integer() or not 1 <= f <= 60:
         raise ValueError(f"crédit invalide « {s} » (nombre entier de 1 à 60)")
     return int(f)
+
+
+def en_type(v):
+    s = cle(texte(v)).lower().replace(' ', '_').replace("'", '_')
+    if not s:
+        return None
+    if s not in TYPES:
+        raise ValueError(f"type de cours inconnu « {texte(v)} » (obligatoire, optionnel, préalable, appoint, "
+                         f"hors programme)")
+    return TYPES[s]
+
+
+def en_compensable(v):
+    s = cle(texte(v)).lower()
+    if not s:
+        return None
+    if s in ('oui', 'o', 'yes', '1', 'vrai'):
+        return True
+    if s in ('non', 'n', 'no', '0', 'faux'):
+        return False
+    raise ValueError(f"« compensable » : oui ou non, pas « {texte(v)} »")
 
 
 def _index_semestres():
@@ -133,7 +163,12 @@ def importer_matieres(fichier, profil, simulation=False):
                 raise ValueError("valeur manquante : " + ", ".join(vides))
             nom = ' '.join(texte(ligne['nom']).split())
             code = texte(ligne.get('code')) or None
-            for champ, valeur in (('nom', nom), ('code', code or '')):
+            ue_code = ' '.join(texte(ligne.get('ue')).split()) or None
+            ue_intitule = ' '.join(texte(ligne.get('ue_intitule')).split()) or None
+            type_cours = en_type(ligne.get('type'))
+            compensable = en_compensable(ligne.get('compensable'))
+            for champ, valeur in (('nom', nom), ('code', code or ''), ('ue', ue_code or ''),
+                                  ('ue_intitule', ue_intitule or '')):
                 if len(valeur) > LONGUEURS[champ]:
                     raise ValueError(f"« {champ} » dépasse {LONGUEURS[champ]} caractères")
             programme = programmes.get(cle(ligne['programme']))
@@ -175,7 +210,9 @@ def importer_matieres(fichier, profil, simulation=False):
         vues[identite] = numero
         valides.append((identite, {'nom': nom, 'code': code, 'credit': credit, 'cycle': cycle, 'filiere': programme,
                                    'licence': licence, 'semestre': semestre, 'session': session,
-                                   'promotion': promotion, 'description': description}))
+                                   'promotion': promotion, 'description': description, 'ue_code': ue_code,
+                                   'ue_intitule': ue_intitule, 'ue_compensable': compensable,
+                                   'type_cours': type_cours}))
 
     if hors_perimetre:
         mes_programmes = ', '.join(p.nom for p in programmes.values() if p.pk in autorises) or 'aucun'
@@ -199,7 +236,9 @@ def importer_matieres(fichier, profil, simulation=False):
             par_niveau[identite_m[:4]].append(m)
 
         a_creer, a_maj = [], []
-        champs_maj = ['code', 'credit', 'cycle', 'semestre', 'promotion', 'description']
+        champs_maj = ['code', 'credit', 'cycle', 'semestre', 'promotion', 'description', 'ue_code', 'ue_intitule',
+                      'ue_compensable', 'type_cours']
+        facultatifs = ('ue_code', 'ue_intitule', 'ue_compensable', 'type_cours')
         for identite, d in valides:
             m = existantes.get(identite)
             if m is None:
@@ -215,11 +254,12 @@ def importer_matieres(fichier, profil, simulation=False):
                                                    f"({d['session']}) : précisez la promotion")
                     continue
             if m is None:
-                a_creer.append(Matiere(**{**d, 'cycle': d['cycle'] or d['filiere'].cycle}))
+                donnees = {k: v for k, v in d.items() if not (k in facultatifs and v is None)}   # vide : défaut
+                a_creer.append(Matiere(**{**donnees, 'cycle': d['cycle'] or d['filiere'].cycle}))
                 continue
             avant = [getattr(m, f'{c}_id' if c in ('licence', 'semestre', 'promotion') else c) for c in champs_maj]
             m.credit, m.licence, m.semestre = d['credit'], d['licence'], d['semestre']
-            for c in ('code', 'cycle', 'promotion', 'description'):   # vides dans le fichier : on garde l'existant
+            for c in ('code', 'cycle', 'promotion', 'description') + facultatifs:   # vides : on garde l'existant
                 if d[c] is not None:
                     setattr(m, c, d[c])
             if not m.cycle:                                  # ni dans le fichier ni en base : celui du programme
@@ -249,9 +289,9 @@ def modele_matieres_xlsx():
     ws.title = 'Matieres'
     ws.append(COLONNES)
     ws.append(['Algorithmique et programmation', 'GENIE INFORMATIQUE', 'LICENCE 1', 'SEMESTRE 1', '2025 - 2026',
-               'INF101', 6, 'Licence', 'P20', ''])
+               'INF101', 6, 'Licence', 'P20', '', 'UE102', 'Programmation et algorithmique', 'oui', 'obligatoire'])
     ws.append(['Mathématiques discrètes', 'GENIE INFORMATIQUE', 'LICENCE 1', 'S1', '2025 - 2026',
-               'MAT101', '', '', '', 'Crédit vide : 6 ; cycle vide : celui du programme'])
+               'MAT101', '', '', '', 'Crédit vide : 6 ; cycle vide : celui du programme', '', '', '', ''])
     for cell in ws[1]:
         obligatoire = cell.value in OBLIGATOIRES
         cell.font = Font(bold=True, color='1F2937' if obligatoire else 'FFFFFF')

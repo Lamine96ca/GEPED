@@ -419,6 +419,10 @@ GPED_NOTES = {
             'libelle_session': 'Validée au rattrapage',
             'libelles': {'controle': 'CC', 'tp': 'TP', 'examen': 'CT'},
             'releve_cumul': True,                    # art. 51 : moyenne cumulative et cumul de crédits au relevé
+            # Art. 16, 45, 48 : crédits acquis par UE (compensation entre ECUE d'une même UE, pas entre UE), mentions
+            # spéciales K S R X F, relevé présenté par UE (pfe/releves_ue.py)
+            'par_ue': True,
+            'passage': {'credits_min': 42, 'dettes_max': 18},     # art. 52
             'mentions': [(8, 'Très bien'), (7, 'Bien'), (6, 'Assez bien'), (5, 'Passable')],      # art. 57
             'lettres': [(9, 'A+'), (8.5, 'A'), (8, 'A-'), (7.67, 'B+'), (7.34, 'B'), (7, 'B-'), (6.67, 'C+'),
                         (6.34, 'C'), (6, 'C-'), (5.67, 'D+'), (5.34, 'D'), (5, 'D-'), (0, 'E')],      # art. 47
@@ -440,6 +444,10 @@ GPED_NOTES = {
             'libelle_session': 'Validée au rattrapage',
             'libelles': {'controle': 'CC', 'tp': 'TP', 'examen': 'CT'},
             'releve_cumul': True,                    # art. 49 : moyenne cumulative et cumul de crédits au relevé
+            # Crédits acquis par UE, mentions spéciales, relevé par UE (comme l'arrêté 879) ; stages, SAE et PPP
+            # non compensables (art. 52) : leur UE porte « ue_compensable = False »
+            'par_ue': True,
+            'passage': {'credits_min': 42, 'dettes_max': 18},
             'mentions': [(8, 'Très bien'), (7, 'Bien'), (6, 'Assez bien'), (5, 'Passable')],      # art. 55
             'lettres': [(9, 'A+'), (8.5, 'A'), (8, 'A-'), (7.67, 'B+'), (7.34, 'B'), (7, 'B-'), (6.67, 'C+'),
                         (6.34, 'C'), (6, 'C-'), (5.67, 'D+'), (5.34, 'D'), (5, 'D-'), (0, 'E')],      # art. 45

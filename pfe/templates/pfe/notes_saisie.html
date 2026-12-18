@@ -95,7 +95,7 @@
       <table class="table table-etudiants mb-0 grille-notes">
         <thead><tr><th style="width:3rem">#</th><th>Étudiant</th>
           <th class="text-center"{% if regle.calcul == 'cc_ct' %} title="Contrôle continu"{% endif %}>{{ libelles.controle }}</th><th class="text-center">{{ libelles.tp }}</th><th class="text-center"{% if regle.calcul == 'cc_ct' %} title="Contrôle terminal (examen)"{% endif %}>{{ libelles.examen }}</th>
-          <th class="text-center">Moyenne</th><th class="text-center">Rattrapage</th><th class="text-center">Finale</th><th>Mention</th>{% if profil.voit_suivi_notes %}<th class="text-end" title="Historique">Hist.</th>{% endif %}</tr></thead>
+          <th class="text-center">Moyenne</th><th class="text-center">Rattrapage</th>{% if avec_mentions %}<th class="text-center" title="Mention spéciale du relevé (arrêtés 878 et 879) : K exemption, S satisfait, R remise différée, X annulation, F échec">Mention spéciale</th>{% endif %}<th class="text-center">Finale</th><th>Mention</th>{% if profil.voit_suivi_notes %}<th class="text-end" title="Historique">Hist.</th>{% endif %}</tr></thead>
         <tbody>
         {% for l in lignes %}
           <tr style="cursor:default" data-ligne data-reglement="{{ l.reglement }}">
@@ -110,6 +110,19 @@
                        {% if not modifiable %}disabled{% endif %} aria-label="{{ c.libelle }} de {{ l.etudiant.prenom }} {{ l.etudiant.nom }}">
               </td>
             {% endfor %}
+            {% if avec_mentions %}
+              <td class="text-center">
+                {% if l.mention.permise %}
+                  <select name="mention_{{ l.etudiant.pk }}" class="form-select form-select-sm{% if l.mention.erreur %} is-invalid{% endif %}" style="min-width:5.5rem"
+                          {% if l.mention.erreur %}title="{{ l.mention.erreur }}"{% endif %} {% if not modifiable %}disabled{% endif %}
+                          aria-label="Mention spéciale de {{ l.etudiant.prenom }} {{ l.etudiant.nom }}">
+                    <option value="">—</option>
+                    {% for code, libelle in mentions_speciales %}<option value="{{ code }}" title="{{ libelle }}"{% if l.mention.valeur == code %} selected{% endif %}>{{ code }}</option>{% endfor %}
+                  </select>
+                {% elif l.mention.erreur %}<span class="small text-danger">{{ l.mention.erreur }}</span>
+                {% endif %}
+              </td>
+            {% endif %}
             <td class="text-center"><span class="finale {% if l.note.moyenne_finale is not None %}{% if l.note.validee %}ok{% else %}ko{% endif %}{% endif %}" data-finale>{% if l.note.moyenne_finale is not None %}{{ l.note.moyenne_finale|floatformat:"-2" }}{% else %}—{% endif %}</span></td>
             <td class="text-nowrap" data-mention>{{ l.note.mention }}{% if l.note.par_session %} <span class="pill pill-accent">Session</span>{% endif %}</td>
             {% if profil.voit_suivi_notes %}
