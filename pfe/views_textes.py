@@ -12,7 +12,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
+from django.db.models import Count, Max, Q
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -178,10 +178,28 @@ def _site(url_site):
     return {'@context': 'https://schema.org', '@type': 'WebSite', 'name': NOM_SITE,
             'alternateName': f'{NOM_SITE} · {ETABLISSEMENT}', 'url': url_site, 'inLanguage': 'fr'}
 
+# Pages publiques : icône de chaque type de texte
+ICONES_TYPES = {'loi': 'bi-bank', 'ordonnance': 'bi-bank2', 'decret': 'bi-award', 'arrete': 'bi-file-earmark-ruled',
+                'decision': 'bi-patch-check', 'circulaire': 'bi-envelope-paper', 'note_service': 'bi-sticky',
+                'reglement_interieur': 'bi-building', 'reglement_etudes': 'bi-mortarboard', 'autre': 'bi-file-earmark-text'}
+
+
+def _avec_icones(textes):
+    textes = list(textes)
+    for t in textes:
+        t.icone = ICONES_TYPES.get(t.type, 'bi-file-earmark-text')
+    return textes
+
+
 def textes_public(request):
     qs = TexteReglementaire.objects.filter(publie=True)
     url_liste, url_site = _url_absolue(request, reverse('textes_public')), _url_absolue(request, '/')
     contexte = _contexte_liste(qs, request.GET)
+    contexte['textes'] = _avec_icones(contexte['textes'])
+    par_type = dict(qs.values_list('type').annotate(n=Count('id')))
+    contexte.update({'total_publies': sum(par_type.values()),
+                     'types_publics': [(c, l, par_type[c], ICONES_TYPES.get(c)) for c, l in contexte['types']],
+                     'derniere_maj': qs.aggregate(m=Max('date_modification'))['m']})
     collection = {'@context': 'https://schema.org', '@type': 'CollectionPage', 'name': 'Textes réglementaires',
                   'url': url_liste, 'inLanguage': 'fr', 'isPartOf': {'@type': 'WebSite', 'name': NOM_SITE,
                                                                        'url': url_site},
@@ -224,8 +242,10 @@ def texte_public(request, slug):
         {'@type': 'ListItem', 'position': 1, 'name': NOM_SITE, 'item': url_site},
         {'@type': 'ListItem', 'position': 2, 'name': 'Textes réglementaires', 'item': url_liste},
         {'@type': 'ListItem', 'position': 3, 'name': texte.intitule, 'item': url}]}
+    texte.icone = ICONES_TYPES.get(texte.type, 'bi-file-earmark-text')
+    autres = _avec_icones(TexteReglementaire.objects.filter(publie=True).exclude(pk=texte.pk)[:3])
     return render(request, 'pfe/textes/public_detail.html', {
-        'texte': texte, 'url_canonique': url, 'url_pdf': url_pdf, 'url_liste': url_liste, 'url_site': url_site,
+        'texte': texte, 'autres': autres, 'url_canonique': url, 'url_pdf': url_pdf, 'url_liste': url_liste, 'url_site': url_site,
         'nom_site': NOM_SITE, 'json_ld': _json_ld(_site(url_site), loi, fil)})
 
 

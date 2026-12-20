@@ -4,21 +4,60 @@
 {% block og_titre %}Textes réglementaires · {{ nom_site }}{% endblock %}
 {% block og_description %}Lois, décrets, arrêtés et règlements de l'enseignement supérieur, en PDF.{% endblock %}
 {% block contenu %}
-<section class="verif-carte">
-  <div class="verif-document">
-    <div class="type"><i class="bi bi-journal-bookmark"></i> {{ nom_site }}</div>
-    <h1 class="h4 fw-bold mt-1 mb-3" style="color:var(--encre)">Textes réglementaires</h1>
-    {% include 'pfe/textes/_filtres.html' %}
+<section class="tp-hero">
+  <div class="tp-cadre">
+    <p class="tp-surtitre"><span></span> Documentation officielle</p>
+    <h1>Textes réglementaires</h1>
+    <p class="tp-chapeau">Lois, décrets, arrêtés, règlements des études et règlement intérieur qui encadrent la formation à l'Institut Supérieur de Technologie de Mamou. Chaque texte se lit en intégralité, en PDF.</p>
+    <form method="get" class="tp-recherche" role="search">
+      {% if type_choisi %}<input type="hidden" name="type" value="{{ type_choisi }}">{% endif %}
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <label class="visually-hidden" for="tp-q">Rechercher un texte</label>
+      <input type="search" id="tp-q" name="q" value="{{ q }}" placeholder="Numéro, objet, mot du résumé…" autocomplete="off">
+      <button type="submit">Rechercher</button>
+    </form>
+    <ul class="tp-chiffres">
+      <li><strong>{{ total_publies }}</strong> texte{{ total_publies|pluralize }} publié{{ total_publies|pluralize }}</li>
+      <li><strong>{{ types_publics|length }}</strong> catégorie{{ types_publics|length|pluralize }}</li>
+      {% if derniere_maj %}<li>Mis à jour le <strong>{{ derniere_maj|date:"j F Y" }}</strong></li>{% endif %}
+    </ul>
   </div>
-  {% for t in textes %}
-    <a class="texte-public d-block text-decoration-none" href="{% url 'texte_public' t.slug %}">
-      <span class="pill pill-accent">{{ t.get_type_display }}</span>
-      <h2 class="h6 mt-2 mb-1">{{ t.intitule }}</h2>
-      <div class="objet">{{ t.titre }}</div>
-      {% if t.resume %}<p class="small text-secondary mb-0 mt-1">{{ t.resume|truncatechars:220 }}</p>{% endif %}
-    </a>
-  {% empty %}
-    <div class="etat-vide"><i class="bi bi-journal-bookmark"></i>{% if q or type_choisi %}Aucun texte ne correspond à cette recherche.{% else %}Aucun texte n'est encore publié.{% endif %}</div>
-  {% endfor %}
 </section>
+
+<main class="tp-cadre tp-corps">
+  {% if types_publics %}
+    <nav class="tp-types" aria-label="Catégories de textes">
+      <a href="?{% if q %}q={{ q|urlencode }}{% endif %}" class="{% if not type_choisi %}actif{% endif %}">Tous <span>{{ total_publies }}</span></a>
+      {% for code, libelle, n, icone in types_publics %}
+        <a href="?type={{ code }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}" class="{% if type_choisi == code %}actif{% endif %}"><i class="bi {{ icone }}"></i> {{ libelle }} <span>{{ n }}</span></a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+
+  {% if q or type_choisi %}
+    <p class="tp-resultat">{{ textes|length }} résultat{{ textes|length|pluralize }}{% if q %} pour « <strong>{{ q }}</strong> »{% endif %} · <a href="{% url 'textes_public' %}">Tout afficher</a></p>
+  {% endif %}
+
+  <div class="tp-grille">
+    {% for t in textes %}
+      <a class="tp-fiche" href="{% url 'texte_public' t.slug %}">
+        <span class="tp-fiche-icone"><i class="bi {{ t.icone }}"></i></span>
+        <span class="tp-fiche-type">{{ t.get_type_display }}</span>
+        <h2>{{ t.intitule }}</h2>
+        <p class="tp-fiche-objet">{{ t.titre|capfirst }}</p>
+        {% if t.resume %}<p class="tp-fiche-resume">{{ t.resume|truncatechars:170 }}</p>{% endif %}
+        <span class="tp-fiche-pied">
+          <span>{% if t.autorite %}<i class="bi bi-bank"></i> {{ t.autorite|truncatechars:48 }}{% else %}<i class="bi bi-file-earmark-pdf"></i> Texte intégral en PDF{% endif %}</span>
+          <span class="tp-lire">Lire <i class="bi bi-arrow-right"></i></span>
+        </span>
+      </a>
+    {% empty %}
+      <div class="tp-vide">
+        <i class="bi bi-journal-bookmark"></i>
+        <h2>{% if q or type_choisi %}Aucun texte ne correspond à cette recherche{% else %}Aucun texte n'est encore publié{% endif %}</h2>
+        <p>{% if q or type_choisi %}Essayez un autre mot, ou <a href="{% url 'textes_public' %}">affichez tous les textes</a>.{% else %}Les textes réglementaires apparaîtront ici dès leur publication.{% endif %}</p>
+      </div>
+    {% endfor %}
+  </div>
+</main>
 {% endblock %}
