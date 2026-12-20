@@ -97,7 +97,7 @@ class DocumentScolariteAdmin(admin.ModelAdmin):
 
 @admin.register(TexteReglementaire)
 class TexteReglementaireAdmin(admin.ModelAdmin):
-    """Textes réglementaires : déposés depuis la page « Textes réglementaires » de GePed (scolarité)."""
+    """Textes réglementaires : déposés depuis la page « Textes réglementaires » de GePed (super administrateur)."""
     list_display = ('intitule', 'titre', 'publie', 'date_ajout')
     list_filter = ('type', 'publie')
     search_fields = ('numero', 'titre', 'resume', 'autorite')

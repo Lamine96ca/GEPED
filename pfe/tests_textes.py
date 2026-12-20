@@ -1,4 +1,4 @@
-"""Textes réglementaires : espace des utilisateurs, dépôt par la scolarité, pages publiques et référencement."""
+"""Textes réglementaires : espace des utilisateurs, dépôt par l'administrateur seul, pages publiques et référencement."""
 import shutil
 import tempfile
 from pathlib import Path
@@ -25,6 +25,7 @@ class TextesReglementairesTests(TestCase):
             p = Personnel.objects.create(utilisateur=u, prenom=login, nom='T', telephone=str(i),
                                          email=f'{login}@t.local', fonc='Agent')
             p.service.add(service)
+        User.objects.create_superuser('admin', 'admin@t.local', 'x')
         etu = User.objects.create_user('etu', password='x')
         Etudiant.objects.create(matricule='M0', prenom='Sékou', nom='EXEMPLE', email='m0@exemple.org',
                                 utilisateur=etu)
@@ -43,11 +44,13 @@ class TextesReglementairesTests(TestCase):
         donnees.update(champs)
         return self.client.post(reverse('texte_ajouter'), donnees)
 
-    def test_depot_par_la_scolarite_seulement(self):
-        self.client.login(username='dep', password='x')
-        self.assertEqual(self.client.get(reverse('texte_ajouter')).status_code, 403)
-        self.assertEqual(self.ajouter().status_code, 403)
-        self.client.login(username='scol', password='x')
+    def test_depot_par_l_administrateur_seulement(self):
+        for login in ('dep', 'scol', 'etu'):                 # tous les autres consultent seulement
+            self.client.login(username=login, password='x')
+            self.assertEqual(self.client.get(reverse('texte_ajouter')).status_code, 403, login)
+            self.assertEqual(self.ajouter().status_code, 403, login)
+            self.assertNotContains(self.client.get(reverse('textes_liste')), 'Ajouter un texte')
+        self.client.login(username='admin', password='x')
         self.assertContains(self.client.get(reverse('textes_liste')), 'Ajouter un texte')
         # Pas un PDF : refusé
         r = self.ajouter(fichier=SimpleUploadedFile('texte.pdf', b'pas un pdf'))
@@ -56,7 +59,7 @@ class TextesReglementairesTests(TestCase):
         t = TexteReglementaire.objects.get()
         self.assertEqual(t.intitule, 'Arrêté n° A/2026/0001/EXEMPLE du 1er octobre 2026')
         self.assertEqual(t.slug, 'arrete-a20260001exemple-portant-reglement-des-etudes-de-licence')
-        self.assertEqual(t.ajoute_par.username, 'scol')
+        self.assertEqual(t.ajoute_par.username, 'admin')
         self.assertTrue((Path(self.dossier) / 'prive' / t.fichier.name).is_file())
         # Modification sans nouveau PDF : le fichier reste ; retrait de la publication
         r = self.client.post(reverse('texte_modifier', args=[t.pk]), {
@@ -70,7 +73,7 @@ class TextesReglementairesTests(TestCase):
         self.assertFalse((Path(self.dossier) / 'prive' / t.fichier.name).exists())
 
     def test_espace_de_chaque_utilisateur_et_page_publique(self):
-        self.client.login(username='scol', password='x')
+        self.client.login(username='admin', password='x')
         self.ajouter()
         self.ajouter(type='decret', numero='D/2026/0002', titre='portant statut des exemples', publie='',
                      date_signature='')
@@ -108,7 +111,7 @@ class TextesReglementairesTests(TestCase):
         self.assertEqual(self.client.get(reverse('texte_pdf', args=[brouillon.slug])).status_code, 404)
 
     def test_robots_et_sitemap(self):
-        self.client.login(username='scol', password='x')
+        self.client.login(username='admin', password='x')
         self.ajouter()
         self.ajouter(type='decret', numero='D/2026/0002', titre='portant statut des exemples', publie='')
         self.client.logout()

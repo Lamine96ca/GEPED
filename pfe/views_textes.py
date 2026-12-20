@@ -2,7 +2,8 @@
 Textes réglementaires (lois, décrets, arrêtés, règlement intérieur…).
 
   - Espace de chaque utilisateur (étudiant, enseignant, personnel) : liste et recherche des textes publiés.
-  - Gestion (scolarité et super utilisateur) : ajouter, modifier, publier ou retirer, supprimer.
+  - Gestion (super administrateur seulement) : ajouter, modifier, publier ou retirer, supprimer. Tous les
+    autres comptes (personnel, enseignants, étudiants) consultent seulement.
   - Pages publiques /textes/ (sans compte), ouvertes aux moteurs de recherche : une page par texte (titre, numéro,
     date, résumé, données structurées « Legislation ») et le PDF. robots.txt et sitemap.xml les signalent.
 """
@@ -18,14 +19,13 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from .models import TexteReglementaire, stockage_prive
-from .roles import get_profil
 
 TAILLE_MAX_TEXTE = 40 * 1024 * 1024          # 40 Mo : un scan en noir et blanc, 150 à 200 ppp
 
 
 def peut_gerer_textes(request):
-    """Ajouter, modifier, retirer un texte : la scolarité et le super utilisateur."""
-    return request.user.is_authenticated and (request.user.is_superuser or get_profil(request).est_scolarite)
+    """Ajouter, modifier, retirer un texte : le super administrateur seulement ; les autres consultent."""
+    return request.user.is_authenticated and request.user.is_superuser
 
 
 def _url_absolue(request, chemin):
@@ -97,7 +97,7 @@ class TexteForm(forms.ModelForm):
 
 def _gestion_requise(request):
     if not peut_gerer_textes(request):
-        raise PermissionDenied('Les textes réglementaires sont déposés par la scolarité.')
+        raise PermissionDenied('Les textes réglementaires sont enregistrés par l’administrateur de GePed.')
 
 
 def _enregistrer(request, form):
