@@ -1,0 +1,24 @@
+{% extends 'pfe/textes/public_base.html' %}
+{% block titre %}Textes réglementaires : lois, décrets, arrêtés, règlements{% endblock %}
+{% block description %}Lois, décrets, arrêtés, règlements des études et règlement intérieur de l'enseignement supérieur en Guinée, à lire en PDF sur {{ nom_site }} (IST de Mamou).{% endblock %}
+{% block og_titre %}Textes réglementaires · {{ nom_site }}{% endblock %}
+{% block og_description %}Lois, décrets, arrêtés et règlements de l'enseignement supérieur, en PDF.{% endblock %}
+{% block contenu %}
+<section class="verif-carte">
+  <div class="verif-document">
+    <div class="type"><i class="bi bi-journal-bookmark"></i> {{ nom_site }}</div>
+    <h1 class="h4 fw-bold mt-1 mb-3" style="color:var(--encre)">Textes réglementaires</h1>
+    {% include 'pfe/textes/_filtres.html' %}
+  </div>
+  {% for t in textes %}
+    <a class="texte-public d-block text-decoration-none" href="{% url 'texte_public' t.slug %}">
+      <span class="pill pill-accent">{{ t.get_type_display }}</span>
+      <h2 class="h6 mt-2 mb-1">{{ t.intitule }}</h2>
+      <div class="objet">{{ t.titre }}</div>
+      {% if t.resume %}<p class="small text-secondary mb-0 mt-1">{{ t.resume|truncatechars:220 }}</p>{% endif %}
+    </a>
+  {% empty %}
+    <div class="etat-vide"><i class="bi bi-journal-bookmark"></i>{% if q or type_choisi %}Aucun texte ne correspond à cette recherche.{% else %}Aucun texte n'est encore publié.{% endif %}</div>
+  {% endfor %}
+</section>
+{% endblock %}

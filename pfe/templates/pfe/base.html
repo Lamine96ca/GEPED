@@ -78,6 +78,7 @@
       <a class="nav-link {% if actif == 'etu_notes' %}active{% endif %}" href="{% url 'etu_notes' %}"><i class="bi bi-123"></i> Mes notes</a>
       <a class="nav-link {% if actif == 'etu_emploi' %}active{% endif %}" href="{% url 'etu_emploi' %}"><i class="bi bi-calendar-week"></i> Emploi du temps</a>
       {% if est_delegue %}<a class="nav-link {% if actif == 'etu_cours' %}active{% endif %}" href="{% url 'etu_cours' %}"><i class="bi bi-journal-check"></i> Cours à valider{% if nb_cours_a_valider %}<span class="compteur">{{ nb_cours_a_valider }}</span>{% endif %}</a>{% endif %}
+      <a class="nav-link {% if actif == 'textes' %}active{% endif %}" href="{% url 'textes_liste' %}"><i class="bi bi-journal-bookmark"></i> Textes réglementaires</a>
       <a class="nav-link {% if actif == 'compte' %}active{% endif %}" href="{% url 'mon_compte' %}"><i class="bi bi-person-gear"></i> Mon compte</a>
       {% elif profil.role == 'enseignant' or actif|slice:':4' == 'ens_' or request.GET.espace == 'enseignant' %}
       <!-- Espace enseignant : son propre menu (compte enseignant, ou personnel qui enseigne, dans son onglet) -->
@@ -89,6 +90,7 @@
       <a class="nav-link {% if actif == 'ens_plans' %}active{% endif %}" href="{% url 'enseignant_plans' %}"><i class="bi bi-list-check"></i> Plans de cours</a>
       <a class="nav-link {% if actif == 'ens_heures' %}active{% endif %}" href="{% url 'enseignant_heures' %}"><i class="bi bi-clock-history"></i> Mes heures</a>
       <a class="nav-link {% if actif == 'ens_heures_sup' %}active{% endif %}" href="{% url 'enseignant_heures_sup' %}"><i class="bi bi-calculator"></i> Heures supplémentaires</a>
+      <a class="nav-link {% if actif == 'textes' %}active{% endif %}" href="{% url 'textes_liste' %}"><i class="bi bi-journal-bookmark"></i> Textes réglementaires</a>
       <a class="nav-link {% if actif == 'compte' %}active{% endif %}" href="{% url 'mon_compte' %}"><i class="bi bi-person-gear"></i> Mon compte</a>
       {% if profil.a_acces %}
         <a class="nav-link lien-enseignant" href="{% url 'tableau_de_bord' %}" title="Mon espace {{ profil.libelle|lower }}"><i class="bi bi-arrow-left-right"></i> Retour à mon espace</a>
@@ -249,6 +251,7 @@
         <a class="nav-link {% if actif == 'registre' %}active{% endif %}" href="{% url 'registre' %}"><i class="bi bi-journal-text"></i> Registre des références</a>
       {% endif %}
       <!-- 4. Mon compte -->
+      <a class="nav-link {% if actif == 'textes' %}active{% endif %}" href="{% url 'textes_liste' %}"><i class="bi bi-journal-bookmark"></i> Textes réglementaires</a>
       <a class="nav-link {% if actif == 'compte' %}active{% endif %}" href="{% url 'mon_compte' %}"><i class="bi bi-person-gear"></i> Mon compte</a>
       {% if user.is_superuser %}<a class="nav-link {% if actif == 'guides' %}active{% endif %}" href="{% url 'guides_gestion' %}"><i class="bi bi-journal-arrow-up"></i> Guides (dépôt)</a>{% endif %}
       {% if user.is_staff %}

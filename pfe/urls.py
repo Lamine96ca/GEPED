@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (views_attestations_groupees, views, views_conges, views_demandes, views_diplomes, views_exclusions, views_emplois, views_enseignants, views_espace_enseignant, views_ciaq, views_etudiant, views_guides, views_salles, views_notes, views_listes_notes, views_messages, views_personnel, views_registre, views_releves,
+from . import (views_attestations_groupees, views, views_conges, views_demandes, views_diplomes, views_exclusions, views_emplois, views_enseignants, views_espace_enseignant, views_ciaq, views_etudiant, views_guides, views_salles, views_notes, views_listes_notes, views_messages, views_personnel, views_registre, views_releves, views_textes,
                views_soutenances,
                views_suivi_notes)
 
@@ -162,6 +162,11 @@ urlpatterns = [
     path('salles/importer/', views_salles.salles_importer, name='salles_importer'),
     path('salles/importer/modele/', views_salles.salles_modele, name='salles_modele'),
     path('guide/', views_guides.guide_ouvrir, name='guide_ouvrir'),
+    # Textes réglementaires dans l'espace de chaque utilisateur ; dépôt par la scolarité (voir views_textes.py)
+    path('textes-reglementaires/', views_textes.textes_liste, name='textes_liste'),
+    path('textes-reglementaires/ajouter/', views_textes.texte_ajouter, name='texte_ajouter'),
+    path('textes-reglementaires/<int:pk>/modifier/', views_textes.texte_modifier, name='texte_modifier'),
+    path('textes-reglementaires/<int:pk>/supprimer/', views_textes.texte_supprimer, name='texte_supprimer'),
     path('scolarite/guides/', views_guides.guides_gestion, name='guides_gestion'),
     path('scolarite/guides/<int:pk>/', views_guides.guide_version, name='guide_version'),
     # Public (QR code). <path:...> : même un code trafiqué contenant « / » arrive sur la page GePed

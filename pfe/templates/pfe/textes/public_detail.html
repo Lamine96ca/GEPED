@@ -1,0 +1,27 @@
+{% extends 'pfe/textes/public_base.html' %}
+{% block titre %}{{ texte.intitule_complet|truncatechars:120 }}{% endblock %}
+{% block description %}{% if texte.resume %}{{ texte.resume|truncatechars:300 }}{% else %}{{ texte.intitule_complet }}{% if texte.autorite %} · {{ texte.autorite }}{% endif %}. Texte intégral en PDF.{% endif %}{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_titre %}{{ texte.intitule_complet|truncatechars:120 }}{% endblock %}
+{% block og_description %}{% if texte.resume %}{{ texte.resume|truncatechars:200 }}{% else %}Texte intégral en PDF sur {{ nom_site }}.{% endif %}{% endblock %}
+{% block contenu %}
+<nav class="small mb-2 fil-textes" aria-label="Fil d'Ariane"><a href="{% url 'textes_public' %}"><i class="bi bi-arrow-left"></i> Tous les textes réglementaires</a></nav>
+<article class="verif-carte">
+  <div class="verif-document">
+    <div class="type"><i class="bi bi-file-earmark-text"></i> {{ texte.get_type_display }}{% if not texte.publie %} · non publié{% endif %}</div>
+    <h1 class="h4 fw-bold mt-1 mb-1" style="color:var(--encre);line-height:1.35">{{ texte.intitule }}</h1>
+    <p class="fs-6 mb-3">{{ texte.titre }}</p>
+    <div class="verif-reperes">
+      {% if texte.numero %}<div><span>Numéro</span><strong>{{ texte.numero }}</strong></div>{% endif %}
+      {% if texte.date_signature %}<div><span>Signé le</span><strong>{{ texte.date_signature|date:"j F Y" }}</strong></div>{% endif %}
+      {% if texte.autorite %}<div style="grid-column:1/-1"><span>Autorité</span><strong>{{ texte.autorite }}</strong></div>{% endif %}
+    </div>
+  </div>
+  {% if texte.resume %}
+    <div class="verif-infos"><h3>Résumé</h3><p class="mb-0" style="white-space:pre-line">{{ texte.resume }}</p></div>
+  {% endif %}
+  <div class="p-3 d-grid gap-2 d-sm-flex">
+    <a class="btn btn-or-plein btn-lg" href="{{ url_pdf }}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf"></i> Lire le texte intégral (PDF, {{ texte.taille|filesizeformat }})</a>
+  </div>
+</article>
+{% endblock %}

@@ -604,6 +604,92 @@ def resume_unites(ues, code=''):
             'mention': mention(moyenne, code)}
 
 
+def matieres_non_validees(etudiant_ids, filiere_id, niveau, session_id=None, semestre_id=None, licence_id=None):
+    """
+    {étudiant : [matières non validées]} pour les listes de moyennes, selon la portée de la liste :
+      - semestre : les matières du semestre (programme, session, semestre) ;
+      - année : celles de la licence (programme, session, licence) ;
+      - cycle : celles des années retenues du cycle dans le programme (une par licence, la plus récente).
+    Règles générales : matière sous le seuil, sans note (si d'autres étudiants du groupe sont notés : sinon elle
+    n'est pas encore évaluée) ou en échec (F). Arrêtés 878 et 879 (par UE) : seules
+    les matières d'une UE non validée (une matière compensée dans une UE validée est acquise).
+    Chaque élément : {'matiere', 'semestre', 'session', 'credit', 'note', 'motif'}. Quelques requêtes en tout.
+    """
+    from django.db.models import Q
+    from .models import Inscription, Matiere, Note, Resultat
+    ids = list({i for i in etudiant_ids if i})
+    if not ids or not filiere_id:
+        return {}
+    inscriptions = Inscription.objects.filter(etudiant_id__in=ids, filiere_id=filiere_id, conge__isnull=True) \
+        .select_related('session')
+    if niveau != Resultat.CYCLE:
+        inscriptions = inscriptions.filter(session_id=session_id, licence_id=licence_id)
+    retenues = defaultdict(dict)                         # étudiant -> {licence : inscription la plus récente}
+    for i in sorted(inscriptions, key=lambda i: (i.session.annee, i.pk)):
+        retenues[i.etudiant_id][i.licence_id] = i
+    triplets = {(i.session_id, i.licence_id) for par in retenues.values() for i in par.values()}
+    if not triplets:
+        return {}
+    matieres = defaultdict(list)
+    qs = Matiere.objects.filter(filiere_id=filiere_id, session_id__in={t[0] for t in triplets},
+                                licence_id__in={t[1] for t in triplets}).select_related('semestre', 'session')
+    if semestre_id:
+        qs = qs.filter(semestre_id=semestre_id)
+    for m in qs.order_by('semestre_id', 'nom'):
+        matieres[(m.session_id, m.licence_id)].append(m)
+    toutes = [m.pk for ms in matieres.values() for m in ms]
+    notes, speciales = {}, {}
+    for i in range(0, len(ids), 500):
+        for etu, mat, moy, sp in Note.objects.filter(etudiant_id__in=ids[i:i + 500], matiere_id__in=toutes) \
+                .values_list('etudiant_id', 'matiere_id', 'moyenne_finale', 'mention_speciale'):
+            notes[(etu, mat)] = moy
+            if sp:
+                speciales[(etu, mat)] = sp
+    seuil = regles()['seuil_validation']
+    debuts = debuts_cycle(ids)
+    # Matière encore sans aucune note dans le groupe : pas encore évaluée, elle n'est « non validée » pour personne
+    evaluees = set(Note.objects.filter(matiere_id__in=toutes).filter(
+        Q(moyenne_finale__isnull=False) | ~Q(mention_speciale='')).values_list('matiere_id', flat=True).distinct())
+
+    def element(m, etu):
+        note, sp = notes.get((etu, m.pk)), speciales.get((etu, m.pk), '')
+        motif = ('Échec (F)' if sp == 'F' else 'Remise différée (R)' if sp == 'R'
+                 else 'Note manquante' if note is None else 'Sous le seuil')
+        return {'matiere': m.nom, 'semestre': m.semestre.nom if m.semestre else '', 'session': m.session.annee,
+                'credit': m.credit, 'note': None if sp == 'F' else note, 'motif': motif}
+
+    resultat = {}
+    for etu, par_licence in retenues.items():
+        liste = []
+        for insc in sorted(par_licence.values(), key=lambda i: (i.session.annee, i.licence_id)):
+            ms = matieres.get((insc.session_id, insc.licence_id), [])
+            if regles(code_inscription(insc, debuts)).get('par_ue'):
+                for ue in unites(ms, notes, etu, speciales):
+                    if ue['validee'] or ue['hors_cursus']:
+                        continue
+                    for e in ue['ecues']:
+                        sp, note = e['speciale'], e['note']
+                        if sp in ('K', 'S', 'X') or (sp not in ('F', 'R') and note is not None and note >= seuil):
+                            continue                     # acquise ou annulée ; à 5, l'ECUE n'est pas à reprendre
+                        if note is None and not sp and e['matiere'].pk not in evaluees:
+                            continue                     # pas encore évaluée
+                        liste.append(element(e['matiere'], etu))
+            else:
+                for m in ms:
+                    note, sp = notes.get((etu, m.pk)), speciales.get((etu, m.pk), '')
+                    if m.type_cours in SI_SUIVI and note is None and not sp:
+                        continue                         # cours optionnel non suivi
+                    if m.type_cours in HORS_CURSUS or sp in ('K', 'S', 'X'):
+                        continue
+                    if note is None and not sp and m.pk not in evaluees:
+                        continue                         # pas encore évaluée
+                    if sp in ('F', 'R') or note is None or note < seuil:
+                        liste.append(element(m, etu))
+        if liste:
+            resultat[etu] = liste
+    return resultat
+
+
 def decision_passage(credits_valides, credits_total, code='', feminin=False):
     """Arrêtés 878 et 879 (art. 52) : admis, admis avec dettes (≥ 42 crédits) ou réinscrit au même niveau."""
     p = regles(code).get('passage')
@@ -675,6 +761,57 @@ def actualiser_reglements(etudiant_ids):
         n.calculer()
     Note.objects.bulk_update(notes, ['reglement', 'moyenne', 'moyenne_finale', 'par_session'], batch_size=500)
     return len(notes)
+
+
+def _empreinte_regles():
+    """Empreinte des règles de calcul (settings.GPED_NOTES) : un changement de règle rend les résultats périmés."""
+    import hashlib
+    import json
+    return hashlib.sha256(json.dumps(settings.GPED_NOTES, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def marquer_modification():
+    """Les données des moyennes ont changé : les listes recalculeront leurs étudiants au prochain affichage."""
+    from django.utils import timezone
+    from .models import EtatCalcul
+    maintenant = timezone.now()
+    if not EtatCalcul.objects.filter(pk=1).update(modifie_le=maintenant):
+        EtatCalcul.objects.get_or_create(pk=1, defaults={'modifie_le': maintenant, 'regles': _empreinte_regles()})
+
+
+def a_recalculer(etudiant_ids):
+    """
+    Les résultats enregistrés de ces étudiants sont-ils périmés ? Oui si un étudiant n'a aucun résultat, si une
+    donnée a changé depuis leur calcul (EtatCalcul, tenu par les signaux et les imports) ou si les règles ont changé.
+    Sinon la liste se lit telle quelle : quelques millisecondes au lieu d'un recalcul complet.
+    """
+    from django.db.models import Count, Min
+    from .models import EtatCalcul, Resultat
+    ids = list({i for i in etudiant_ids if i})
+    if not ids:
+        return False
+    etat = EtatCalcul.objects.filter(pk=1).first()
+    empreinte = _empreinte_regles()
+    if etat is None or etat.regles != empreinte:
+        from django.utils import timezone
+        EtatCalcul.objects.update_or_create(pk=1, defaults={'modifie_le': timezone.now(), 'regles': empreinte})
+        return True
+    n, plus_ancien = 0, None
+    for i in range(0, len(ids), 1000):
+        agregat = Resultat.objects.filter(etudiant_id__in=ids[i:i + 1000]).aggregate(
+            n=Count('etudiant_id', distinct=True), m=Min('date_calcul'))
+        n += agregat['n']
+        if agregat['m'] and (plus_ancien is None or agregat['m'] < plus_ancien):
+            plus_ancien = agregat['m']
+    return n < len(ids) or plus_ancien is None or plus_ancien <= etat.modifie_le
+
+
+def recalculer_si_besoin(etudiant_ids, forcer=False):
+    """Recalcule seulement si les résultats sont périmés (ou si l'on force) ; renvoie True si recalculé."""
+    if forcer or a_recalculer(etudiant_ids):
+        recalculer(etudiant_ids)
+        return True
+    return False
 
 
 def recalculer(etudiant_ids):

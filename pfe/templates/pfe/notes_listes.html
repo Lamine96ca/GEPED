@@ -1,32 +1,74 @@
 {% extends 'pfe/base.html' %}
 {% block titre %}Liste {{ titre_vue|lower }}{% endblock %}
 {% block titre_page %}Listes des notes{% endblock %}
-{% block sous_titre %}<div class="sous-titre">{% if resultats is not None %}{{ programme_choisi }} · {% if vue == 'semestre' %}{{ objet.nom }} ({{ objet.licence.nom }}) · {% elif vue == 'licence' %}{{ objet.nom }} · {% endif %}{{ session_choisie.annee }}{% else %}{{ titre_vue }} : choisissez {% if vue == 'semestre' %}la session, le programme et le semestre{% elif vue == 'licence' %}la session, le programme et la licence{% else %}le programme et la session de fin de cycle{% endif %}{% endif %}</div>{% endblock %}
+{% block sous_titre %}<div class="sous-titre">{% if par_matricule %}{{ titre_vue }} · recherche par matricule{% if etudiant_cherche %} : {{ etudiant_cherche.prenom }} {{ etudiant_cherche.nom }} ({{ etudiant_cherche.matricule }}){% endif %}{% elif resultats is not None %}{{ programme_choisi }} · {% if vue == 'semestre' %}{{ objet.nom }} ({{ objet.licence.nom }}) · {% elif vue == 'licence' %}{{ objet.nom }} · {% endif %}{{ session_choisie.annee }}{% if validation_liste %} · {{ libelle_validation|lower }}{% endif %}{% else %}{{ titre_vue }} : choisissez {% if vue == 'semestre' %}la session, le programme et le semestre{% elif vue == 'licence' %}la session, le programme et la licence{% else %}le programme et la session de fin de cycle{% endif %}{% endif %}</div>{% endblock %}
 {% block actions %}
-  {% if resultats is not None %}<a href="?{{ request.GET.urlencode }}{% if request.GET %}&amp;{% endif %}imprimer=pdf" target="_blank" rel="noopener" class="btn btn-light" title="Imprimer (PDF, avec l'en-tête de l'IST)"><i class="bi bi-printer"></i> <span class="d-none d-sm-inline">Imprimer</span></a>{% endif %}
+  {% if resultats is not None or par_matricule %}<a href="?{{ request.GET.urlencode }}{% if request.GET %}&amp;{% endif %}actualiser=1" class="btn btn-light" title="Recalculer les moyennes maintenant (elles se recalculent d'elles-mêmes après toute modification)"><i class="bi bi-arrow-clockwise"></i> <span class="d-none d-sm-inline">Actualiser les moyennes</span></a>{% endif %}
+  {% if resultats is not None and not par_matricule %}<a href="?{{ request.GET.urlencode }}{% if request.GET %}&amp;{% endif %}imprimer=pdf" target="_blank" rel="noopener" class="btn btn-light" title="Imprimer (PDF, avec l'en-tête de l'IST)"><i class="bi bi-printer"></i> <span class="d-none d-sm-inline">Imprimer</span></a>{% endif %}
 {% endblock %}
 {% block contenu %}
 {% include 'pfe/_onglets.html' %}
 
 <div class="card carte-gped liste mb-3">
   {% if vue == 'semestre' %}
-    {% include 'pfe/_filtres_notes.html' with semestre_requis=True avec_promotion=True %}
+    {% include 'pfe/_filtres_notes.html' with semestre_requis=True avec_promotion=True avec_recherche=True libelle_recherche='Matricule' placeholder='Rechercher un matricule' %}
   {% elif vue == 'licence' %}
-    {% include 'pfe/_filtres_notes.html' with semestre_requis=True avec_licence=True avec_promotion=True semestres_visibles=False %}
+    {% include 'pfe/_filtres_notes.html' with semestre_requis=True avec_licence=True avec_promotion=True semestres_visibles=False avec_recherche=True libelle_recherche='Matricule' placeholder='Rechercher un matricule' %}
   {% else %}
-    {% include 'pfe/_filtres_notes.html' with semestre_requis=True avec_promotion=True semestres_visibles=False %}
+    {% include 'pfe/_filtres_notes.html' with semestre_requis=True avec_promotion=True semestres_visibles=False avec_recherche=True libelle_recherche='Matricule' placeholder='Rechercher un matricule' %}
     <div class="px-3 pb-2 small text-secondary"><i class="bi bi-info-circle"></i> Session : la <strong>dernière année</strong> du cycle (année de sortie). {% if vue == 'generale' %}Moyenne générale = moyenne du cycle et note de soutenance, selon le règlement du cycle.{% else %}Moyenne du cycle, sans la soutenance.{% endif %}</div>
   {% endif %}
 </div>
 
-{% if resultats is None %}
+{% if par_matricule %}
+  {% if erreur_matricule %}
+    <div class="card carte-gped"><div class="card-body"><div class="etat-vide"><i class="bi bi-search"></i>{{ erreur_matricule }}</div></div></div>
+  {% else %}
+  <div class="card carte-gped liste">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+      <span class="icone-carte"><i class="bi bi-person-vcard"></i></span>
+      <div class="me-auto"><b style="color:var(--encre)">{{ etudiant_cherche.prenom }} {{ etudiant_cherche.nom }}</b><div class="matricule text-secondary small">{{ etudiant_cherche.matricule }}</div></div>
+      <span class="small text-secondary">Rang : place dans son groupe (même programme, session{% if vue == 'semestre' %} et semestre{% elif vue == 'licence' %} et licence{% endif %})</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-etudiants mb-0">
+        <thead><tr><th>{% if vue == 'semestre' %}Semestre{% elif vue == 'licence' %}Licence{% else %}Cycle{% endif %}</th><th>Programme · session</th><th style="width:6rem">Rang</th>
+          {% if vue == 'generale' %}<th class="text-end">Moyenne du cycle</th><th class="text-end">Soutenance</th><th class="text-end">Moyenne générale</th><th>Mention</th>
+          {% else %}<th class="text-end">Moyenne /10</th><th class="text-end">Crédits validés</th>{% if vue != 'cycle' %}<th>Mention</th>{% endif %}<th class="text-end">Manquantes</th>{% endif %}</tr></thead>
+        <tbody>
+        {% for r in resultats %}
+          <tr style="cursor:default"{% if r.non_validees %} class="ligne-non-validee"{% endif %}>
+            <td class="fw-semibold">{{ r.periode }}<div>{% if r.non_validees %}<button type="button" class="btn-non-validees" data-bs-toggle="modal" data-bs-target="#modal-non-validees" data-resultat="{{ r.pk }}" data-nom="{{ r.etudiant.prenom }} {{ r.etudiant.nom }} ({{ r.etudiant.matricule }})"><i class="bi bi-exclamation-triangle-fill"></i> {{ r.non_validees|length }} matière{{ r.non_validees|length|pluralize }} non validée{{ r.non_validees|length|pluralize }}</button>{% endif %}</div></td>
+            <td>{{ r.filiere.nom }}<div class="small text-secondary">{{ r.session.annee }}{% if r.promotion_nom %} · {{ r.promotion_nom }}{% endif %}</div></td>
+            <td class="fw-semibold">{% if r.rang_liste %}{{ r.rang_liste }}<span class="text-secondary fw-normal small"> / {{ r.effectif }}</span>{% else %}—{% endif %}</td>
+            {% if vue == 'generale' %}
+              <td class="text-end">{% if r.moyenne is not None %}{{ r.moyenne|floatformat:"-2" }}{% else %}—{% endif %}</td>
+              <td class="text-end">{% if r.soutenance is not None %}{{ r.soutenance|floatformat:"-2" }}{% else %}<span class="text-secondary">—</span>{% endif %}</td>
+              <td class="text-end"><span class="resultat-moy {% if r.generale is not None %}{% if r.generale >= seuil %}ok{% else %}ko{% endif %}{% endif %}">{% if r.generale is not None %}{{ r.generale|floatformat:"-2" }}{% else %}—{% endif %}</span></td>
+              <td>{{ r.mention|default:"—" }}</td>
+            {% else %}
+              <td class="text-end"><span class="resultat-moy {% if r.moyenne is not None %}{% if r.moyenne >= seuil %}ok{% else %}ko{% endif %}{% endif %}">{% if r.moyenne is not None %}{{ r.moyenne|floatformat:"-2" }}{% else %}—{% endif %}</span></td>
+              <td class="text-end">{{ r.credits_valides }} / {{ r.credits_total }}</td>
+              {% if vue != 'cycle' %}<td>{{ r.mention|default:"—" }}</td>{% endif %}
+              <td class="text-end">{% if r.notes_manquantes %}<span class="pill pill-attention">{{ r.notes_manquantes }}</span>{% else %}<span class="text-secondary">0</span>{% endif %}</td>
+            {% endif %}
+          </tr>
+        {% empty %}
+          <tr><td colspan="8"><div class="etat-vide"><i class="bi bi-bar-chart"></i>Aucun résultat {% if vue == 'semestre' %}semestriel{% elif vue == 'licence' %}annuel{% else %}de cycle{% endif %} pour cet étudiant{% if programme_choisi %} dans ce programme{% endif %}.</div></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+{% elif resultats is None %}
   <div class="card carte-gped"><div class="card-body"><div class="etat-vide"><i class="bi {{ info_vue.1 }}"></i>
-    {{ info_vue.2 }} : sélectionnez {% if vue == 'semestre' %}une <strong>session</strong>, un <strong>programme</strong> et un <strong>semestre</strong>{% elif vue == 'licence' %}une <strong>session</strong>, un <strong>programme</strong> et une <strong>licence</strong>{% else %}un <strong>programme</strong> et la <strong>session</strong> de fin de cycle{% endif %}.
+    {{ info_vue.2 }} : sélectionnez {% if vue == 'semestre' %}une <strong>session</strong>, un <strong>programme</strong> et un <strong>semestre</strong>{% elif vue == 'licence' %}une <strong>session</strong>, un <strong>programme</strong> et une <strong>licence</strong>{% else %}un <strong>programme</strong> et la <strong>session</strong> de fin de cycle{% endif %}, ou tapez directement un <strong>matricule</strong>.
   </div></div></div>
 {% else %}
   <div class="row g-3 mb-3">
-    <div class="col-6 col-md-3"><div class="kpi carte-gped bg-white"><div class="haut"><span class="tuile tuile-bleu"><i class="bi bi-people"></i></span><div><div class="lib">Étudiants</div><div class="val">{{ resultats|length }}</div></div></div></div></div>
-    <div class="col-6 col-md-3"><div class="kpi carte-gped bg-white"><div class="haut"><span class="tuile tuile-vert"><i class="bi bi-check2-circle"></i></span><div><div class="lib">Moyenne ≥ {{ seuil|floatformat:"-2" }}</div><div class="val">{{ nb_admis }}</div></div></div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi carte-gped bg-white"><div class="haut"><span class="tuile tuile-bleu"><i class="bi bi-people"></i></span><div><div class="lib">Étudiants</div><div class="val">{{ resultats|length }}<span class="val-total"> / {{ total_groupe }}</span></div></div></div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi carte-gped bg-white"><div class="haut"><span class="tuile tuile-vert"><i class="bi bi-check2-circle"></i></span><div><div class="lib">Moyenne ≥ {{ seuil|floatformat:"-2" }}</div><div class="val">{{ nb_admis }}<span class="val-total"> / {{ resultats|length }}</span></div></div></div></div></div>
     <div class="col-6 col-md-3"><div class="kpi carte-gped bg-white"><div class="haut"><span class="tuile tuile-or"><i class="bi bi-graph-up"></i></span><div><div class="lib">Moyenne de la liste</div><div class="val">{{ moyenne_promo|default:"—" }}</div></div></div></div></div>
     <div class="col-6 col-md-3"><div class="kpi carte-gped bg-white"><div class="haut"><span class="tuile tuile-bleu"><i class="bi bi-trophy"></i></span><div><div class="lib">Meilleure moyenne</div><div class="val">{{ meilleure|default:"—" }}</div></div></div></div></div>
   </div>
@@ -38,9 +80,9 @@
           {% else %}<th class="text-end">Moyenne /10</th><th class="text-end">Crédits validés</th>{% if vue != 'cycle' %}<th>Mention</th>{% endif %}<th class="text-end">Manquantes</th>{% endif %}</tr></thead>
         <tbody>
         {% for r in resultats %}
-          <tr style="cursor:default">
+          <tr style="cursor:default"{% if r.non_validees %} class="ligne-non-validee"{% endif %}>
             <td class="fw-semibold">{{ r.rang_liste|default:"—" }}</td>
-            <td>{{ r.etudiant.prenom }} <b style="color:var(--encre);font-weight:600">{{ r.etudiant.nom }}</b><div class="matricule text-secondary">{{ r.etudiant.matricule|default:"" }}</div></td>
+            <td>{{ r.etudiant.prenom }} <b style="color:var(--encre);font-weight:600">{{ r.etudiant.nom }}</b><div class="matricule text-secondary">{{ r.etudiant.matricule|default:"" }}</div>{% if r.non_validees %}<button type="button" class="btn-non-validees" data-bs-toggle="modal" data-bs-target="#modal-non-validees" data-resultat="{{ r.pk }}" data-nom="{{ r.etudiant.prenom }} {{ r.etudiant.nom }} ({{ r.etudiant.matricule }})"><i class="bi bi-exclamation-triangle-fill"></i> {{ r.non_validees|length }} matière{{ r.non_validees|length|pluralize }} non validée{{ r.non_validees|length|pluralize }}</button>{% endif %}</td>
             <td>{{ r.promotion_nom|default:"—" }}</td>
             {% if vue == 'generale' %}
               <td class="text-end">{% if r.moyenne is not None %}{{ r.moyenne|floatformat:"-2" }}{% else %}—{% endif %}</td>
@@ -55,11 +97,53 @@
             {% endif %}
           </tr>
         {% empty %}
-          <tr><td colspan="8"><div class="etat-vide"><i class="bi bi-bar-chart"></i>Aucun résultat pour ces choix (pas d'étudiant inscrit ou pas de note).</div></td></tr>
+          <tr><td colspan="8"><div class="etat-vide"><i class="bi bi-bar-chart"></i>{% if filtres.q %}Aucun étudiant de cette liste n'a un matricule contenant « {{ filtres.q }} ».{% elif validation_liste == 'toutes' %}Aucun étudiant de cette liste n'a validé toutes ses matières.{% elif validation_liste == 'non' %}Tous les étudiants de cette liste ont validé toutes leurs matières.{% else %}Aucun résultat pour ces choix (pas d'étudiant inscrit ou pas de note).{% endif %}</div></td></tr>
         {% endfor %}
         </tbody>
       </table>
     </div>
   </div>
+{% endif %}
+
+{% if non_validees %}
+{{ non_validees|json_script:"donnees-non-validees" }}
+<div class="modal fade" id="modal-non-validees" tabindex="-1" aria-labelledby="titre-non-validees" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg modal-fullscreen-sm-down">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div><h2 class="modal-title h5 mb-0" id="titre-non-validees">Matières non validées</h2><div class="small text-secondary" data-nom-etudiant></div></div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div class="table-responsive">
+          <table class="table table-etudiants mb-0">
+            <thead><tr><th>Matière</th><th>Semestre · session</th><th class="text-end">Crédits</th><th class="text-end">Note /10</th><th>Motif</th></tr></thead>
+            <tbody data-lignes-non-validees></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer small text-secondary justify-content-start">Note sous {{ seuil|floatformat:"-2" }}, note manquante ou mention F / R. Selon le règlement par UE (arrêtés 878 et 879), une matière compensée dans une UE validée est acquise et n'apparaît pas.</div>
+    </div>
+  </div>
+</div>
+<script>
+  (function () {
+    var donnees = JSON.parse(document.getElementById('donnees-non-validees').textContent);
+    var modal = document.getElementById('modal-non-validees');
+    var echap = function (v) { return String(v).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
+    modal.addEventListener('show.bs.modal', function (ev) {
+      var bouton = ev.relatedTarget;
+      modal.querySelector('[data-nom-etudiant]').textContent = bouton.dataset.nom;
+      var lignes = donnees[bouton.dataset.resultat] || [];
+      modal.querySelector('[data-lignes-non-validees]').innerHTML = lignes.map(function (m) {
+        var note = m.note === null ? '—' : Number(m.note).toLocaleString('fr-FR', {maximumFractionDigits: 2});
+        return '<tr style="cursor:default"><td class="fw-semibold">' + echap(m.matiere) + '</td><td>' + echap(m.semestre) +
+          '<div class="small text-secondary">' + echap(m.session) + '</div></td><td class="text-end">' + echap(m.credit) +
+          '</td><td class="text-end"><span class="resultat-moy ko">' + note + '</span></td><td><span class="pill ' +
+          (m.motif === 'Note manquante' ? 'pill-attention' : 'pill-danger') + '">' + echap(m.motif) + '</span></td></tr>';
+      }).join('');
+    });
+  })();
+</script>
 {% endif %}
 {% endblock %}

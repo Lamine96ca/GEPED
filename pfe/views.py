@@ -170,6 +170,9 @@ def valider_preinscriptions(request):
                                                   statut=DemandeEtudiant.EN_ATTENTE).select_related('etudiant'):
         appliquer(demande, request.user)
     Etudiant.objects.filter(pk__in=etudiants).update(preinscrit=False)
+    if etudiants:                                        # ils entrent dans les listes de moyennes
+        from .notes import marquer_modification
+        marquer_modification()
     n = len(set(etudiants))
 
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':

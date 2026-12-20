@@ -879,6 +879,19 @@ class Resultat(models.Model):
         return f"{self.get_niveau_display()} {self.etudiant} : {self.moyenne}"
 
 
+class EtatCalcul(models.Model):
+    """
+    Une seule ligne : dernière modification des données qui font les moyennes (matières, inscriptions, notes,
+    soutenances, congés) et empreinte des règles de calcul. Les listes de moyennes ne recalculent à l'affichage que
+    si une modification est plus récente que les résultats enregistrés (voir notes.a_recalculer).
+    """
+    modifie_le = models.DateTimeField('Dernière modification des données de notes')
+    regles = models.CharField('Empreinte des règles de calcul', max_length=64, blank=True, default='')
+
+    class Meta:
+        verbose_name = 'État du calcul des moyennes'
+
+
 class ProjetSoutenance(models.Model):
     """
     Projet de soutenance : 1 à 5 étudiants ou plus (les membres sont leurs Soutenance).
@@ -1440,6 +1453,81 @@ class LectureGuide(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['utilisateur', 'guide'], name='lecture_guide_unique')]
+
+
+class TexteReglementaire(models.Model):
+    """
+    Texte réglementaire (loi, décret, arrêté, règlement intérieur…) déposé en PDF par la scolarité ou le super
+    utilisateur. Publié, il se lit dans l'espace de chaque utilisateur et sur les pages publiques /textes/, ouvertes
+    aux moteurs de recherche (sitemap.xml). Non publié : visible des seuls gestionnaires. Le PDF est rangé dans le
+    stockage privé et servi par GePed (pfe/views_textes.py).
+    """
+    LOI, ORDONNANCE, DECRET, ARRETE, DECISION = 'loi', 'ordonnance', 'decret', 'arrete', 'decision'
+    CIRCULAIRE, NOTE_SERVICE, REGLEMENT_INTERIEUR, REGLEMENT_ETUDES, AUTRE = (
+        'circulaire', 'note_service', 'reglement_interieur', 'reglement_etudes', 'autre')
+    TYPES = [(LOI, 'Loi'), (ORDONNANCE, 'Ordonnance'), (DECRET, 'Décret'), (ARRETE, 'Arrêté'), (DECISION, 'Décision'),
+             (CIRCULAIRE, 'Circulaire'), (NOTE_SERVICE, 'Note de service'),
+             (REGLEMENT_INTERIEUR, 'Règlement intérieur'), (REGLEMENT_ETUDES, 'Règlement des études'),
+             (AUTRE, 'Autre texte')]
+
+    type = models.CharField('Type de texte', max_length=20, choices=TYPES, default=ARRETE)
+    numero = models.CharField('Numéro', max_length=120, blank=True, default='',
+                              help_text='Tel qu’il figure sur le texte, ex. A/2026/877/MESRS/CAB/SGG')
+    titre = models.CharField('Objet', max_length=400,
+                             help_text='Ce que porte le texte, ex. « portant règlement des études de Licence »')
+    date_signature = models.DateField('Date de signature', null=True, blank=True)
+    autorite = models.CharField('Autorité signataire', max_length=200, blank=True, default='',
+                                help_text='Ex. Ministère de l’Enseignement Supérieur et de la Recherche Scientifique')
+    resume = models.TextField('Résumé', blank=True, default='',
+                              help_text='Quelques lignes : elles s’affichent dans la liste et dans les résultats '
+                                        'des moteurs de recherche.')
+    fichier = models.FileField('Texte (PDF)', upload_to='textes/%Y', storage=stockage_prive)
+    taille = models.PositiveIntegerField('Taille (octets)', default=0)
+    slug = models.SlugField('Adresse', max_length=220, unique=True, editable=False)
+    publie = models.BooleanField('Publié', default=True,
+                                 help_text='Visible de tous les utilisateurs et du public ; sinon des seuls gestionnaires.')
+    date_ajout = models.DateTimeField('Ajouté le', auto_now_add=True)
+    date_modification = models.DateTimeField('Modifié le', auto_now=True)
+    ajoute_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                   verbose_name='Ajouté par')
+
+    class Meta:
+        verbose_name = 'Texte réglementaire'
+        verbose_name_plural = 'Textes réglementaires'
+        ordering = ['-date_signature', '-date_ajout', '-id']
+
+    def __str__(self):
+        return self.intitule_complet
+
+    @property
+    def intitule(self):
+        """« Arrêté n° A/2026/877/MESRS/CAB/SGG du 20 octobre 2026 »."""
+        from django.utils.dateformat import format as formater
+        texte = self.get_type_display()
+        if self.numero:
+            texte += f' n° {self.numero}'
+        if self.date_signature:
+            jour = '1er' if self.date_signature.day == 1 else str(self.date_signature.day)
+            texte += f" du {jour} {formater(self.date_signature, 'F Y')}"
+        return texte
+
+    @property
+    def intitule_complet(self):
+        return f'{self.intitule} {self.titre}'.strip()
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            from django.utils.text import slugify
+            base = slugify(f'{self.get_type_display()} {self.numero} {self.titre}')[:200].strip('-') or 'texte'
+            slug, n = base, 2
+            while TexteReglementaire.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+                slug, n = f'{base}-{n}', n + 1
+            self.slug = slug
+        super().save(*args, **kwargs)
+
+    def get_absolute_url(self):
+        from django.urls import reverse
+        return reverse('texte_public', args=[self.slug])
 
 
 class Enseignant(models.Model):

@@ -1,0 +1,41 @@
+{% extends 'pfe/base.html' %}
+{% block titre %}Textes réglementaires{% endblock %}
+{% block titre_page %}Textes réglementaires{% endblock %}
+{% block sous_titre %}<div class="sous-titre">Lois, décrets, arrêtés, règlement intérieur et règlements des études · aussi consultables par le public sur <a href="{% url 'textes_public' %}" target="_blank" rel="noopener">la page publique</a></div>{% endblock %}
+{% block actions %}
+  {% if peut_gerer %}<a href="{% url 'texte_ajouter' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> <span class="d-none d-sm-inline">Ajouter un texte</span></a>{% endif %}
+{% endblock %}
+{% block contenu %}
+<div class="card carte-gped mb-3"><div class="card-body">{% include 'pfe/textes/_filtres.html' %}</div></div>
+
+<div class="d-grid gap-3">
+{% for t in textes %}
+  <article class="card carte-gped carte-texte">
+    <div class="card-body">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+        <span class="pill pill-accent">{{ t.get_type_display }}</span>
+        {% if not t.publie %}<span class="pill pill-attention"><i class="bi bi-eye-slash"></i> Non publié</span>{% endif %}
+        {% if t.autorite %}<span class="small text-secondary">{{ t.autorite }}</span>{% endif %}
+      </div>
+      <h2 class="h6 mb-1" style="color:var(--encre);line-height:1.4">{{ t.intitule }}</h2>
+      <div class="mb-2">{{ t.titre }}</div>
+      {% if t.resume %}<p class="small text-secondary mb-2" style="white-space:pre-line">{{ t.resume|truncatechars:320 }}</p>{% endif %}
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-sm btn-or-plein flex-grow-1 flex-sm-grow-0" href="{% url 'texte_pdf' t.slug %}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf"></i> Lire le texte <span class="small opacity-75">({{ t.taille|filesizeformat }})</span></a>
+        {% if t.publie %}<a class="btn btn-sm btn-light" href="{% url 'texte_public' t.slug %}" target="_blank" rel="noopener" title="Page publique, à partager"><i class="bi bi-globe"></i> Page publique</a>{% endif %}
+        {% if peut_gerer %}
+          <a class="btn btn-sm btn-light" href="{% url 'texte_modifier' t.pk %}"><i class="bi bi-pencil"></i> Modifier</a>
+          <form method="post" action="{% url 'texte_supprimer' t.pk %}" class="d-inline" onsubmit="return confirm('Supprimer définitivement ce texte et son PDF ?')">{% csrf_token %}
+            <button class="btn btn-sm btn-light text-danger"><i class="bi bi-trash"></i> Supprimer</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </article>
+{% empty %}
+  <div class="card carte-gped"><div class="card-body"><div class="etat-vide"><i class="bi bi-journal-bookmark"></i>
+    {% if q or type_choisi %}Aucun texte ne correspond à cette recherche.{% else %}Aucun texte réglementaire n'a encore été ajouté.{% endif %}
+  </div></div></div>
+{% endfor %}
+</div>
+{% endblock %}

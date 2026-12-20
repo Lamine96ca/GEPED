@@ -1,0 +1,32 @@
+{% extends 'pfe/base.html' %}
+{% block titre %}{% if texte %}Modifier un texte{% else %}Ajouter un texte{% endif %}{% endblock %}
+{% block titre_page %}{% if texte %}Modifier un texte réglementaire{% else %}Ajouter un texte réglementaire{% endif %}{% endblock %}
+{% block sous_titre %}<div class="sous-titre">Publié, le texte apparaît dans l'espace de chaque utilisateur et sur la page publique, proposée aux moteurs de recherche</div>{% endblock %}
+{% block actions %}<a href="{% url 'textes_liste' %}" class="btn btn-light"><i class="bi bi-arrow-left"></i> Retour</a>{% endblock %}
+{% block contenu %}
+<div class="card carte-gped" style="max-width:820px">
+  <div class="card-body">
+    <form method="post" enctype="multipart/form-data" class="row g-3" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="col-12"><div class="alert alert-danger py-2">{{ form.non_field_errors|join:" " }}</div></div>{% endif %}
+      {% for champ in form %}
+        <div class="{% if champ.name == 'type' or champ.name == 'date_signature' %}col-sm-6{% elif champ.name == 'numero' %}col-sm-6{% else %}col-12{% endif %}">
+          {% if champ.name == 'publie' %}
+            <div class="form-check form-switch">{{ champ }} <label class="form-check-label" for="{{ champ.id_for_label }}">{{ champ.label }}</label></div>
+          {% else %}
+            <label class="form-label small mb-1" for="{{ champ.id_for_label }}">{{ champ.label }}{% if champ.field.required %} *{% endif %}</label>
+            {{ champ }}
+          {% endif %}
+          {% if champ.name == 'fichier' and texte %}<div class="small mt-1"><a href="{% url 'texte_pdf' texte.slug %}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf"></i> PDF actuel ({{ texte.taille|filesizeformat }})</a></div>{% endif %}
+          {% if champ.help_text %}<div class="small text-secondary mt-1">{{ champ.help_text }}{% if champ.name == 'fichier' %} 40 Mo au plus.{% endif %}</div>{% elif champ.name == 'fichier' %}<div class="small text-secondary mt-1">40 Mo au plus : un scan en noir et blanc à 150 ou 200 ppp suffit.</div>{% endif %}
+          {% for e in champ.errors %}<div class="small text-danger mt-1"><i class="bi bi-x-octagon"></i> {{ e }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <div class="col-12 d-flex gap-2">
+        <button class="btn btn-primary"><i class="bi bi-check-lg"></i> Enregistrer</button>
+        <a href="{% url 'textes_liste' %}" class="btn btn-light">Annuler</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

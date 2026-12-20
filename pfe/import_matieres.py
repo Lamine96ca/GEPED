@@ -272,6 +272,9 @@ def importer_matieres(fichier, profil, simulation=False):
         Matiere.objects.bulk_create(a_creer, batch_size=500)
         if a_maj:
             Matiere.objects.bulk_update(a_maj, champs_maj, batch_size=500)
+        if a_creer or a_maj:                                 # écriture en masse : pas de signal
+            from .notes import marquer_modification
+            marquer_modification()
         rapport.creees, rapport.mises_a_jour = len(a_creer), len(a_maj)
         rapport.erreurs.sort()
         if simulation:

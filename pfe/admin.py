@@ -1,5 +1,6 @@
 from django.contrib import admin
 
+from .models import TexteReglementaire
 from .models import (DocumentScolarite, Licence, Personnel, Promotion, Promotion_Licence_Session, ReglageAffichage, Semestre, Service,
                      Session)
 
@@ -92,3 +93,12 @@ class DocumentScolariteAdmin(admin.ModelAdmin):
     search_fields = ('num_ref', 'intitule', 'objet', 'destinataire')
     list_filter = ('annee', 'mode', 'annule')
     readonly_fields = ('num_ref', 'annee', 'numero', 'mode', 'cree_par', 'date_creation')
+
+
+@admin.register(TexteReglementaire)
+class TexteReglementaireAdmin(admin.ModelAdmin):
+    """Textes réglementaires : déposés depuis la page « Textes réglementaires » de GePed (scolarité)."""
+    list_display = ('intitule', 'titre', 'publie', 'date_ajout')
+    list_filter = ('type', 'publie')
+    search_fields = ('numero', 'titre', 'resume', 'autorite')
+    readonly_fields = ('slug', 'taille', 'date_ajout', 'date_modification', 'ajoute_par')

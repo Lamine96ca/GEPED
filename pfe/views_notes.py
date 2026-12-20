@@ -633,8 +633,9 @@ def notes_resultats(request):
                                                  conge__isnull=True)
                       .values_list('etudiant_id', 'promotion__nom'))
         inscrits = list(promos)
-        if matieres and inscrits:
-            recalculer(inscrits)                       # toujours à jour (nouvelle matière, note modifiée…)
+        if matieres and inscrits:                      # recalcul seulement si une donnée a changé depuis le calcul
+            from .notes import recalculer_si_besoin
+            recalculer_si_besoin(inscrits, forcer=request.GET.get('actualiser') == '1')
         resultats = Resultat.objects.filter(niveau=Resultat.SEMESTRE, filiere_id=f['programme'],
                                             session_id=f['session'], semestre=semestre)
         if f['promotion']:                             # rangs : ceux de tout le semestre

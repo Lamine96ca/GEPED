@@ -1461,3 +1461,19 @@ body:has(.bouton-messages) .gped-contenu { padding-bottom: 90px; }   /* le bouto
 .bulle-ligne.moi .bulle-pied { opacity: 1; color: rgba(255, 255, 255, .75); }
 .bulle-ligne.moi.etat-envoye .coches, .bulle-ligne.moi.etat-recu .coches { color: rgba(255, 255, 255, .75); }
 .bulle-ligne.moi.etat-lu .coches { color: #53bdeb; filter: drop-shadow(0 0 1px rgba(255, 255, 255, .6)); }
+
+/* Textes réglementaires : pages publiques (/textes/) */
+.page-textes .verif-contenu { max-width: 860px; }
+.texte-public { padding: 1.05rem 1.5rem; border-top: 1px solid var(--bord); color: var(--texte); }
+.texte-public:hover { background: var(--fond); }
+.texte-public h2 { color: var(--encre); line-height: 1.4; }
+.texte-public .objet { color: var(--texte); }
+.fil-textes a { color: #fff; text-decoration: none; position: relative; z-index: 3; }
+
+/* Listes de moyennes : étudiant avec au moins une matière non validée */
+.table-etudiants tr.ligne-non-validee > td { background: #fff4f4; }
+.table-etudiants tr.ligne-non-validee > td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
+.btn-non-validees { display: inline-flex; align-items: center; gap: .3rem; margin-top: .3rem; padding: .15rem .55rem; border-radius: 999px;
+  border: 1px solid #fecaca; background: #fee2e2; color: #b91c1c; font-size: .75rem; font-weight: 600; line-height: 1.4; }
+.btn-non-validees:hover, .btn-non-validees:focus-visible { background: #fecaca; color: #991b1b; }
+.kpi .val .val-total { color: var(--bs-secondary-color, #6b7280); font-size: .6em; font-weight: 600; }

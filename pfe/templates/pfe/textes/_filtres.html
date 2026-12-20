@@ -1,0 +1,17 @@
+{# Recherche et type, communs à la liste interne et à la liste publique #}
+<form method="get" class="row g-2 align-items-end" role="search">
+  <div class="col-12 col-md-7">
+    <label class="form-label small text-secondary mb-1" for="t-q">Rechercher un texte</label>
+    <div class="champ-icone"><i class="bi bi-search"></i>
+      <input type="search" id="t-q" name="q" value="{{ q }}" class="form-control" placeholder="Numéro, objet, mot du résumé…">
+    </div>
+  </div>
+  <div class="col-8 col-md-3">
+    <label class="form-label small text-secondary mb-1" for="t-type">Type</label>
+    <select id="t-type" name="type" class="form-select" onchange="this.form.submit()">
+      <option value="">Tous les textes</option>
+      {% for code, libelle in types %}<option value="{{ code }}" {% if type_choisi == code %}selected{% endif %}>{{ libelle }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-4 col-md-2"><button class="btn btn-primary w-100"><i class="bi bi-search"></i> Chercher</button></div>
+</form>

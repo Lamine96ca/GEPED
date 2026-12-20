@@ -1797,6 +1797,76 @@ class GpedTests(TestCase):
         anglais = self._matiere('Anglais', self.info, s1, credit=4)
         return s1, algo, anglais
 
+    def test_listes_matieres_non_validees(self):
+        """Listes de moyennes : ligne colorée et fenêtre des matières non validées (semestre, licence, cycle,
+        générale, matricule seul) ; règles par UE : une matière compensée dans une UE validée est acquise."""
+        from .models import Note
+        from .notes import matieres_non_validees
+        from .models import Resultat
+        s1, _ = self._semestres()
+        Inscription.objects.filter(filiere=self.info).update(cycle='Licence')
+        e0, e1 = Etudiant.objects.get(matricule='M0'), Etudiant.objects.get(matricule='M1')
+        algo = self._matiere('Algorithmique', self.info, s1, credit=6)
+        anglais = self._matiere('Anglais', self.info, s1, credit=4)
+        Note.objects.create(etudiant=e0, matiere=algo, moyenne=7, moyenne_deposee=True)
+        Note.objects.create(etudiant=e0, matiere=anglais, moyenne=3, moyenne_deposee=True)
+        Note.objects.create(etudiant=e1, matiere=algo, moyenne=8, moyenne_deposee=True)
+        Note.objects.create(etudiant=e1, matiere=anglais, moyenne=6, moyenne_deposee=True)
+        self.connecter('scol')
+        base = {'session': self.session.pk, 'programme': self.info.pk}
+        for vue, f in (('semestre', {'semestre': s1.pk}), ('licence', {'licence': self.licence.pk}), ('cycle', {}),
+                       ('generale', {})):
+            r = self.client.get(reverse('notes_listes', args=[vue]), {**base, **f})
+            lignes = {x.etudiant.matricule: x.non_validees for x in r.context['resultats']}
+            self.assertEqual([m['matiere'] for m in lignes['M0']], ['Anglais'], vue)
+            self.assertEqual((lignes['M0'][0]['note'], lignes['M0'][0]['motif']), (3, 'Sous le seuil'), vue)
+            self.assertEqual(lignes['M1'], [], vue)
+            self.assertContains(r, 'class="ligne-non-validee"', count=1)
+            self.assertContains(r, '1 matière non validée')
+            self.assertContains(r, 'id="modal-non-validees"')
+        # Moyenne générale : ceux qui ont validé toutes leurs matières, ou au moins une non validée (rang conservé)
+        url = reverse('notes_listes', args=['generale'])
+        r = self.client.get(url, {**base, 'validation': 'toutes'})
+        self.assertEqual([x.etudiant.matricule for x in r.context['resultats']], ['M1'])
+        self.assertContains(r, 'toutes matières validées')
+        r = self.client.get(url, {**base, 'validation': 'non'})
+        self.assertEqual([(x.etudiant.matricule, x.rang_liste) for x in r.context['resultats']], [('M0', 2)])
+        r = self.client.get(url, {**base, 'validation': 'toutes', 'imprimer': 'pdf'})
+        self.assertEqual(r['Content-Type'], 'application/pdf')
+        r = self.client.get(reverse('notes_listes', args=['cycle']), {**base, 'validation': 'toutes'})
+        self.assertEqual(len(r.context['resultats']), 2)       # filtre propre à la moyenne générale
+        self.assertNotContains(r, 'name="validation"')
+        # Matricule seul : même fenêtre
+        r = self.client.get(reverse('notes_listes', args=['generale']), {'session': self.session.pk, 'q': 'M0'})
+        self.assertEqual([[m['matiere'] for m in x.non_validees] for x in r.context['resultats']], [['Anglais']])
+        self.assertContains(r, 'id="donnees-non-validees"')
+        # Note manquante (la matière est notée pour d'autres) : non validée, motif propre ; matière sans aucune
+        # note : pas encore évaluée, ignorée
+        histoire = self._matiere('Histoire', self.info, s1, credit=2)
+        Note.objects.filter(etudiant=e1, matiere=anglais).delete()
+        nv = matieres_non_validees([e1.pk], self.info.pk, Resultat.SEMESTRE, self.session.pk, s1.pk, self.licence.pk)
+        self.assertEqual([(m['matiere'], m['motif']) for m in nv[e1.pk]], [('Anglais', 'Note manquante')])
+        self.assertNotIn('Histoire', [m['matiere'] for m in nv[e1.pk]])
+        histoire.delete()
+        # Règlement par UE (Licence 2026, arrêté 879) : Anglais compensé dans l'UE validée → acquis
+        from django.test import override_settings
+        from django.conf import settings
+        reglements = {**settings.GPED_NOTES.get('reglements', {}), 'test_ue': {'par_ue': True}}
+        algo.ue_code = anglais.ue_code = 'UE1'
+        algo.save()
+        anglais.save()
+        from . import notes as module_notes
+        from unittest import mock
+        with override_settings(GPED_NOTES={**settings.GPED_NOTES, 'reglements': reglements}), \
+                mock.patch.object(module_notes, 'code_inscription', lambda insc, debuts=None: 'test_ue'):
+            nv = matieres_non_validees([e0.pk], self.info.pk, Resultat.SEMESTRE, self.session.pk, s1.pk,
+                                       self.licence.pk)
+            self.assertEqual(nv, {})                     # UE : (7 × 6 + 3 × 4) / 10 = 5,4 ≥ 5
+            Note.objects.filter(etudiant=e0, matiere=algo).update(moyenne_finale=4)
+            nv = matieres_non_validees([e0.pk], self.info.pk, Resultat.SEMESTRE, self.session.pk, s1.pk,
+                                       self.licence.pk)
+            self.assertEqual([m['matiere'] for m in nv[e0.pk]], ['Algorithmique', 'Anglais'])   # UE à 3,6
+
     def test_listes_par_semestre_licence_cycle_et_moyenne_generale(self):
         """Menu Notes > Listes : semestre, licence, cycle (sans soutenance) et moyenne générale (avec), rangs, PDF."""
         from .models import Note, Soutenance
@@ -1822,6 +1892,57 @@ class GpedTests(TestCase):
         self.assertEqual(ordre('licence', licence=self.licence.pk), [('M1', 1), ('M0', 2)])
         self.assertEqual(ordre('cycle'), [('M1', 1), ('M0', 2)])              # sans la soutenance
         self.assertEqual(ordre('generale'), [('M0', 1), ('M1', 2)])           # avec la soutenance
+        # Recherche sur le seul matricule (le rang reste celui du groupe) ; tri par matricule ou par nom
+        self.assertEqual(ordre('cycle', q='m0'), [('M0', 2)])
+        self.assertEqual(ordre('cycle', q=e1.nom), [])                       # le nom n'est pas cherché
+        self.assertEqual(ordre('cycle', tri='matricule'), [('M0', 2), ('M1', 1)])
+        self.assertEqual(ordre('cycle', tri='inconnu'), [('M1', 1), ('M0', 2)])
+        r = self.client.get(reverse('notes_listes', args=['cycle']), {**base, 'q': 'M9'})
+        self.assertContains(r, 'matricule contenant « M9 »')
+        self.assertContains(r, 'name="tri"')
+        r = self.client.get(reverse('notes_listes', args=['cycle']), {**base, 'q': 'M1', 'tri': 'matricule',
+                                                                       'imprimer': 'pdf'})
+        self.assertEqual(r.content[:4], b'%PDF')
+        # Matricule seul (sans programme ni semestre) : les résultats de l'étudiant, rang dans son groupe
+        seul = {'session': self.session.pk, 'q': 'm0'}
+        r = self.client.get(reverse('notes_listes', args=['semestre']), seul)
+        self.assertTrue(r.context['par_matricule'])
+        self.assertEqual([(x.semestre_id, x.rang_liste, x.effectif) for x in r.context['resultats']], [(s1.pk, 2, 2)])
+        self.assertContains(r, 'recherche par matricule')
+        r = self.client.get(reverse('notes_listes', args=['generale']), seul)
+        self.assertEqual([(x.rang_liste, x.generale) for x in r.context['resultats']], [(1, 7.39)])
+        r = self.client.get(reverse('notes_listes', args=['cycle']), seul)
+        self.assertEqual([x.rang_liste for x in r.context['resultats']], [2])
+        self.assertContains(self.client.get(reverse('notes_listes', args=['cycle']), {'q': 'M'}),
+                            'tapez le matricule complet')
+        self.assertContains(self.client.get(reverse('notes_listes', args=['cycle']), {'q': 'X9'}),
+                            'le matricule « X9 »')
+        # Liste légère : pas de recalcul tant que rien n'a changé ; une note modifiée ou « Actualiser » le relance
+        from unittest import mock
+        from . import notes as module_notes
+        url = reverse('notes_listes', args=['cycle'])
+        self.client.get(url, base)
+        with mock.patch.object(module_notes, 'recalculer', wraps=module_notes.recalculer) as espion:
+            self.client.get(url, base)
+            self.assertEqual(espion.call_count, 0)
+            self.client.get(url, {**base, 'actualiser': '1'})
+            self.assertEqual(espion.call_count, 1)
+            n = Note.objects.get(etudiant=e1, matiere=m)
+            n.moyenne = 3
+            n.save()                                     # signal : résultats périmés
+            r = self.client.get(url, base)
+            self.assertEqual(espion.call_count, 2)
+            self.assertEqual([x.etudiant.matricule for x in r.context['resultats']], ['M0', 'M1'])
+            self.client.get(url, base)
+            self.assertEqual(espion.call_count, 2)
+        n.moyenne = 8
+        n.save()
+        self.client.get(url, base)
+        # Étudiant d'un programme hors du périmètre : introuvable (ici, un seul programme : sa liste, filtrée)
+        self.connecter('info')
+        self.assertContains(self.client.get(reverse('notes_listes', args=['cycle']), {'q': 'M2'}),
+                            'matricule contenant « M2 »')
+        self.connecter('scol')
         r = self.client.get(reverse('notes_listes', args=['generale']), base)
         self.assertContains(r, '7,39')
         # Choix incomplet : invitation à choisir ; vue inconnue : 404 ; PDF
@@ -3098,6 +3219,48 @@ class GpedTests(TestCase):
         self.client.post(url, {'matricule': 'M0', 'licence': self.l2.pk, 'session': self.s2425.pk})
         self.assertTrue(Attestation.objects.filter(type=Attestation.INSCRIPTION, etudiant=e,
                                                    session=self.s2425).exists())
+
+    def test_commande_redoublants_tronc_commun(self):
+        # 18 crédits ou moins au Tronc commun : l'inscription en 2ème Année revient en 1ère Année, « Redoublant » ;
+        # rien d'autre n'est touché (autre programme, pas inscrit, déjà au même niveau, 2ème Année avec des notes)
+        from io import StringIO
+        from django.core.management import call_command
+        from .models import Matiere, Note, Semestre
+        tc = Service.objects.create(nom='TRONC COMMUN', code='TC', programme=True)
+        sem = Semestre.objects.create(nom='SEMESTRE 1', licence=self.licence)
+        m12, m18, m6 = (Matiere.objects.create(nom=f'M{c}', filiere=tc, semestre=sem, licence=self.licence,
+                                               session=self.s2425, credit=c) for c in (12, 18, 6))
+        sem2 = Semestre.objects.create(nom='SEMESTRE 3', licence=self.l2)
+        m2 = Matiere.objects.create(nom='Suite', filiere=tc, semestre=sem2, licence=self.l2, session=self.session,
+                                    credit=6)
+        e, suivante = {}, {}
+        # A : 30 crédits ; B, C, D, F, G : 18 crédits
+        for mat, notes, ou in (('A', (8, 8, 2), (tc, self.l2)), ('B', (2, 8, 2), (tc, self.l2)),
+                               ('C', (2, 8, 2), (tc, self.licence)), ('D', (2, 8, 2), (self.info, self.l2)),
+                               ('F', (2, 8, 2), None), ('G', (2, 8, 2), (tc, self.l2))):
+            e[mat] = Etudiant.objects.create(matricule=mat, prenom='Test', nom=mat, email=f'{mat.lower()}@t.local')
+            Inscription.objects.create(etudiant=e[mat], session=self.s2425, licence=self.licence, filiere=tc,
+                                       promotion=self.p20, cycle='Tronc commun')
+            for m, n in zip((m12, m18, m6), notes):
+                Note.objects.create(etudiant=e[mat], matiere=m, moyenne=n, moyenne_deposee=True)
+            if ou:
+                suivante[mat] = Inscription.objects.create(etudiant=e[mat], session=self.session, licence=ou[1],
+                                                           filiere=ou[0], promotion=self.p20, cycle='Licence')
+        Note.objects.create(etudiant=e['G'], matiere=m2, moyenne=7, moyenne_deposee=True)
+        avant = {k: (i.filiere_id, i.licence_id, i.redouble) for k, i in suivante.items()}
+        sortie = StringIO()
+        call_command('gped_redoublants_tronc_commun', '--session', '2024-2025', '--simuler', stdout=sortie)
+        self.assertIn('5 étudiant(s)', sortie.getvalue())
+        self.assertIn('B Test B · 18 crédits · TRONC COMMUN Licence 2', sortie.getvalue())
+        self.assertEqual(Inscription.objects.get(pk=suivante['B'].pk).licence, self.l2)     # simulation : rien
+        call_command('gped_redoublants_tronc_commun', '--session', '2024-2025', stdout=StringIO())
+        b = Inscription.objects.get(pk=suivante['B'].pk)
+        self.assertEqual((b.filiere, b.licence, b.promotion, b.cycle, b.redouble),
+                         (tc, self.licence, self.p20, 'Tronc commun', True))
+        for k in ('A', 'C', 'D', 'G'):
+            i = Inscription.objects.get(pk=suivante[k].pk)
+            self.assertEqual((i.filiere_id, i.licence_id, i.redouble), avant[k], k)
+        self.assertFalse(Inscription.objects.filter(etudiant=e['F'], session=self.session).exists())
 
     def test_demandes_reglees_ailleurs_quittent_la_liste(self):
         from .models import DemandeEtudiant

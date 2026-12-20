@@ -579,6 +579,9 @@ def importer_etudiants(fichier, simulation=False, cycle=None, preinscription=Fal
             a_creer.append(Inscription(etudiant_id=etu_id, **insc))
             deja.add((etu_id, insc['session'].pk, insc['licence'].pk))   # même étudiant sur deux lignes
         Inscription.objects.bulk_create(a_creer, batch_size=500)
+        if a_creer:                                          # écriture en masse : pas de signal
+            from .notes import marquer_modification
+            marquer_modification()
         rapport.inscriptions_creees = len(a_creer)
         rapport.erreurs.sort()
         rapport.doublons.sort()
