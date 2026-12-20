@@ -1,4 +1,4 @@
-"""Textes réglementaires : espace des utilisateurs, dépôt par l'administrateur seul, pages publiques et référencement."""
+"""Textes réglementaires : espace des utilisateurs, dépôt par la Direction Générale et l'administrateur, pages publiques et référencement."""
 import shutil
 import tempfile
 from pathlib import Path
@@ -20,7 +20,9 @@ class TextesReglementairesTests(TestCase):
     def setUpTestData(cls):
         scol = Service.objects.create(nom='Scolarité', code='SCOL')
         dep = Service.objects.create(nom='Département', code='DEP')
-        for i, (login, service) in enumerate([('scol', scol), ('dep', dep)]):
+        dg = Service.objects.create(nom='Direction Générale', code='DG')
+        dge = Service.objects.create(nom='Direction Générale Des Etudes', code='DGE')
+        for i, (login, service) in enumerate([('scol', scol), ('dep', dep), ('dg', dg), ('dge', dge)]):
             u = User.objects.create_user(login, password='x')
             p = Personnel.objects.create(utilisateur=u, prenom=login, nom='T', telephone=str(i),
                                          email=f'{login}@t.local', fonc='Agent')
@@ -44,8 +46,11 @@ class TextesReglementairesTests(TestCase):
         donnees.update(champs)
         return self.client.post(reverse('texte_ajouter'), donnees)
 
-    def test_depot_par_l_administrateur_seulement(self):
-        for login in ('dep', 'scol', 'etu'):                 # tous les autres consultent seulement
+    def test_depot_par_la_direction_generale_et_l_administrateur(self):
+        self.client.login(username='dg', password='x')
+        self.assertContains(self.client.get(reverse('textes_liste')), 'Ajouter un texte')
+        self.assertEqual(self.client.get(reverse('texte_ajouter')).status_code, 200)
+        for login in ('dep', 'scol', 'dge', 'etu'):          # tous les autres consultent seulement
             self.client.login(username=login, password='x')
             self.assertEqual(self.client.get(reverse('texte_ajouter')).status_code, 403, login)
             self.assertEqual(self.ajouter().status_code, 403, login)
