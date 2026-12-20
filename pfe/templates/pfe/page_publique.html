@@ -3,40 +3,62 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#41627c">
+  <meta name="theme-color" content="#2f3f4e">
   {% include 'pfe/_icones.html' %}
   <meta name="referrer" content="same-origin">
   <title>GePed &gt; {% block titre %}Connexion{% endblock %}</title>
   {% include 'pfe/_ressources.html' %}
   <link rel="stylesheet" href="{% static 'pfe/css/gped.css' %}?v={{ version_statique }}">
 </head>
-<body>
-<div class="page-publique">
-  <!-- Bloc 1 : couleur principale et indications -->
-  <aside class="panneau">
-    <a href="{% url 'login' %}" class="marque">
-      <img src="{% static 'pfe/img/logo_ist.png' %}?v={{ version_statique }}" class="logo-ist" width="52" height="52" alt="Institut Supérieur de Technologie de Mamou">
+<body class="tp tp-page-auth">
+
+<header class="tp-barre">
+  <div class="tp-cadre tp-barre-int">
+    <a class="tp-marque" href="{% url 'login' %}">
+      <img src="{% static 'pfe/img/logo_ist.png' %}?v={{ version_statique }}" width="52" height="52" alt="Logo de l'IST de Mamou">
       <span>
-        <span class="nom d-block">GePed</span>
-        <small>IST de Mamou · Gestion pédagogique</small>
+        <span class="tp-etab">Institut Supérieur de Technologie de Mamou</span>
+        <span class="tp-sous">GePed · Gestion pédagogique</span>
       </span>
     </a>
-    <div>
-      {% block panneau %}{% endblock %}
-    </div>
-    <div class="pied">© {% now "Y" %} GePed · Espace réservé au personnel de l'IST de Mamou</div>
-  </aside>
+    <a class="tp-connexion" href="{% url 'textes_public' %}"><i class="bi bi-journal-bookmark"></i><span class="d-none d-sm-inline"> Textes réglementaires</span></a>
+  </div>
+</header>
 
-  <!-- Bloc 2 : formulaire -->
-  <main class="zone-formulaire">
+<main class="tp-auth">
+  <div class="tp-cadre tp-auth-grille">
+    <!-- Bloc 1 : présentation et indications -->
+    <section class="tp-auth-texte">
+      <p class="tp-surtitre"><span></span> Gestion pédagogique · IST de Mamou</p>
+      {% block panneau %}{% endblock %}
+    </section>
+
+    <!-- Bloc 2 : formulaire -->
     <div class="boite-formulaire">
       <div class="carte">
         {% block carte %}{% endblock %}
       </div>
       <div class="bas">{% block bas %}Un problème d'accès ? Contactez la scolarité.{% endblock %}</div>
     </div>
-  </main>
-</div>
+  </div>
+</main>
+
+<footer class="tp-pied">
+  <div class="tp-cadre tp-pied-int">
+    <div class="tp-pied-marque">
+      <img src="{% static 'pfe/img/logo_ist.png' %}?v={{ version_statique }}" width="44" height="44" alt="">
+      <div>
+        <strong>Institut Supérieur de Technologie de Mamou</strong>
+        <span>GePed, la plateforme de gestion pédagogique de l'institut : scolarité, départements, enseignants et étudiants.</span>
+      </div>
+    </div>
+    <nav class="tp-pied-liens" aria-label="Liens">
+      <a href="{% url 'textes_public' %}"><i class="bi bi-journal-bookmark"></i> Textes réglementaires</a>
+      <a href="{% url 'etu_creer_compte' %}"><i class="bi bi-mortarboard"></i> Créer mon compte étudiant</a>
+    </nav>
+  </div>
+  <div class="tp-cadre tp-pied-bas">© {% now "Y" %} <strong>GePed</strong> · Institut Supérieur de Technologie de Mamou</div>
+</footer>
 <script>
   // Afficher / masquer le mot de passe
   document.querySelectorAll('[data-voir-mdp]').forEach(function (b) {

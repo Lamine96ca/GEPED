@@ -149,7 +149,6 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 .gped-entete .lien-marque { color: var(--encre); }
 /* Logo de l'établissement (IST de Mamou) */
 .logo-ist { width: 52px; height: 52px; object-fit: contain; flex-shrink: 0; }
-.panneau .logo-ist { width: 84px; height: 84px; background: #fff; border-radius: 50%; padding: 4px; box-shadow: 0 0 0 4px rgba(255, 255, 255, .15); }
 @media (max-width: 575.98px) { .gped-entete .logo-ist { width: 42px; height: 42px; } }
 .gped-entete .nom { font-size: 1.3rem; font-weight: 700; line-height: 1.1; color: var(--encre); }
 .gped-entete small { color: var(--muet); font-size: .875rem; }
@@ -832,67 +831,58 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
   .verif-infos .ligne { grid-template-columns: 1fr; gap: .1rem; }
 }
 
-/* Pages publiques (connexion, mot de passe oublié) : 2 blocs */
-.page-publique { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); background: var(--surface); }
+/* Pages d'authentification (connexion, code, mot de passe, compte étudiant, 403) : même style que les pages
+   publiques des textes (barre blanche, bandeau bleu foncé, pied de page de l'IST), voir « .tp » plus bas */
+.tp-auth { position: relative; overflow: hidden; color: #fff; padding: 4.5rem 0 5rem;
+  background: radial-gradient(900px 420px at 90% -10%, rgba(251, 189, 8, .16), transparent 60%),
+              linear-gradient(135deg, #263443 0%, var(--encre) 45%, var(--accent-fonce) 100%); }
+.tp-auth::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px;
+  background: linear-gradient(90deg, var(--or) 0 22%, transparent 22%); }
+.tp-auth-grille { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 430px; gap: 4rem; align-items: center; }
+.tp-auth-texte h2 { color: #fff; font-size: clamp(1.7rem, 3.4vw, 2.6rem); font-weight: 700; line-height: 1.2; max-width: 20ch; margin: 0 0 1rem; }
+.tp-auth-texte h2 span { color: var(--or); }
+.tp-auth-texte p, .tp-auth-texte .chapeau { color: rgba(255, 255, 255, .82); font-size: 1.08rem; line-height: 1.65; max-width: 52ch; }
+.tp-auth-texte .chapeau { margin-bottom: 2.25rem; }
+.tp-auth-texte .indications { display: grid; gap: 1.25rem; max-width: 34rem; }
+.tp-auth-texte .indication { display: flex; gap: 1rem; align-items: flex-start; }
+.tp-auth-texte .indication .bi { width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0; display: grid; place-items: center;
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .12); color: var(--or); font-size: 1.2rem; }
+.tp-auth-texte .indication strong { display: block; color: #fff; margin-bottom: .15rem; }
+.tp-auth-texte .indication span { color: rgba(255, 255, 255, .7); font-size: .94rem; line-height: 1.5; }
 
-/* Bloc gauche : couleur principale + indications */
-.panneau {
-  position: relative; overflow: hidden; color: #fff;
-  background: var(--accent);
-  padding: 2.5rem 3rem; display: flex; flex-direction: column; justify-content: space-between; gap: 2rem;
-}
-.panneau::before {                        /* trame de points discrète */
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background-image: radial-gradient(rgba(255, 255, 255, .09) 1px, transparent 1px);
-  background-size: 22px 22px;
-}
-.panneau::after {                         /* grand cercle doré en arrière-plan */
-  content: ""; position: absolute; width: 420px; height: 420px; right: -150px; bottom: -150px;
-  border-radius: 50%; border: 60px solid rgba(251, 189, 8, .12); pointer-events: none;
-}
-.panneau > * { position: relative; z-index: 1; }
-.panneau .marque { display: flex; align-items: center; gap: .85rem; color: #fff; text-decoration: none; }
-.panneau .marque .nom { font-size: 1.5rem; font-weight: 700; line-height: 1; }
-.panneau .marque small { color: rgba(255, 255, 255, .75); }
-.panneau h2 { color: #fff; font-size: 2.1rem; font-weight: 700; line-height: 1.2; max-width: 30rem; margin-bottom: .75rem; }
-.panneau h2 span { color: var(--or); }
-.panneau .chapeau { color: rgba(255, 255, 255, .82); font-size: 1.05rem; max-width: 30rem; margin-bottom: 2rem; }
-.panneau .indication { display: flex; gap: .9rem; align-items: flex-start; margin-bottom: 1.15rem; max-width: 30rem; }
-.panneau .indication .bi {
-  width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; display: grid; place-items: center;
-  background: rgba(255, 255, 255, .1); color: var(--or); font-size: 1.15rem;
-}
-.panneau .indication strong { display: block; color: #fff; margin-bottom: .1rem; }
-.panneau .indication span { color: rgba(255, 255, 255, .75); font-size: .9375rem; }
-.panneau .pied { color: rgba(255, 255, 255, .6); font-size: .8125rem; }
-
-/* Bloc droit : formulaire */
-.zone-formulaire { display: flex; align-items: center; justify-content: center; padding: 2.5rem 1.5rem; background: var(--fond); }
-.boite-formulaire { width: 100%; max-width: 410px; }
-.boite-formulaire .carte { background: var(--surface); border-radius: 14px; padding: 2.25rem 2rem; box-shadow: 0 12px 40px -16px rgba(47, 63, 78, .25); }
-.boite-formulaire .surtitre { color: var(--or-fonce); font-size: .8125rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: .35rem; }
-.boite-formulaire h1 { font-size: 1.6rem; color: var(--encre); margin-bottom: .35rem; }
+/* Formulaire */
+.boite-formulaire { width: 100%; max-width: 430px; }
+.boite-formulaire .carte { position: relative; background: var(--surface); color: var(--texte); border-radius: 18px; padding: 2.5rem 2.25rem;
+  box-shadow: 0 24px 60px rgba(10, 20, 30, .35); }
+.boite-formulaire .carte::before { content: ""; position: absolute; left: 2.25rem; top: 0; width: 52px; height: 4px; border-radius: 0 0 4px 4px; background: var(--or); }
+.boite-formulaire .surtitre { color: var(--or-fonce); font-size: .78rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: .45rem; }
+.boite-formulaire h1 { font-size: 1.7rem; font-weight: 700; color: var(--encre); margin-bottom: .4rem; }
 .boite-formulaire .intro { color: var(--muet); margin-bottom: 1.75rem; }
 .champ-icone { position: relative; }
 .champ-icone > .bi { position: absolute; left: .9rem; top: 50%; transform: translateY(-50%); color: var(--discret); pointer-events: none; }
 .champ-icone .form-control { padding-left: 2.6rem; }
-.boite-formulaire .form-control { height: 46px; background: #fbfcfd; }
+.boite-formulaire .form-control { height: 48px; background: #fbfcfd; border-radius: 10px; }
 .boite-formulaire .form-control:focus { background: #fff; }
-.boite-formulaire .btn { height: 46px; font-size: 1rem; }
+.boite-formulaire .btn { height: 48px; font-size: 1rem; border-radius: 10px; font-weight: 600; }
 .boite-formulaire .lien-or { color: var(--or-fonce); font-weight: 600; text-decoration: none; }
 .boite-formulaire .lien-or:hover { color: var(--or-texte); text-decoration: underline; }
 .voir-mdp { position: absolute; right: .35rem; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--discret); padding: .35rem .5rem; }
 .voir-mdp:hover { color: var(--accent); }
-.boite-formulaire .bas { text-align: center; color: var(--muet); font-size: .8125rem; margin-top: 1.5rem; }
+.boite-formulaire .bas { text-align: center; color: rgba(255, 255, 255, .7); font-size: .85rem; margin-top: 1.5rem; }
+.boite-formulaire .bas a { color: var(--or); }
 
 @media (max-width: 991.98px) {
-  .page-publique { grid-template-columns: 1fr; }
-  .panneau { padding: 1.5rem 1.25rem 1.75rem; gap: 1rem; }
-  .panneau .indications, .panneau .pied { display: none; }
-  .panneau h2 { font-size: 1.4rem; margin: .5rem 0 0; }
-  .panneau .chapeau { margin-bottom: 0; font-size: .95rem; }
-  .zone-formulaire { padding: 1.5rem 1rem 2.5rem; align-items: flex-start; }
-  .boite-formulaire .carte { padding: 1.75rem 1.25rem; margin-top: -1rem; }
+  .tp-auth { padding: 2.25rem 0 3rem; }
+  .tp-auth-grille { grid-template-columns: 1fr; gap: 1.75rem; justify-items: center; }
+  .tp-auth-texte { width: 100%; max-width: 430px; }
+  .tp-auth-texte .indications { display: none; }
+  .tp-auth-texte h2 { font-size: 1.55rem; margin-bottom: .5rem; }
+  .tp-auth-texte p, .tp-auth-texte .chapeau { font-size: .98rem; margin-bottom: 0; }
+  .tp-auth-texte .tp-surtitre { margin-bottom: .6rem; }
+}
+@media (max-width: 575.98px) {
+  .boite-formulaire .carte { padding: 2rem 1.35rem 1.75rem; }
+  .boite-formulaire .carte::before { left: 1.35rem; }
 }
 
 /* Espace étudiant public (inscription / réinscription en ligne) : mêmes bandeau et cartes que la vérification */
