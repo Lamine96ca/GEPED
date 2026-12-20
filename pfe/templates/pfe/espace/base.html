@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#41627c">
+  <meta name="theme-color" content="#2f3f4e">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="same-origin">
   {% include 'pfe/_icones.html' %}
@@ -11,17 +11,28 @@
   {% include 'pfe/_ressources.html' %}
   <link rel="stylesheet" href="{% static 'pfe/css/gped.css' %}?v={{ version_statique }}">
 </head>
-<body class="page-verification page-espace {% block classe_page %}{% endblock %}">
+{# Espace étudiant public (inscription en ligne) : même style que les pages publiques (textes, vérification) #}
+<body class="tp tp-page-espace page-verification page-espace {% block classe_page %}{% endblock %}">
 
-<header class="verif-bandeau">
-  <div class="verif-marque">
-    <img src="{% static 'pfe/img/logo_ist.png' %}?v={{ version_statique }}" class="logo-ist" width="64" height="64" alt="Logo de l'IST de Mamou">
-    <div>
-      <div class="etab">Institut Supérieur de Technologie de Mamou</div>
-      <div class="service">Service de la Scolarité · Espace étudiant{% if session %} · {{ session }}{% endif %}</div>
-    </div>
+<header class="tp-barre">
+  <div class="tp-cadre tp-barre-int">
+    <a class="tp-marque" href="{% url 'espace_accueil' %}">
+      <img src="{% static 'pfe/img/logo_ist.png' %}?v={{ version_statique }}" width="52" height="52" alt="Logo de l'IST de Mamou">
+      <span>
+        <span class="tp-etab">Institut Supérieur de Technologie de Mamou</span>
+        <span class="tp-sous">Service de la Scolarité · Espace étudiant</span>
+      </span>
+    </a>
+    <a class="tp-connexion" href="{% url 'login' %}"><i class="bi bi-box-arrow-in-right"></i><span class="d-none d-sm-inline"> Se connecter</span></a>
   </div>
 </header>
+
+<section class="tp-hero tp-hero-espace">
+  <div class="tp-cadre">
+    <p class="tp-surtitre"><span></span> Service de la Scolarité{% if session %} · Année {{ session }}{% endif %}</p>
+    <p class="tp-espace-titre">{% block bandeau %}Espace étudiant{% endblock %}</p>
+  </div>
+</section>
 
 <main class="espace-contenu">
   {% for m in messages %}
@@ -30,6 +41,24 @@
   {% block contenu %}{% endblock %}
   {% block aide_bas %}<p class="text-center small text-secondary mt-4 mb-0">Un problème ? Présentez-vous au Service de la Scolarité de l'IST de Mamou.</p>{% endblock %}
 </main>
+
+<footer class="tp-pied">
+  <div class="tp-cadre tp-pied-int">
+    <div class="tp-pied-marque">
+      <img src="{% static 'pfe/img/logo_ist.png' %}?v={{ version_statique }}" width="44" height="44" alt="">
+      <div>
+        <strong>Institut Supérieur de Technologie de Mamou</strong>
+        <span>Inscription et réinscription en ligne : la scolarité vérifie chaque demande avant de valider l'inscription.</span>
+      </div>
+    </div>
+    <nav class="tp-pied-liens" aria-label="Liens">
+      <a href="{% url 'espace_accueil' %}"><i class="bi bi-pencil-square"></i> Inscription en ligne</a>
+      <a href="{% url 'diplome_verifier' %}"><i class="bi bi-shield-check"></i> Vérifier un diplôme</a>
+      <a href="{% url 'textes_public' %}"><i class="bi bi-journal-bookmark"></i> Textes réglementaires</a>
+    </nav>
+  </div>
+  <div class="tp-cadre tp-pied-bas">© {% now "Y" %} <strong>GePed</strong> · Institut Supérieur de Technologie de Mamou</div>
+</footer>
 <script src="{% static 'pfe/vendor/bootstrap/bootstrap.bundle.min.js' %}?v={{ version_statique }}"></script>
 <script src="{% static 'pfe/js/gped-reseau.js' %}?v={{ version_statique }}"></script>
 {% block scripts %}{% endblock %}

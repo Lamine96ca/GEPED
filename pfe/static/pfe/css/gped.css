@@ -760,23 +760,6 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 
 /* ---------------------------------------------------------- vérification publique (QR code) */
 .page-verification { background: var(--fond); min-height: 100vh; }
-.verif-bandeau {
-  position: relative; overflow: hidden; background: var(--accent); color: #fff;
-  padding: 1.6rem 1.25rem 5.5rem;
-}
-.verif-bandeau::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background-image: radial-gradient(rgba(255, 255, 255, .09) 1px, transparent 1px); background-size: 22px 22px;
-}
-.verif-bandeau::after {
-  content: ""; position: absolute; width: 320px; height: 320px; right: -120px; top: -170px;
-  border-radius: 50%; border: 50px solid rgba(251, 189, 8, .14); pointer-events: none;
-}
-.verif-marque { position: relative; z-index: 1; display: flex; align-items: center; gap: .9rem; max-width: 760px; margin: 0 auto; }
-.verif-marque .logo-ist { width: 64px; height: 64px; background: #fff; border-radius: 50%; padding: 3px; box-shadow: 0 0 0 4px rgba(255,255,255,.15); }
-.verif-marque .etab { font-weight: 700; font-size: 1.15rem; line-height: 1.2; }
-.verif-marque .service { color: var(--or); font-size: .85rem; font-weight: 600; margin-top: .15rem; }
-
 .verif-contenu { position: relative; z-index: 2; max-width: 760px; margin: -4.25rem auto 0; padding: 0 1rem 2rem; }
 .verif-carte { background: var(--surface); border-radius: 18px; box-shadow: 0 18px 44px -20px rgba(47, 63, 78, .35); overflow: hidden; }
 
@@ -819,9 +802,6 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 .verif-pied { text-align: center; color: var(--muet); font-size: .8rem; margin-top: 1.25rem; }
 
 @media (max-width: 575.98px) {
-  .verif-bandeau { padding: 1.2rem 1rem 5rem; }
-  .verif-marque .logo-ist { width: 52px; height: 52px; }
-  .verif-marque .etab { font-size: 1rem; }
   .verif-statut { padding: 1.15rem; gap: .8rem; }
   .verif-statut .icone { width: 52px; height: 52px; font-size: 1.6rem; }
   .verif-statut h1, .verif-statut h2 { font-size: 1.2rem; }
@@ -892,7 +872,6 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 .page-espace .verif-carte .verif-statut { margin: -1.4rem -1.5rem 0; border-radius: 18px 18px 0 0; }
 /* Page d'accueil de l'espace étudiant : chaque démarche expliquée, puis sa page d'identification */
 .page-vitrine .espace-contenu { max-width: 1080px; }
-.page-vitrine .verif-marque { max-width: 1048px; }
 .page-vitrine .verif-conseil { margin: 0; }
 .vitrine-hero { display: grid; grid-template-columns: 1fr 1.3fr; align-items: center; background: var(--surface); border-radius: 18px;
   overflow: hidden; box-shadow: 0 18px 44px -20px rgba(47, 63, 78, .35); }
@@ -1593,6 +1572,17 @@ body:has(.bouton-messages) .gped-contenu { padding-bottom: 90px; }   /* le bouto
 @media (max-width: 575.98px) {
   .tp-hero-verif { padding-bottom: 5rem; }
   .tp-verif { margin-top: -3rem; padding-bottom: 2.5rem; }
+}
+
+/* Espace étudiant public (inscription en ligne) dans le style des pages publiques */
+.tp-hero-espace { padding: 3rem 0 6.5rem; }
+.tp-hero-espace .tp-cadre { max-width: 900px; }
+.page-vitrine .tp-hero-espace .tp-cadre { max-width: 1080px; }
+.tp-espace-titre { color: #fff; font-size: clamp(1.6rem, 3.6vw, 2.4rem); font-weight: 700; line-height: 1.2; margin: 0; }
+.tp-page-espace .espace-contenu { width: 100%; padding-bottom: 3.5rem; }
+.tp-page-espace .verif-carte, .tp-page-espace .vitrine-hero { border: 1px solid var(--bord); box-shadow: 0 24px 60px -24px rgba(16, 28, 40, .45); }
+@media (max-width: 575.98px) {
+  .tp-hero-espace { padding: 2.25rem 0 5.25rem; }
 }
 
 /* Listes de moyennes : étudiant avec au moins une matière non validée */
