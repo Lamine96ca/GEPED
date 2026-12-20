@@ -14,7 +14,7 @@ from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
 from . import registre
-from .models import DocumentScolarite, Etudiant, dernier_numero_scolarite
+from .models import SIGLE_REF, DocumentScolarite, Etudiant, dernier_numero_scolarite
 from .roles import get_profil, registre_lecture_requise
 
 XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -88,7 +88,7 @@ def registre_liste(request):
         'f': f, 'page': Paginator(lignes, 25).get_page(request.GET.get('page')), 'types': registre.TYPES,
         'annees': registre.annees_du_registre(), 'suggestions': registre.SUGGESTIONS,
         'suffixes': DocumentScolarite.SUFFIXES, 'modes': DocumentScolarite.MODES,
-        'prochain': f"{dernier_numero_scolarite(annee) + 1:04d}/ISTM/SS/{str(annee)[-2:]}",
+        'prochain': f"{dernier_numero_scolarite(annee) + 1:04d}/{SIGLE_REF}/SS/{str(annee)[-2:]}",
         'saisie': saisie, 'ouvrir_formulaire': bool(saisie) or request.GET.get('nouveau') == '1',
         'aujourdhui': datetime.date.today().isoformat(), 'actif': 'registre',
     })

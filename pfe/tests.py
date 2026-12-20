@@ -210,13 +210,13 @@ class GpedTests(TestCase):
         self.assertEqual((a1.type, a1.etudiant, a1.session, a1.filiere, a1.licence),
                          (Attestation.INSCRIPTION, e, self.s2425, self.info, self.l2))
         self.assertEqual(a1.session_actuelle, self.session)
-        self.assertTrue(a1.num_ref.startswith('0001/ISTM/SS/'))
+        self.assertTrue(a1.num_ref.startswith('0001/IST/SS/'))
         self.assertContains(self.client.get(f'{url}?imprimer={a1.pk}'), 'prête')
         # Les anciens numéros « SC » (avant le passage à « SS ») comptent toujours : la suite continue
         from django.utils import timezone
         an = str(timezone.localdate().year)[-2:]
         Attestation.objects.filter(pk=a1.pk).update(num_ref=f'0007/ISTM/SC/{an}')
-        self.assertEqual(Attestation.prochaine_reference(Attestation.INSCRIPTION), f'0008/ISTM/SS/{an}')
+        self.assertEqual(Attestation.prochaine_reference(Attestation.INSCRIPTION), f'0008/IST/SS/{an}')
         Attestation.objects.filter(pk=a1.pk).update(num_ref=a1.num_ref)
         r = self.client.get(reverse('attestation_pdf', args=[a1.pk]))
         self.assertEqual((r.status_code, r['Content-Type'], r.content[:4]), (200, 'application/pdf', b'%PDF'))
@@ -307,11 +307,11 @@ class GpedTests(TestCase):
 
         r = self.client.get(url)
         self.assertContains(r, 'Enregistrer')
-        self.assertContains(r, '0002/ISTM/DG/')                       # n° suivant, suffixe DG
+        self.assertContains(r, '0002/IST/DG/')                       # n° suivant, suffixe DG
         r = self.client.post(url, {'matricule': 'M0'})
         a = Attestation.objects.get(type=Attestation.ORIENTATION)
         self.assertRedirects(r, f'{url}?imprimer={a.pk}', fetch_redirect_response=False)
-        self.assertTrue(a.num_ref.startswith('0002/ISTM/DG/'))
+        self.assertTrue(a.num_ref.startswith('0002/IST/DG/'))
         # Département = programme de la DERNIÈRE inscription (2025-2026, Informatique)
         self.assertEqual((a.filiere, a.session, a.licence), (self.info, self.session, self.licence))
 
@@ -380,7 +380,7 @@ class GpedTests(TestCase):
         r = self.client.post(url, {'matricule': 'M0', 'licence': self.l2.pk})
         a = Attestation.objects.get(type=Attestation.NIVEAU)
         self.assertRedirects(r, f'{url}?imprimer={a.pk}', fetch_redirect_response=False)
-        self.assertTrue(a.num_ref.startswith('0002/ISTM/SS/'))
+        self.assertTrue(a.num_ref.startswith('0002/IST/SS/'))
         self.assertEqual((a.session, a.filiere, a.licence), (self.s2425, self.info, self.l2))
 
         titre, (texte, _) = contenu_niveau(a)
@@ -473,7 +473,7 @@ class GpedTests(TestCase):
         self.assertIn('2025-2026) n&#x27;est pas encore délibérée',
                       self.client.get(f'{url}?imprimer={a.pk}').content.decode())
         self.assertEqual((a.cycle, a.filiere, a.session), ('Licence', self.info, self.session))
-        self.assertTrue(a.num_ref.startswith('0001/ISTM/SS/'))
+        self.assertTrue(a.num_ref.startswith('0001/IST/SS/'))
 
         titre, (texte, fin) = contenu_fin_etudes(a)
         self.assertEqual(titre, "ATTESTATION DE FIN D'ETUDES SUPERIEURES")
@@ -2464,7 +2464,7 @@ class GpedTests(TestCase):
         url = reverse('attestations_type', args=['inscription'])
         self.assertContains(self.client.get(url), 'SEA pour le Master')
         self.client.post(url, {'matricule': 'M0', 'licence': m1.pk})
-        self.assertEqual(Attestation.objects.get().num_ref, f'0001/ISTM/SEA/{annee}')
+        self.assertEqual(Attestation.objects.get().num_ref, f'0001/IST/SEA/{annee}')
         from .models import Matiere, Note
         energie = Matiere.objects.create(nom='Énergie', filiere=master, semestre=s1, licence=m1, session=self.s2425,
                                          credit=6)
@@ -2472,14 +2472,14 @@ class GpedTests(TestCase):
         n.calculer()
         n.save()
         self.client.post(reverse('attestations_type', args=['niveau']), {'matricule': 'M0', 'licence': m1.pk})
-        self.assertEqual(Attestation.objects.get(type=Attestation.NIVEAU).num_ref, f'0002/ISTM/SEA/{annee}')
+        self.assertEqual(Attestation.objects.get(type=Attestation.NIVEAU).num_ref, f'0002/IST/SEA/{annee}')
         self.client.post(url, {'matricule': 'M1', 'licence': self.licence.pk})
-        self.assertEqual(Attestation.objects.get(etudiant__matricule='M1').num_ref, f'0003/ISTM/SS/{annee}')
+        self.assertEqual(Attestation.objects.get(etudiant__matricule='M1').num_ref, f'0003/IST/SS/{annee}')
         self.assertEqual(Attestation.prochaine_reference(Attestation.INSCRIPTION, master=True),
-                         f'0004/ISTM/SEA/{annee}')
+                         f'0004/IST/SEA/{annee}')
         # L'orientation reste en DG, comme pour tous
         self.assertEqual(Attestation.prochaine_reference(Attestation.ORIENTATION, master=True),
-                         f'0004/ISTM/DG/{annee}')
+                         f'0004/IST/DG/{annee}')
         self.assertNotContains(self.client.get(reverse('attestations_type', args=['orientation'])),
                                'SEA pour le Master')
 
@@ -2489,11 +2489,11 @@ class GpedTests(TestCase):
                                          credit=6)
         Note.objects.create(etudiant=e, matiere=matiere, moyenne=7, moyenne_deposee=True)
         self.client.post(reverse('releve_creer'), {'type': 'S', 'inscription': insc.pk, 'semestre': s1.pk})
-        self.assertEqual(ReleveNote.objects.get().num_ref, f'0004/ISTM/SEA/{annee}')
+        self.assertEqual(ReleveNote.objects.get().num_ref, f'0004/IST/SEA/{annee}')
         extrait = ReleveNote.objects.create(type='E', etudiant=e, filiere=master)
-        self.assertEqual(extrait.num_ref, f'0005/ISTM/SEA/{annee}')
+        self.assertEqual(extrait.num_ref, f'0005/IST/SEA/{annee}')
         autre = ReleveNote.objects.create(type='E', etudiant=e, filiere=self.info)
-        self.assertEqual(autre.num_ref, f'0006/ISTM/SS/{annee}')
+        self.assertEqual(autre.num_ref, f'0006/IST/SS/{annee}')
 
         # Directeur de Master : tout est annoncé en SEA
         u = User.objects.create_user('directeur', password='x')
@@ -2501,9 +2501,9 @@ class GpedTests(TestCase):
                                      fonc='Directeur du Master', chef=True)
         p.service.add(master)
         self.connecter('directeur')
-        self.assertContains(self.client.get(url), f'0007/ISTM/SEA/{annee}')
+        self.assertContains(self.client.get(url), f'0007/IST/SEA/{annee}')
         r = self.client.get(reverse('releves'))
-        self.assertContains(r, f'0007/ISTM/SEA/{annee}')
+        self.assertContains(r, f'0007/IST/SEA/{annee}')
         self.assertNotContains(r, 'SEA pour le Master')
 
     def test_attestations_programme_et_non_departement(self):
@@ -3959,11 +3959,11 @@ class GpedTests(TestCase):
         rel = ReleveNote.objects.get()
         self.assertRedirects(r, reverse('releve_pdf', args=[rel.pk]), fetch_redirect_response=False)
         annee = str(timezone.localdate().year)[-2:]
-        self.assertEqual(rel.num_ref, f'0001/ISTM/SS/{annee}')
+        self.assertEqual(rel.num_ref, f'0001/IST/SS/{annee}')
         creer(type='S', inscription=insc.pk, semestre=s1.pk)                      # même relevé : réimprimé
         self.assertEqual(ReleveNote.objects.count(), 1)
         creer(type='A', inscription=insc.pk)
-        self.assertEqual(ReleveNote.objects.get(type='A').num_ref, f'0002/ISTM/SS/{annee}')
+        self.assertEqual(ReleveNote.objects.get(type='A').num_ref, f'0002/IST/SS/{annee}')
 
         # Moyenne pondérée par les crédits et TRONQUÉE : (7,33 × 6 + 5 × 4) / 10 = 6,398 → 6,39
         c = contenu(rel)
@@ -4012,7 +4012,7 @@ class GpedTests(TestCase):
         self.assertGreater(len(signe.content), len(normal))
         # Suppression : le numéro n'est pas réutilisé
         self.client.post(reverse('releve_supprimer', args=[extrait.pk]))
-        self.assertEqual(ReleveNote.prochaine_reference(), f'0004/ISTM/SS/{annee}')
+        self.assertEqual(ReleveNote.prochaine_reference(), f'0004/IST/SS/{annee}')
 
         # Formulaire « Nouveau relevé » : enregistrement, reprise d'un relevé existant, erreurs
         page = reverse('releves')
@@ -4025,10 +4025,10 @@ class GpedTests(TestCase):
         r = self.client.post(page, {'matricule': 'M0', 'type': 'E', 'programme': self.info.pk})
         nouveau = ReleveNote.objects.get(type='E', filiere=self.info)
         self.assertRedirects(r, f"{page}?etudiant={e0.pk}&imprimer={nouveau.pk}")
-        self.assertEqual(nouveau.num_ref, f'0004/ISTM/SS/{annee}')
+        self.assertEqual(nouveau.num_ref, f'0004/IST/SS/{annee}')
         r = self.client.post(page, {'matricule': 'm0', 'type': 'S', 'semestre': s1.pk}, follow=True)   # existant
         self.assertContains(r, 'déjà été délivré')
-        self.assertContains(r, f'0001/ISTM/SS/{annee}')
+        self.assertContains(r, f'0001/IST/SS/{annee}')
         self.assertEqual(ReleveNote.objects.count(), 3)
         # Aucune note : pas de relevé (formulaire et bouton rapide)
         insc_m1 = Inscription.objects.get(etudiant__matricule='M1')
@@ -5231,28 +5231,28 @@ class GpedTests(TestCase):
         a1 = Attestation(type=Attestation.INSCRIPTION, etudiant=e0, licence=self.licence, filiere=self.info,
                          session=self.session)
         a1.save()
-        self.assertEqual(a1.num_ref, f'0001/ISTM/SS/{aa}')
+        self.assertEqual(a1.num_ref, f'0001/IST/SS/{aa}')
         # Ancien compteur des relevés plus avancé : la suite unique repart après lui
         CompteurReleve.objects.create(annee=an, dernier=10)
-        self.assertEqual(ReleveNote.prochaine_reference(), f'0011/ISTM/SS/{aa}')
+        self.assertEqual(ReleveNote.prochaine_reference(), f'0011/IST/SS/{aa}')
 
         self.connecter('dep')                                                     # réservé à la scolarité
         self.assertEqual(self.client.get(reverse('registre')).status_code, 403)
         self.connecter('scol')
         r = self.client.get(reverse('registre'))
-        self.assertContains(r, f'0011/ISTM/SS/{aa}')                              # prochain numéro annoncé
+        self.assertContains(r, f'0011/IST/SS/{aa}')                              # prochain numéro annoncé
         # Réserver un numéro pour un document administratif : même compteur que les attestations et les relevés
         r = self.client.post(reverse('registre'), {
             'mode': 'reserve', 'intitule': "Lettre d'authentification de diplômes", 'date_document': f'{an}-12-15',
             'suffixe': 'SS', 'destinataire': 'Ministère EXEMPLE', 'matricules': 'M0, M1'})
         doc = DocumentScolarite.objects.get()
         self.assertRedirects(r, reverse('registre_document', args=[doc.pk]), fetch_redirect_response=False)
-        self.assertEqual((doc.num_ref, doc.mode), (f'0011/ISTM/SS/{aa}', 'reserve'))
+        self.assertEqual((doc.num_ref, doc.mode), (f'0011/IST/SS/{aa}', 'reserve'))
         self.assertEqual(sorted(doc.etudiants.values_list('matricule', flat=True)), ['M0', 'M1'])
         a2 = Attestation(type=Attestation.NIVEAU, etudiant=e0, licence=self.licence, filiere=self.info,
                          session=self.session)
         a2.save()
-        self.assertEqual(a2.num_ref, f'0012/ISTM/SS/{aa}')                        # l'attestation suit le document
+        self.assertEqual(a2.num_ref, f'0012/IST/SS/{aa}')                        # l'attestation suit le document
 
         # Document déjà numéroté à la main : accepté une fois, refusé s'il est déjà pris (même par une attestation)
         existant = {'mode': 'existant', 'intitule': 'Note de service', 'date_document': f'{an}-11-02'}
@@ -5267,14 +5267,14 @@ class GpedTests(TestCase):
                              follow=True)
         self.assertContains(r, 'Matricule inconnu : X9')
         self.assertEqual(DocumentScolarite.objects.count(), 2)
-        self.assertEqual(Attestation.prochaine_reference(Attestation.INSCRIPTION), f'0051/ISTM/SS/{aa}')
+        self.assertEqual(Attestation.prochaine_reference(Attestation.INSCRIPTION), f'0051/IST/SS/{aa}')
 
         # Recherche par numéro dans tout le registre : « 11 », « 0012/aa », morceau ; par étudiant
         trouve = lambda **p: [x['num_ref'] for x in self.client.get(reverse('registre'), p).context['page']]  # noqa: E731
-        self.assertEqual(trouve(numero='11'), [f'0011/ISTM/SS/{aa}'])
-        self.assertEqual(trouve(numero=f'0012/{aa}'), [f'0012/ISTM/SS/{aa}'])
+        self.assertEqual(trouve(numero='11'), [f'0011/IST/SS/{aa}'])
+        self.assertEqual(trouve(numero=f'0012/{aa}'), [f'0012/IST/SS/{aa}'])
         self.assertEqual(trouve(numero='1', type='attestation'), [a1.num_ref])
-        self.assertEqual(set(trouve(qui='M1')), {f'0011/ISTM/SS/{aa}'})
+        self.assertEqual(set(trouve(qui='M1')), {f'0011/IST/SS/{aa}'})
         self.assertEqual(len(trouve()), 4)
         r = self.client.get(reverse('registre'), {'export': 'xlsx'})
         self.assertEqual(r.status_code, 200)
@@ -5317,7 +5317,7 @@ class GpedTests(TestCase):
         self.client.post(url, {'action': 'annuler', 'motif': 'Lettre refaite'})
         doc.refresh_from_db()
         self.assertEqual((doc.annule, doc.motif_annulation, doc.annule_par), (True, 'Lettre refaite', chef))
-        self.assertEqual(Attestation.prochaine_reference(Attestation.INSCRIPTION), f'0051/ISTM/SS/{aa}')
+        self.assertEqual(Attestation.prochaine_reference(Attestation.INSCRIPTION), f'0051/IST/SS/{aa}')
 
 class SoutenancesSelonDroitsTests(TestCase):
     """Liste des soutenances : département et programme voient leurs programmes, la scolarité et les autres services

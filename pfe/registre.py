@@ -2,8 +2,8 @@
 Registre des références de la scolarité : tous les numéros sortis de la scolarité, au même endroit.
 
 - Attestations, relevés de notes et documents administratifs saisis à la main prennent leur numéro dans le MÊME
-  compteur annuel (models.attribuer_numero_scolarite) : 0994/ISTM/SS/26, 0995/ISTM/SS/26… Aucun numéro ne sert deux
-  fois. Les anciens numéros (SC, et ceux qu'attestations et relevés partageaient avant le compteur unique) restent
+  compteur annuel (models.attribuer_numero_scolarite) : 0994/IST/SS/26, 0995/IST/SS/26… Aucun numéro ne sert deux
+  fois. Les anciens numéros (ISTM, SC, et ceux qu'attestations et relevés partageaient avant le compteur unique) restent
   tels qu'ils ont été imprimés.
 - Document manuel : on RÉSERVE le numéro suivant (à recopier sur le document), ou on ENREGISTRE un document déjà
   numéroté à la main. Le scan signé (PDF) peut être joint ensuite ; il reste dans le stockage privé.
@@ -18,7 +18,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from .models import (MOTIF_REFERENCE, Attestation, DocumentScolarite, ReleveNote, attribuer_numero_scolarite)
+from .models import (MOTIF_REFERENCE, SIGLE_REF, Attestation, DocumentScolarite, ReleveNote, attribuer_numero_scolarite)
 
 TYPES = [('attestation', 'Attestations'), ('releve', 'Relevés de notes'), ('document', 'Documents administratifs')]
 
@@ -34,14 +34,15 @@ SUGGESTIONS = ["Lettre d'authentification de diplômes", 'Note de service', 'Cer
 
 
 def normaliser_reference(texte):
-    """« n° 12 / istm / ss / 26 » → « 0012/ISTM/SS/26 » ; ValidationError si ce n'est pas un numéro de la forme
-    NNNN/ISTM/XX/AA."""
+    """« n° 12 / ist / ss / 26 » → « 0012/IST/SS/26 » ; ValidationError si ce n'est pas un numéro de la forme
+    NNNN/IST/XX/AA. Un document déjà numéroté en « ISTM » (ancien sigle) garde son sigle, comme sur le papier."""
     brut = re.sub(r'\s+', '', str(texte or '')).upper()
     brut = re.sub(r'^(N°|NO|N)[:.]?', '', brut)
     m = MOTIF_REFERENCE.match(brut)
     if not m:
-        raise ValidationError("Numéro non reconnu : écrivez-le comme sur le document, par exemple 0045/ISTM/SS/26.")
-    return f"{int(m.group(1)):04d}/ISTM/{m.group(2)}/{m.group(3)}", int(m.group(1)), 2000 + int(m.group(3))
+        raise ValidationError(f"Numéro non reconnu : écrivez-le comme sur le document, par exemple 0045/{SIGLE_REF}/SS/26.")
+    sigle = brut.split('/')[1]
+    return f"{int(m.group(1)):04d}/{sigle}/{m.group(2)}/{m.group(3)}", int(m.group(1)), 2000 + int(m.group(3))
 
 
 def reference_prise(num_ref):
@@ -51,7 +52,7 @@ def reference_prise(num_ref):
 
 def numero_deja_utilise(numero, annee):
     """Références de la même année qui portent ce numéro avec un autre suffixe (simple avertissement)."""
-    motif = rf'^0*{numero}/ISTM/[A-Z]+/{str(annee)[-2:]}$'
+    motif = rf'^0*{numero}/(ISTM|IST)/[A-Z]+/{str(annee)[-2:]}$'
     return [ref for modele in (Attestation, ReleveNote, DocumentScolarite)
             for ref in modele.objects.filter(num_ref__regex=motif).values_list('num_ref', flat=True)]
 
@@ -72,7 +73,7 @@ def reserver(intitule, date_document, user, objet='', destinataire='', suffixe='
     with transaction.atomic():
         numero = attribuer_numero_scolarite(annee)
         doc = DocumentScolarite.objects.create(
-            num_ref=f"{numero:04d}/ISTM/{suffixe}/{str(annee)[-2:]}", annee=annee, numero=numero,
+            num_ref=f"{numero:04d}/{SIGLE_REF}/{suffixe}/{str(annee)[-2:]}", annee=annee, numero=numero,
             intitule=intitule.strip(), objet=(objet or '').strip(), destinataire=(destinataire or '').strip(),
             date_document=date_document, mode=DocumentScolarite.RESERVE, cree_par=user)
         doc.etudiants.set(etudiants)

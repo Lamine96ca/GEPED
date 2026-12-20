@@ -233,6 +233,10 @@ class CompteurAttestation(models.Model):
         return f"{self.annee} : {self.dernier}"
 
 
+# Sigle des numéros de référence de la scolarité : 0001/IST/SS/26 (« ISTM » jusqu'en décembre 2026)
+SIGLE_REF = 'IST'
+
+
 class Attestation(models.Model):
     num_ref = models.CharField(max_length=50, verbose_name="N° de référence")
     etudiant = models.ForeignKey(Etudiant, on_delete=models.CASCADE, related_name='etudiant_attestation', verbose_name="Matricule" , blank=True, null=True)
@@ -266,10 +270,11 @@ class Attestation(models.Model):
     mention = models.CharField('Mention', max_length=20, blank=True, default='', editable=False)
 
     # Suffixe du n° selon le type (l'orientation est en DG, les autres en SS — Service de la Scolarité —, ou en SEA pour le Master).
-    # Le NUMÉRO, lui, est continu pour tous : 0139/ISTM/SS/26, 0140/ISTM/DG/26, 0141/ISTM/SEA/26, etc.
-    SUFFIXES_REF = {ORIENTATION: '/ISTM/DG/'}
-    SUFFIXE_REF = '/ISTM/SS/'
-    SUFFIXE_MASTER = '/ISTM/SEA/'
+    # Le NUMÉRO, lui, est continu pour tous : 0139/IST/SS/26, 0140/IST/DG/26, 0141/IST/SEA/26, etc.
+    # Les numéros déjà délivrés en « ISTM » restent tels qu'ils ont été imprimés et comptent toujours (MOTIF_REFERENCE).
+    SUFFIXES_REF = {ORIENTATION: f'/{SIGLE_REF}/DG/'}
+    SUFFIXE_REF = f'/{SIGLE_REF}/SS/'
+    SUFFIXE_MASTER = f'/{SIGLE_REF}/SEA/'
 
     @classmethod
     def suffixe_pour(cls, type_attestation, annee, master=False):
@@ -285,7 +290,7 @@ class Attestation(models.Model):
     def prochaine_reference(cls, type_attestation=None, annee=None, master=False):
         """
         N° suivant, CONTINU pour tous les documents de la scolarité (attestations, relevés, documents du
-        registre) et repris à 0001 chaque année : 0139/ISTM/SS/26 (SEA en Master).
+        registre) et repris à 0001 chaque année : 0139/IST/SS/26 (SEA en Master).
         Un compteur par année garde le dernier numéro attribué : même après la suppression
         d'un document, son numéro n'est jamais réattribué.
         """
@@ -1015,7 +1020,7 @@ class ReleveNote(models.Model):
       - semestre : matières d'un semestre, dans le programme, la session et la licence d'une inscription ;
       - annuel   : toutes les matières de la licence de l'inscription ;
       - extrait  : tout le parcours de l'étudiant dans UN programme (le Tronc commun a son propre extrait).
-    N° 0001/ISTM/SS/26 (SEA en Master), pris dans le compteur unique de la scolarité (attestations, relevés et
+    N° 0001/IST/SS/26 (SEA en Master), pris dans le compteur unique de la scolarité (attestations, relevés et
     documents du registre), repris à 0001 chaque année.
     """
     SEMESTRE, ANNUEL, EXTRAIT = 'S', 'A', 'E'
@@ -1059,7 +1064,8 @@ class ReleveNote(models.Model):
             super().save(*args, **kwargs)
 
 #REGISTRE DES RÉFÉRENCES (scolarité)
-MOTIF_REFERENCE = re.compile(r'^(\d{1,5})/ISTM/([A-Z]{2,4})/(\d{2})$')
+# Sigle « IST » ; les anciens numéros « ISTM » sont toujours reconnus (compteur, recherche, registre)
+MOTIF_REFERENCE = re.compile(r'^(\d{1,5})/(?:ISTM|IST)/([A-Z]{2,4})/(\d{2})$')
 
 
 def dernier_numero_scolarite(annee):
