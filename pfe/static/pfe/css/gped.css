@@ -782,14 +782,14 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 
 .verif-statut { display: flex; gap: 1rem; align-items: center; padding: 1.4rem 1.5rem; }
 .verif-statut .icone { width: 64px; height: 64px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; font-size: 2rem; }
-.verif-statut h1 { font-size: 1.45rem; font-weight: 700; margin: 0 0 .2rem; }
+.verif-statut h1, .verif-statut h2 { font-size: 1.45rem; font-weight: 700; margin: 0 0 .2rem; }
 .verif-statut p { margin: 0; color: var(--texte); }
 .verif-statut.ok { background: linear-gradient(90deg, #ecfdf3, #f6fef9); border-bottom: 1px solid #c9f0d8; }
 .verif-statut.ok .icone { background: #16a34a; color: #fff; box-shadow: 0 0 0 6px #d6f5e1; }
-.verif-statut.ok h1 { color: #15803d; }
+.verif-statut.ok h1, .verif-statut.ok h2 { color: #15803d; }
 .verif-statut.ko { background: linear-gradient(90deg, #fef2f2, #fff7f7); border-bottom: 1px solid #fbd5d5; }
 .verif-statut.ko .icone { background: #dc2626; color: #fff; box-shadow: 0 0 0 6px #fde2e2; }
-.verif-statut.ko h1 { color: #b91c1c; }
+.verif-statut.ko h1, .verif-statut.ko h2 { color: #b91c1c; }
 
 .verif-document { padding: 1.4rem 1.5rem 1.1rem; border-bottom: 1px solid var(--bord); }
 .verif-document .type { color: var(--or-fonce); font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
@@ -824,7 +824,7 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
   .verif-marque .etab { font-size: 1rem; }
   .verif-statut { padding: 1.15rem; gap: .8rem; }
   .verif-statut .icone { width: 52px; height: 52px; font-size: 1.6rem; }
-  .verif-statut h1 { font-size: 1.2rem; }
+  .verif-statut h1, .verif-statut h2 { font-size: 1.2rem; }
   .verif-document, .verif-infos { padding-left: 1.15rem; padding-right: 1.15rem; }
   .verif-conseil { margin: 0 1.15rem 1.15rem; }
   .verif-reperes { grid-template-columns: 1fr; }
@@ -1579,6 +1579,20 @@ body:has(.bouton-messages) .gped-contenu { padding-bottom: 90px; }   /* le bouto
   .tp-fiche, .tp-texte-principal, .tp-reperes { padding: 1.35rem; }
   .tp-fiche::before { left: 1.35rem; }
   .tp-corps { padding-top: 1.75rem; padding-bottom: 3rem; }
+}
+
+/* Pages de vérification (attestations, relevés, diplômes) dans le style des pages publiques */
+.tp-hero-verif { padding-bottom: 6.5rem; }
+.tp-hero-verif .tp-cadre { max-width: 860px; }
+.tp-hero-verif h1 { max-width: 26ch; }
+.tp-verif { position: relative; z-index: 2; max-width: 860px; margin-top: -4rem; padding-bottom: 3.5rem; }
+.tp-verif .verif-carte { border: 1px solid var(--bord); border-radius: 18px; box-shadow: 0 24px 60px -24px rgba(16, 28, 40, .45); }
+.tp-verif .verif-carte + .verif-carte { margin-top: 1.5rem; }
+.tp-verif .verif-contact { margin-top: 1.5rem; border: 1px solid var(--bord); }
+.tp-verif .verif-pied { margin-top: 1.5rem; }
+@media (max-width: 575.98px) {
+  .tp-hero-verif { padding-bottom: 5rem; }
+  .tp-verif { margin-top: -3rem; padding-bottom: 2.5rem; }
 }
 
 /* Listes de moyennes : étudiant avec au moins une matière non validée */

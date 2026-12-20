@@ -1,35 +1,15 @@
-{% load static %}<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#41627c">
-  <meta name="robots" content="noindex, nofollow">
-  <meta name="referrer" content="no-referrer">
-  {% include 'pfe/_icones.html' %}
-  <title>GePed &gt; {% if attestation %}Document authentique{% else %}Document non reconnu{% endif %}</title>
-  {% include 'pfe/_ressources.html' %}
-  <link rel="stylesheet" href="{% static 'pfe/css/gped.css' %}?v={{ version_statique }}">
-</head>
-<body class="page-verification">
-
-<header class="verif-bandeau">
-  <div class="verif-marque">
-    <img src="{% static 'pfe/img/logo_ist.png' %}?v={{ version_statique }}" class="logo-ist" width="64" height="64" alt="Logo de l'IST de Mamou">
-    <div>
-      <div class="etab">Institut Supérieur de Technologie de Mamou</div>
-      <div class="service">Service de la Scolarité · Vérification de document</div>
-    </div>
-  </div>
-</header>
-
-<main class="verif-contenu">
+{% extends 'pfe/verification_base.html' %}
+{% block referrer %}no-referrer{% endblock %}
+{% block titre %}{% if attestation %}Document authentique{% else %}Document non reconnu{% endif %}{% endblock %}
+{% block titre_page %}Vérification d'un document{% endblock %}
+{% block chapeau %}Attestations et relevés de notes délivrés par le Service de la Scolarité de l'Institut Supérieur de Technologie de Mamou, vérifiés par leur QR code.{% endblock %}
+{% block contenu %}
   {% if attestation %}
     <section class="verif-carte">
       <div class="verif-statut ok">
         <span class="icone"><i class="bi bi-patch-check-fill"></i></span>
         <div>
-          <h1>Document authentique</h1>
+          <h2>Document authentique</h2>
           <p>Ce document a bien été délivré par le Service de la Scolarité de l'Institut Supérieur de Technologie de Mamou.</p>
         </div>
       </div>
@@ -62,7 +42,7 @@
       <div class="verif-statut ko">
         <span class="icone"><i class="bi bi-x-octagon-fill"></i></span>
         <div>
-          <h1>Document non reconnu</h1>
+          <h2>Document non reconnu</h2>
           <p>Aucun document délivré par l'Institut Supérieur de Technologie de Mamou ne correspond à ce code.</p>
         </div>
       </div>
@@ -76,19 +56,4 @@
       </div>
     </section>
   {% endif %}
-
-  <section class="verif-contact">
-    <h3><i class="bi bi-headset"></i> Service de la Scolarité</h3>
-    <div class="verif-coord">
-      <a href="mailto:{{ contact.email }}"><i class="bi bi-envelope"></i> {{ contact.email }}</a>
-      <a href="tel:{{ contact.telephone }}"><i class="bi bi-telephone"></i> {{ contact.telephone }}</a>
-      <span><i class="bi bi-geo-alt"></i> {{ contact.boite_postale }}</span>
-    </div>
-  </section>
-
-  <footer class="verif-pied">
-    Vérification effectuée le {% now "j F Y à H:i" %} · GePed, IST de Mamou
-  </footer>
-</main>
-</body>
-</html>
+{% endblock %}
