@@ -115,7 +115,6 @@
                 data-bs-toggle="collapse" data-bs-target="#sous-menu-etudiants"
                 aria-expanded="{% if etu_ouvert %}true{% else %}false{% endif %}" aria-controls="sous-menu-etudiants">
           <i class="bi bi-people"></i> Étudiants
-          {% if nb_preinscrits and not etu_ouvert %}<span class="compteur" title="Préinscrits en attente">{{ nb_preinscrits }}</span>{% endif %}
           <span class="chevron bi bi-chevron-down"></span>
         </button>
         <div class="collapse sous-menu {{ etu_ouvert }}" id="sous-menu-etudiants">
@@ -123,7 +122,7 @@
           <div class="separateur-menu" role="presentation"><i class="bi bi-eye"></i><span>Consulter</span></div>
           <a class="nav-link {% if actif == 'etudiants' or actif == 'statistiques' %}active{% endif %}" href="{% url 'etudiants_liste' %}">Liste et statistiques</a>
           <div class="separateur-menu" role="presentation"><i class="bi bi-person-plus"></i><span>Inscrire</span></div>
-          <a class="nav-link {% if actif == 'preinscriptions' or actif == 'inscrire' or actif == 'importer' or actif == 'demandes' %}active{% endif %}" href="{% url 'preinscriptions_liste' %}">Inscriptions{% if nb_preinscrits %}<span class="compteur" title="Préinscrits en attente">{{ nb_preinscrits }}</span>{% endif %}{% if nb_demandes and profil.est_scolarite %}<span class="compteur" title="Demandes en ligne en attente">{{ nb_demandes }}</span>{% endif %}</a>
+          <a class="nav-link {% if actif == 'preinscriptions' or actif == 'inscrire' or actif == 'importer' or actif == 'demandes' %}active{% endif %}" href="{% url 'preinscriptions_liste' %}">Inscriptions{% if nb_demandes and profil.est_scolarite %}<span class="compteur" title="Demandes en ligne en attente">{{ nb_demandes }}</span>{% endif %}</a>
           {% if profil.voit_conges or profil.voit_exclusions or profil.designe_delegues %}
             <div class="separateur-menu" role="presentation"><i class="bi bi-clipboard-pulse"></i><span>Suivre</span></div>
             <a class="nav-link {% if actif == 'conges' or actif == 'exclusions' or actif == 'delegues' %}active{% endif %}" href="{% if profil.voit_conges %}{% url 'conges_liste' %}{% elif profil.voit_exclusions %}{% url 'exclusions_liste' %}{% else %}{% url 'delegues' %}{% endif %}">Congés, exclusions, délégués</a>
