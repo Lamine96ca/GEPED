@@ -469,8 +469,9 @@ code { color: var(--encre); background: var(--survol); padding: .05rem .3rem; bo
 
 /* Cycles */
 .cycles { display: flex; flex-direction: column; gap: .6rem; }
-.cycles .cycle { display: flex; align-items: center; gap: .75rem; padding: .65rem .8rem; border-radius: 12px; background: var(--fond); }
-.cycles .cycle .pastille-cycle { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: #fff; color: var(--accent); font-weight: 700; font-size: .8rem; flex-shrink: 0; }
+.cycles .cycle { display: flex; align-items: center; gap: .75rem; padding: .65rem .8rem; border-radius: 12px; background: var(--accent-doux); border: 1px solid var(--accent-bord); transition: background .15s; }
+.cycles .cycle:hover { background: #e3ebf2; }
+.cycles .cycle .pastille-cycle { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--accent); color: #fff; font-weight: 700; font-size: .8rem; letter-spacing: .02em; flex-shrink: 0; }
 .cycles .cycle .nom { flex: 1; color: var(--encre); font-weight: 600; }
 .cycles .cycle .n { font-weight: 700; color: var(--encre); font-variant-numeric: tabular-nums; }
 .cycles .cycle .p { color: var(--muet); font-size: .8125rem; width: 2.8rem; text-align: right; }
@@ -1592,3 +1593,7 @@ body:has(.bouton-messages) .gped-contenu { padding-bottom: 90px; }   /* le bouto
   border: 1px solid #fecaca; background: #fee2e2; color: #b91c1c; font-size: .75rem; font-weight: 600; line-height: 1.4; }
 .btn-non-validees:hover, .btn-non-validees:focus-visible { background: #fecaca; color: #991b1b; }
 .kpi .val .val-total { color: var(--bs-secondary-color, #6b7280); font-size: .6em; font-weight: 600; }
+
+/* Espace de gestion : fond bleu-gris doux, moins éblouissant que le blanc ; les cartes blanches s'en détachent */
+body:has(.gped-corps) { background: #e6edf3; }
+.gped-corps { --fond: #e6edf3; background: #e6edf3; }

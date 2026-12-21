@@ -41,6 +41,16 @@ TAILLES_PAGE = (25, 50, 100, 250, 500)
 
 # ------------------------------------------------------------------ accueil
 
+
+def _sigle_cycle(code):
+    """Sigle court pour la pastille du tableau de bord : « Tronc commun » → TC, « Licence » → L, « DUT » → DUT."""
+    if not code:
+        return '?'
+    mots = code.split()
+    if len(mots) > 1:
+        return ''.join(m[0] for m in mots).upper()[:3]
+    return code if len(code) <= 3 else code[0].upper()
+
 def _pct(n, total):
     return round(100 * n / total) if total else 0
 
@@ -102,7 +112,7 @@ def _chiffres_tableau(qs):
         'nb_programmes': qs.exclude(filiere=None).values('filiere').distinct().count(),
         'par_programme': _repartition_par_sexe(qs, 'filiere__nom', 'Sans programme', trier_par_effectif=True, limite=10),
         'par_niveau': _repartition_par_sexe(qs, 'licence__nom', 'Sans niveau'),
-        'par_cycle': [{'code': code or '?', 'nom': liste.CYCLE_LIBELLES.get(code, 'Non renseigné'), 'n': n,
+        'par_cycle': [{'code': code or '?', 'sigle': _sigle_cycle(code), 'nom': liste.CYCLE_LIBELLES.get(code, 'Non renseigné'), 'n': n,
                        'pct': _pct(n, total)}
                       for code, n in qs.values_list('cycle').annotate(n=Count('id')).order_by('-n')],
     }

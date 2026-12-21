@@ -129,7 +129,7 @@
         <div class="cycles">
           {% for c in s.par_cycle %}
             <a class="cycle text-decoration-none" href="{{ lien }}{% if c.code != '?' %}?cycle={{ c.code }}{% endif %}">
-              <span class="pastille-cycle">{{ c.code }}</span>
+              <span class="pastille-cycle" aria-hidden="true">{{ c.sigle }}</span>
               <span class="nom">{{ c.nom }}</span>
               <span class="n">{{ c.n|intcomma }}</span>
               <span class="p">{{ c.pct }} %</span>
