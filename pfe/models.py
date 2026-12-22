@@ -2059,11 +2059,14 @@ class SignalementBourse(models.Model):
     statut = models.CharField('Suivi', max_length=10, choices=STATUTS, default=NOUVEAU)
     note_scolarite = models.CharField('Note de la scolarité', max_length=255, blank=True, default='')
     traite_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    # jour de la demande : la scolarité traite les demandes par jour (page publique : le jour de l'envoi ;
+    # import : la date choisie, celle du fichier)
+    date_demande = models.DateField('Date de la demande', default=timezone.localdate, db_index=True)
     cree_le = models.DateTimeField('Signalé le', auto_now_add=True)
     modifie_le = models.DateTimeField('Mis à jour le', auto_now=True)
 
     class Meta:
-        ordering = ['-modifie_le']
+        ordering = ['-date_demande', '-modifie_le']
         verbose_name = 'Signalement de bourse'
         verbose_name_plural = 'Signalements de bourse'
 

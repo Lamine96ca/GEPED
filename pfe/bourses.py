@@ -166,8 +166,9 @@ def lignes(signalements):
                e.annee_obtention_bac or '', s.telephone, observation(s)]
 
 
-def classeur(signalements):
-    """Liste Excel au format du Service de la Scolarité (en-tête IST de Mamou, 13 colonnes, « La Scolarité »)."""
+def classeur(signalements, jour=None):
+    """Liste Excel au format du Service de la Scolarité (en-tête IST de Mamou, 13 colonnes, « La Scolarité ») ;
+    `jour` : les demandes de ce jour (titre « … du 21/12/2026 »)."""
     import openpyxl
     from openpyxl.styles import Alignment, Border, Font, Side
     from .tableur import proteger_classeur
@@ -177,7 +178,7 @@ def classeur(signalements):
     gras = Font(bold=True)
     ws['A1'], ws['A2'] = 'IST DE MAMOU', 'SERVICE DE LA SCOLARITÉ'
     ws['A1'].font = ws['A2'].font = gras
-    ws['A3'] = "Difficultés d'obtention des bourses"
+    ws['A3'] = "Difficultés d'obtention des bourses" + (f" : demandes du {jour:%d/%m/%Y}" if jour else '')
     ws['A3'].font = Font(bold=True, size=13)
     ws['A3'].alignment = Alignment(horizontal='center')
     ws.merge_cells('A3:M3')
@@ -244,18 +245,21 @@ def lire_observation(texte):
 
 
 class Rapport:
-    def __init__(self, simulation):
-        self.simulation = simulation
+    def __init__(self, simulation, jour):
+        self.simulation, self.jour = simulation, jour
         self.lignes = 0
         self.crees, self.deja, self.erreurs = [], [], []
 
 
-def importer(fichier, utilisateur, simulation=True):
+def importer(fichier, utilisateur, simulation=True, jour=None):
     """Ajoute les demandes déjà reçues par la scolarité (fichier au format de la liste Excel).
     L'étudiant est reconnu par son matricule (celui de GePed fait foi), sinon par son INE ; celui qui a déjà une
-    demande en cours est ignoré. Les demandes importées sont « En cours »."""
+    demande en cours est ignoré. Les demandes importées sont « En cours », à la date `jour` (le jour où la
+    scolarité les a reçues ; aujourd'hui par défaut)."""
+    from django.utils import timezone
+    jour = jour or timezone.localdate()
     from .diplomes import _lignes, cle_matricule
-    rapport = Rapport(simulation)
+    rapport = Rapport(simulation, jour)
     entetes, lignes, premiere = _lignes(fichier)
     if 'observation' not in entetes:
         raise ValueError("Colonne « Observation » introuvable : utilisez le format de la liste Excel des bourses.")
@@ -302,7 +306,7 @@ def importer(fichier, utilisateur, simulation=True):
             etudiant_id=pk, probleme=probleme, telephone=telephone_col, nouveau_telephone=nouveau,
             biometrie=_sans_accent(ligne.get('biometrie')).strip().upper() == 'OUI',
             message_recu=bool(message), message_texte=message, description=observation_brute,
-            statut=SignalementBourse.EN_COURS, traite_par=utilisateur,
+            statut=SignalementBourse.EN_COURS, traite_par=utilisateur, date_demande=jour,
             note_scolarite=f"Importé du fichier {getattr(fichier, 'name', '')}"[:255]))
         rapport.crees.append((num, rapport_nom or mat, dict(SignalementBourse.PROBLEMES)[probleme]))
     if not simulation:

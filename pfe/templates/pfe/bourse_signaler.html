@@ -1,6 +1,10 @@
 {% extends 'pfe/verification_base.html' %}
 {% block titre %}Problème de bourse{% endblock %}
 {% block sous_marque %}Bourses{% endblock %}
+{# Page des bourses : pas de lien « Vérifier un diplôme » #}
+{% block lien_entete %}{% endblock %}
+{% block liens_pied %}{% endblock %}
+{% block texte_pied %}Les étudiants qui n'ont pas reçu leur bourse signalent ici leur situation au Service de la Scolarité.{% endblock %}
 {% block surtitre %}Bourses d'études{% endblock %}
 {% block titre_page %}Vous n'avez pas reçu votre bourse ?{% endblock %}
 {% block chapeau %}Signalez votre situation au Service de la Scolarité de l'IST de Mamou. Il vous suffit de votre INE et de votre matricule : aucun compte n'est nécessaire.{% endblock %}
@@ -11,7 +15,7 @@
       <div class="verif-statut ok">
         <span class="icone"><i class="bi bi-check-lg"></i></span>
         <div><h2>Demande enregistrée</h2>
-          <p>Merci {{ envoye.etudiant.prenom }}. Le Service de la Scolarité a bien reçu votre demande : « {{ envoye.get_probleme_display }} ».</p></div>
+          <p>Merci {{ envoye.etudiant.prenom }}. Le Service de la Scolarité a bien reçu votre demande du {{ envoye.date_demande|date:"j F Y" }} : « {{ envoye.get_probleme_display }} ».</p></div>
       </div>
       <div class="verif-infos">
         <h3>Et maintenant ?</h3>
@@ -27,13 +31,13 @@
       <div class="verif-statut attente">
         <span class="icone"><i class="bi bi-hourglass-split"></i></span>
         <div><h2>Votre demande est prise en compte</h2>
-          <p>Bonjour {{ deja.etudiant.prenom }}. Votre demande a bien été reçue le {{ deja.cree_le|date:"j F Y" }} et elle est <strong>en cours de traitement</strong> par le Service de la Scolarité de l'IST de Mamou.</p></div>
+          <p>Bonjour {{ deja.etudiant.prenom }}. Votre demande a bien été reçue le {{ deja.date_demande|date:"j F Y" }} et elle est <strong>en cours de traitement</strong> par le Service de la Scolarité de l'IST de Mamou.</p></div>
       </div>
       <div class="verif-infos">
         <h3>Votre demande</h3>
         <dl>
           <div class="ligne"><dt>Problème signalé</dt><dd>{{ deja.get_probleme_display }}</dd></div>
-          <div class="ligne"><dt>Reçue le</dt><dd>{{ deja.cree_le|date:"j F Y" }}</dd></div>
+          <div class="ligne"><dt>Reçue le</dt><dd>{{ deja.date_demande|date:"j F Y" }}</dd></div>
           <div class="ligne"><dt>État</dt><dd>En cours de traitement</dd></div>
         </dl>
         <h3 class="mt-3">Ce que vous devez savoir</h3>

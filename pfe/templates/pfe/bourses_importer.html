@@ -12,6 +12,9 @@
         {% if erreur %}<div class="alert alert-danger py-2"><i class="bi bi-exclamation-circle"></i> {{ erreur }}</div>{% endif %}
         <div class="entete-carte"><span class="icone-carte"><i class="bi bi-upload"></i></span><div><h3>Le fichier</h3><p>Le tableau est trouvé seul dans la feuille, sous l'en-tête de l'IST de Mamou</p></div></div>
         <input type="file" name="fichier" class="form-control mb-3" accept=".xlsx,.csv" required>
+        <label class="form-label small mb-1" for="jour">Date des demandes <span class="text-danger">*</span></label>
+        <input type="date" id="jour" name="jour" class="form-control" style="max-width:220px" required value="{{ jour|date:'Y-m-d' }}" max="{% now 'Y-m-d' %}">
+        <div class="form-text">Le jour où la scolarité a reçu ces demandes (ex. 21/12/2026 pour le fichier du 21 décembre). Les demandes sont traitées et exportées par jour.</div>
         <label class="option-import mt-3"><input type="checkbox" name="simulation" checked>
           <div><strong>Mode simulation</strong><span>Vérifie le fichier sans rien enregistrer. Conseillé pour un premier essai.</span></div></label>
         <button class="btn btn-primary mt-3"><i class="bi bi-upload"></i> Lancer l'import</button>
@@ -32,7 +35,7 @@
   <div class="col-xl-5">
     {% if rapport %}
       <div class="card carte-gped mb-3"><div class="card-body">
-        <div class="entete-carte"><span class="icone-carte"><i class="bi bi-clipboard-check"></i></span><div><h3>{% if rapport.simulation %}Simulation{% else %}Import terminé{% endif %}</h3><p>{{ rapport.lignes }} ligne{{ rapport.lignes|pluralize }} lue{{ rapport.lignes|pluralize }}</p></div></div>
+        <div class="entete-carte"><span class="icone-carte"><i class="bi bi-clipboard-check"></i></span><div><h3>{% if rapport.simulation %}Simulation{% else %}Import terminé{% endif %}</h3><p>{{ rapport.lignes }} ligne{{ rapport.lignes|pluralize }} lue{{ rapport.lignes|pluralize }} · demandes du {{ rapport.jour|date:"d/m/Y" }}</p></div></div>
         <ul class="small mb-2">
           <li><strong>{{ rapport.crees|length }}</strong> demande{{ rapport.crees|length|pluralize }} {% if rapport.simulation %}à ajouter{% else %}ajoutée{{ rapport.crees|length|pluralize }}{% endif %}</li>
           {% if rapport.deja %}<li><strong>{{ rapport.deja|length }}</strong> étudiant{{ rapport.deja|length|pluralize }} avec une demande déjà en cours (ignoré{{ rapport.deja|length|pluralize }}) : {% for n, nom in rapport.deja|slice:":8" %}{{ nom }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if rapport.deja|length > 8 %}…{% endif %}</li>{% endif %}

@@ -4,7 +4,21 @@
 {% block titre_page %}Problème de bourse{% endblock %}
 {% block sous_titre %}<div class="sous-titre">Signalés par les étudiants sur la page publique (INE + matricule, sans compte)</div>{% endblock %}
 {% block actions %}
-  <a class="btn btn-light" href="?{{ base_query }}{% if base_query %}&amp;{% endif %}export=xlsx"><i class="bi bi-file-earmark-excel"></i> <span class="d-none d-sm-inline">Liste Excel</span></a>
+  <div class="btn-group">
+    <button type="button" class="btn btn-light dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-file-earmark-excel"></i> <span class="d-none d-sm-inline">Liste Excel</span></button>
+    <div class="dropdown-menu dropdown-menu-end p-3" style="min-width:270px">
+      <form method="get">
+        {% for cle, valeur in autres_filtres %}<input type="hidden" name="{{ cle }}" value="{{ valeur }}">{% endfor %}
+        <input type="hidden" name="export" value="xlsx">
+        <label class="form-label small mb-1" for="export-jour">Demandes du <span class="text-danger">*</span></label>
+        <select id="export-jour" name="jour" class="form-select form-select-sm mb-2" required>
+          {% for j, n in jours %}<option value="{{ j|date:'Y-m-d' }}"{% if f.jour == j %} selected{% endif %}>{{ j|date:"d/m/Y" }} ({{ n }} demande{{ n|pluralize }})</option>{% empty %}<option value="">Aucune demande</option>{% endfor %}
+        </select>
+        <button class="btn btn-primary btn-sm w-100"{% if not jours %} disabled{% endif %}><i class="bi bi-download"></i> Télécharger la liste</button>
+        <div class="small text-secondary mt-2">Les autres filtres de la page (problème, suivi, message) s'appliquent aussi.</div>
+      </form>
+    </div>
+  </div>
   <a class="btn btn-primary" href="{% url 'bourses_importer' %}"><i class="bi bi-upload"></i> <span class="d-none d-sm-inline">Importer des demandes</span></a>
 {% endblock %}
 {% block contenu %}
@@ -33,6 +47,10 @@
         <option value="">Tous les suivis ({{ total }})</option>
         {% for code, lib, n in statuts_comptes %}<option value="{{ code }}"{% if f.statut == code %} selected{% endif %}>{{ lib }} ({{ n }})</option>{% endfor %}
       </select>
+      <select name="jour" class="form-select form-select-sm" style="height:38px;width:auto" title="Date de la demande" onchange="this.form.submit()">
+        <option value="">Toutes les dates</option>
+        {% for j, n in jours %}<option value="{{ j|date:'Y-m-d' }}"{% if f.jour == j %} selected{% endif %}>{{ j|date:"d/m/Y" }} ({{ n }})</option>{% endfor %}
+      </select>
       <select name="message" class="form-select form-select-sm" style="height:38px;width:auto" title="Message reçu" onchange="this.form.submit()">
         <option value="">Message reçu ou non</option>
         <option value="oui"{% if f.message == 'oui' %} selected{% endif %}>Message reçu</option>
@@ -46,7 +64,7 @@
   <div class="px-4 pt-3 small text-secondary"><i class="bi bi-cash-coin text-primary"></i> {{ page.paginator.count|intcomma }} signalement{{ page.paginator.count|pluralize }} avec ces filtres</div>
   <div class="table-responsive mt-2">
     <table class="table table-etudiants mb-0">
-      <thead><tr><th>Étudiant</th><th>Niveau · programme</th><th>Problème</th><th>Téléphone</th><th>Message reçu</th><th>Signalé</th><th style="min-width:230px">Suivi</th></tr></thead>
+      <thead><tr><th>Étudiant</th><th>Niveau · programme</th><th>Problème</th><th>Téléphone</th><th>Message reçu</th><th>Date</th><th style="min-width:230px">Suivi</th></tr></thead>
       <tbody>
       {% for s in page %}
         <tr style="cursor:default">
@@ -58,7 +76,7 @@
             <div class="small text-secondary">Biométrie : {{ s.biometrie|yesno:"oui,non" }}</div></td>
           <td class="small text-nowrap">{{ s.telephone }}{% if s.nouveau_telephone %}<div><i class="bi bi-arrow-right"></i> {{ s.nouveau_telephone }}</div>{% endif %}</td>
           <td class="small" style="white-space:normal;max-width:240px">{% if s.message_recu %}<span class="pill pill-attention">Oui</span> « {{ s.message_texte|truncatechars:160 }} »{% else %}<span class="pill">Non</span>{% endif %}</td>
-          <td class="small text-nowrap">{{ s.modifie_le|date:"d/m/Y H:i" }}</td>
+          <td class="small text-nowrap">{{ s.date_demande|date:"d/m/Y" }}</td>
           <td>
             <form method="post" class="d-flex flex-column gap-1">
               {% csrf_token %}

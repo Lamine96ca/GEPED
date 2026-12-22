@@ -52,9 +52,16 @@ def bourse_signaler(request):
     return reponse
 
 
+def _jour(valeur):
+    try:
+        return datetime.date.fromisoformat((valeur or '').strip())
+    except ValueError:
+        return None
+
+
 def _filtres(request):
     g = request.GET
-    return {'q': (g.get('q') or '').strip(),
+    return {'q': (g.get('q') or '').strip(), 'jour': _jour(g.get('jour')),
             'probleme': g.get('probleme') if g.get('probleme') in dict(SignalementBourse.PROBLEMES) else '',
             'statut': g.get('statut') if g.get('statut') in dict(SignalementBourse.STATUTS) else '',
             'message': g.get('message') if g.get('message') in ('oui', 'non') else ''}
@@ -86,11 +93,17 @@ def bourses_liste(request):
         qs = qs.filter(statut=f['statut'])
     if f['message']:
         qs = qs.filter(message_recu=f['message'] == 'oui')
+    if f['jour']:
+        qs = qs.filter(date_demande=f['jour'])
 
     if request.GET.get('export') == 'xlsx':
-        r = HttpResponse(bourses.classeur(qs.order_by('etudiant__nom', 'etudiant__prenom')), content_type=XLSX)
-        r['Content-Disposition'] = (f'attachment; filename="IST_Probleme_Bourses_'
-                                    f'{datetime.date.today():%d%m%Y}.xlsx"')
+        if not f['jour']:                    # les demandes sont traitées par jour : la date est obligatoire
+            messages.error(request, "Choisissez la date des demandes à exporter.")
+            return redirect(f"{request.path}?{_sans_page_texte(request)}")
+        r = HttpResponse(bourses.classeur(qs.order_by('etudiant__nom', 'etudiant__prenom'), f['jour']),
+                         content_type=XLSX)
+        r['Content-Disposition'] = f'attachment; filename="IST_Probleme_Bourses_{f["jour"]:%d%m%Y}.xlsx"'
+
         return r
 
     page = Paginator(qs, 50).get_page(request.GET.get('page'))
@@ -98,17 +111,32 @@ def bourses_liste(request):
     for s in page:
         s.inscription = derniere.get(s.etudiant_id)
     comptes = dict(SignalementBourse.objects.values_list('statut').annotate(n=Count('id')))
+    jours = list(SignalementBourse.objects.values_list('date_demande').annotate(n=Count('id'))
+                 .order_by('-date_demande'))
     return render(request, 'pfe/bourses_liste.html', {
         'actif': 'bourses', 'page': page, 'f': f, 'problemes': SignalementBourse.PROBLEMES,
-        'statuts': SignalementBourse.STATUTS,
+        'statuts': SignalementBourse.STATUTS, 'jours': jours, 'autres_filtres': _sans(request, 'jour'),
         'statuts_comptes': [(c, lib, comptes.get(c, 0)) for c, lib in SignalementBourse.STATUTS],
-        'total': sum(comptes.values()), 'base_query': _sans_page(request)})
+        'total': sum(comptes.values()), 'base_query': _sans_page_texte(request)})
+
+
+def _sans_page_texte(request):
+    q = request.GET.copy()
+    for cle in ('page', 'export'):
+        q.pop(cle, None)
+    return q.urlencode()
 
 
 def _sans_page(request):
+    return _sans(request)
+
+
+def _sans(request, *cles):
+    """Filtres actuels sans la page (ni les clés données), pour les liens et le formulaire d'export."""
     q = request.GET.copy()
-    q.pop('page', None)
-    return q.urlencode()
+    for cle in ('page', 'export') + cles:
+        q.pop(cle, None)
+    return list(q.items())
 
 
 @login_required
@@ -119,17 +147,27 @@ def bourses_importer(request):
         r = HttpResponse(bourses.classeur([]), content_type=XLSX)
         r['Content-Disposition'] = 'attachment; filename="modele_import_problemes_bourses.xlsx"'
         return r
+    from django.utils import timezone
     rapport, erreur = None, ''
+    jour = timezone.localdate()
     if request.method == 'POST':
         fichier = request.FILES.get('fichier')
         try:
+            jour = _jour(request.POST.get('jour'))
+            if not jour:
+                jour = timezone.localdate()
+                raise ValueError("Indiquez la date des demandes (le jour où la scolarité les a reçues).")
+            if jour > timezone.localdate():
+                raise ValueError("La date des demandes ne peut pas être dans le futur.")
             if not fichier:
                 raise ValueError("Choisissez le fichier Excel des demandes.")
-            rapport = bourses.importer(fichier, request.user, simulation=request.POST.get('simulation') == 'on')
+            rapport = bourses.importer(fichier, request.user, simulation=request.POST.get('simulation') == 'on',
+                                       jour=jour)
         except ValueError as e:
             erreur = str(e)
         else:
             if not rapport.simulation and rapport.crees:
                 n = len(rapport.crees)
                 messages.success(request, f"{n} demande{'s' if n > 1 else ''} ajoutée{'s' if n > 1 else ''}.")
-    return render(request, 'pfe/bourses_importer.html', {'rapport': rapport, 'erreur': erreur, 'actif': 'bourses'})
+    return render(request, 'pfe/bourses_importer.html', {'rapport': rapport, 'erreur': erreur, 'jour': jour,
+                                                         'actif': 'bourses'})

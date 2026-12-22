@@ -1,4 +1,5 @@
 """Problèmes de bourses : page publique (INE + matricule) et suivi par la scolarité (données fictives)."""
+import datetime
 import io
 
 import openpyxl
@@ -42,6 +43,7 @@ class BoursesTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, 'Changement de numéro de téléphone')
         self.assertContains(r, 'Inscription non validée')
+        self.assertNotContains(r, reverse('diplome_verifier'))      # pas de lien « Vérifier un diplôme »
 
         r = self.envoyer(matricule='2699000025')                     # matricule d'un autre : refusé
         self.assertContains(r, 'ne correspondent à aucun étudiant')
@@ -101,7 +103,9 @@ class BoursesTests(TestCase):
         self.assertEqual((s.statut, s.note_scolarite, s.traite_par), ('en_cours', 'Transmis au ministère',
                                                                       self.agent))
 
-        r = self.client.get(reverse('bourses_liste'), {'export': 'xlsx'})
+        r = self.client.get(reverse('bourses_liste'), {'export': 'xlsx'})           # sans date : refusé
+        self.assertEqual(r.status_code, 302)
+        r = self.client.get(reverse('bourses_liste'), {'export': 'xlsx', 'jour': s.date_demande.isoformat()})
         ws = openpyxl.load_workbook(io.BytesIO(r.content)).active
         self.assertEqual([c.value for c in ws[5]],
                          ['N°', 'Prénoms', 'Nom', 'INE', 'Matricule', 'Niveau', 'Programme', 'Boursier',
@@ -139,19 +143,38 @@ class BoursesTests(TestCase):
 
         self.client.force_login(self.agent)
         self.assertEqual(self.client.get(reverse('bourses_importer'), {'modele': 1}).status_code, 200)
-        r = self.client.post(reverse('bourses_importer'), {'fichier': fichier(), 'simulation': 'on'})
+        r = self.client.post(reverse('bourses_importer'), {'fichier': fichier(), 'jour': ''})
+        self.assertContains(r, 'Indiquez la date des demandes')
+        r = self.client.post(reverse('bourses_importer'), {'fichier': fichier(), 'jour': '2099-01-01'})
+        self.assertContains(r, 'dans le futur')
+        r = self.client.post(reverse('bourses_importer'), {'fichier': fichier(), 'simulation': 'on',
+                                                           'jour': '2026-12-21'})
+        self.assertContains(r, 'demandes du 21/12/2026')
         self.assertContains(r, 'Simulation')
         self.assertContains(r, 'inconnus dans GePed')
         self.assertFalse(SignalementBourse.objects.exists())
 
-        self.client.post(reverse('bourses_importer'), {'fichier': fichier()})
+        self.client.post(reverse('bourses_importer'), {'fichier': fichier(), 'jour': '2026-12-21'})
         s = SignalementBourse.objects.get()
+        self.assertEqual(s.date_demande, datetime.date(2026, 12, 21))
         self.assertEqual((s.etudiant, s.probleme, s.telephone, s.nouveau_telephone, s.message_texte, s.statut,
                           s.biometrie),
                          (self.etu, 'changement_telephone', '627000001', '613000002', 'A PAYER', 'en_cours', True))
-        r = self.client.post(reverse('bourses_importer'), {'fichier': fichier()})     # relancé : pas de doublon
+        r = self.client.post(reverse('bourses_importer'), {'fichier': fichier(), 'jour': '2026-12-22'})  # relancé
         self.assertContains(r, 'déjà en cours')
         self.assertEqual(SignalementBourse.objects.count(), 1)
 
+        # export par jour : seules les demandes du 21/12/2026, titre et nom du fichier datés
+        r = self.client.get(reverse('bourses_liste'), {'export': 'xlsx', 'jour': '2026-12-21'})
+        self.assertIn('IST_Probleme_Bourses_21122026.xlsx', r['Content-Disposition'])
+        ws = openpyxl.load_workbook(io.BytesIO(r.content)).active
+        self.assertIn('demandes du 21/12/2026', ws['A3'].value)
+        self.assertEqual(ws['B6'].value, 'FATOUMATA')
+        r = self.client.get(reverse('bourses_liste'), {'export': 'xlsx', 'jour': '2026-12-20'})
+        self.assertIsNone(openpyxl.load_workbook(io.BytesIO(r.content)).active['B6'].value)
+        self.assertContains(self.client.get(reverse('bourses_liste')), '21/12/2026 (1)')
+
         self.client.logout()                                         # l'étudiant importé ne peut pas redemander
-        self.assertContains(self.envoyer(), 'Votre demande est prise en compte')
+        r = self.envoyer()
+        self.assertContains(r, 'Votre demande est prise en compte')
+        self.assertContains(r, '21 décembre 2026')
