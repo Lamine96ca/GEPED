@@ -76,6 +76,14 @@ class BoursesTests(TestCase):
         self.envoyer()
         self.assertEqual(SignalementBourse.objects.count(), 2)       # réglé : un nouvel envoi en ouvre un autre
 
+    def test_matricule_avec_lettres(self):
+        e = Etudiant.objects.create(matricule='27L05', ine='EXMA0202070002', prenom='Mamadou', nom='EXEMPLE',
+                                    email='m@t.local')
+        r = self.envoyer(ine='EXMA0202070002', matricule=' 27l05 ')
+        self.assertContains(r, 'Demande enregistrée')
+        self.assertEqual(SignalementBourse.objects.get().etudiant, e)
+        self.assertNotContains(self.client.get(reverse('bourse_signaler')), 'inputmode="numeric"')
+
     def test_trop_d_essais(self):
         for _ in range(10):
             self.envoyer(matricule='2699000025')
