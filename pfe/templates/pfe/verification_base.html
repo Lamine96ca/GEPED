@@ -20,7 +20,7 @@
       <img src="{% static 'pfe/img/logo_ist.png' %}?v={{ version_statique }}" width="52" height="52" alt="Logo de l'IST de Mamou">
       <span>
         <span class="tp-etab">Institut Supérieur de Technologie de Mamou</span>
-        <span class="tp-sous">Service de la Scolarité · Vérification</span>
+        <span class="tp-sous">Service de la Scolarité · {% block sous_marque %}Vérification{% endblock %}</span>
       </span>
     </a>
     <a class="tp-connexion" href="{% url 'diplome_verifier' %}"><i class="bi bi-shield-check"></i><span class="d-none d-sm-inline"> Vérifier un diplôme</span></a>

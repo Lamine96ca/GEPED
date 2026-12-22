@@ -1,0 +1,55 @@
+{% extends 'pfe/base.html' %}
+{% block titre %}Importer des demandes de bourse{% endblock %}
+{% block titre_page %}<a href="{% url 'bourses_liste' %}" class="text-decoration-none text-secondary me-1" title="Retour aux problèmes de bourse"><i class="bi bi-arrow-left"></i></a> Importer des demandes de bourse{% endblock %}
+{% block sous_titre %}<div class="sous-titre">Demandes déjà reçues par la scolarité · fichier Excel au format de la liste des bourses</div>{% endblock %}
+{% block actions %}<a href="?modele=1" class="btn btn-or"><i class="bi bi-file-earmark-excel"></i> Télécharger le modèle</a>{% endblock %}
+{% block contenu %}
+<div class="row g-3">
+  <div class="col-xl-7">
+    <form method="post" enctype="multipart/form-data" class="card carte-gped">
+      <div class="card-body">
+        {% csrf_token %}
+        {% if erreur %}<div class="alert alert-danger py-2"><i class="bi bi-exclamation-circle"></i> {{ erreur }}</div>{% endif %}
+        <div class="entete-carte"><span class="icone-carte"><i class="bi bi-upload"></i></span><div><h3>Le fichier</h3><p>Le tableau est trouvé seul dans la feuille, sous l'en-tête de l'IST de Mamou</p></div></div>
+        <input type="file" name="fichier" class="form-control mb-3" accept=".xlsx,.csv" required>
+        <label class="option-import mt-3"><input type="checkbox" name="simulation" checked>
+          <div><strong>Mode simulation</strong><span>Vérifie le fichier sans rien enregistrer. Conseillé pour un premier essai.</span></div></label>
+        <button class="btn btn-primary mt-3"><i class="bi bi-upload"></i> Lancer l'import</button>
+      </div>
+    </form>
+    {% if rapport.crees %}
+      <div class="card carte-gped liste mt-3">
+        <div class="card-header fw-semibold">{% if rapport.simulation %}Demandes à ajouter{% else %}Demandes ajoutées{% endif %} ({{ rapport.crees|length }})</div>
+        <div class="table-responsive">
+          <table class="table table-etudiants mb-0">
+            <thead><tr><th>Ligne</th><th>Étudiant</th><th>Problème retenu</th></tr></thead>
+            <tbody>{% for n, nom, probleme in rapport.crees %}<tr style="cursor:default"><td>{{ n }}</td><td>{{ nom }}</td><td>{{ probleme }}</td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+  <div class="col-xl-5">
+    {% if rapport %}
+      <div class="card carte-gped mb-3"><div class="card-body">
+        <div class="entete-carte"><span class="icone-carte"><i class="bi bi-clipboard-check"></i></span><div><h3>{% if rapport.simulation %}Simulation{% else %}Import terminé{% endif %}</h3><p>{{ rapport.lignes }} ligne{{ rapport.lignes|pluralize }} lue{{ rapport.lignes|pluralize }}</p></div></div>
+        <ul class="small mb-2">
+          <li><strong>{{ rapport.crees|length }}</strong> demande{{ rapport.crees|length|pluralize }} {% if rapport.simulation %}à ajouter{% else %}ajoutée{{ rapport.crees|length|pluralize }}{% endif %}</li>
+          {% if rapport.deja %}<li><strong>{{ rapport.deja|length }}</strong> étudiant{{ rapport.deja|length|pluralize }} avec une demande déjà en cours (ignoré{{ rapport.deja|length|pluralize }}) : {% for n, nom in rapport.deja|slice:":8" %}{{ nom }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if rapport.deja|length > 8 %}…{% endif %}</li>{% endif %}
+        </ul>
+        {% if rapport.erreurs %}<div class="alert alert-danger small py-2 mb-0"><strong>{{ rapport.erreurs|length }} erreur{{ rapport.erreurs|length|pluralize }}</strong>{% for n, e in rapport.erreurs|slice:":20" %}<div>Ligne {{ n }} : {{ e }}</div>{% endfor %}</div>{% endif %}
+        {% if rapport.simulation and rapport.crees %}<div class="small text-secondary mt-2"><i class="bi bi-info-circle"></i> Décochez « Mode simulation » et relancez pour enregistrer.</div>{% endif %}
+      </div></div>
+    {% endif %}
+    <div class="card carte-gped"><div class="card-body small">
+      <div class="entete-carte"><span class="icone-carte"><i class="bi bi-info-lg"></i></span><div><h3>Comment ça marche</h3><p>Les colonnes sont repérées par leur nom</p></div></div>
+      <ol class="mb-0 d-grid gap-1">
+        <li>Même format que la liste Excel des bourses : N°, Prénoms, Nom, INE, Matricule, Niveau, Programme, Boursier, Biométrie, PV Bac, Session, Téléphone, Observation.</li>
+        <li>L'étudiant est reconnu par son <strong>matricule</strong> (celui de GePed fait foi), sinon par son <strong>INE</strong>. Nom, niveau, programme, PV Bac et session sont repris de GePed.</li>
+        <li>Le problème est déduit de l'<strong>Observation</strong> : « Non admissible », « A PAYER », changement de numéro (ancien et nouveau numéros), activation, inscription, lien ou SMS non reçus… Le texte entre guillemets devient le message reçu ; l'observation entière est gardée dans la description.</li>
+        <li>Les demandes importées sont « En cours ». Un étudiant qui a déjà une demande en cours est ignoré : on peut relancer l'import du même fichier sans créer de doublon.</li>
+      </ol>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

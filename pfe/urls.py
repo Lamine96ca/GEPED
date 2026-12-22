@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (views_attestations_groupees, views, views_conges, views_demandes, views_diplomes, views_exclusions, views_emplois, views_enseignants, views_espace_enseignant, views_ciaq, views_etudiant, views_guides, views_salles, views_notes, views_listes_notes, views_messages, views_personnel, views_registre, views_releves, views_textes,
+from . import (views_attestations_groupees, views, views_conges, views_demandes, views_diplomes, views_exclusions, views_emplois, views_enseignants, views_espace_enseignant, views_ciaq, views_etudiant, views_guides, views_salles, views_notes, views_listes_notes, views_messages, views_personnel, views_registre, views_bourses, views_releves, views_textes,
                views_soutenances,
                views_suivi_notes)
 
@@ -40,6 +40,9 @@ urlpatterns = [
     path('diplomes/<int:pk>/', views_diplomes.diplome_fiche, name='diplome_fiche'),
     path('diplomes/<int:pk>/annuler/', views_diplomes.diplome_annuler, name='diplome_annuler'),
     path('verifier-diplome/', views_diplomes.diplome_verifier, name='diplome_verifier'),
+    path('bourses/signaler/', views_bourses.bourse_signaler, name='bourse_signaler'),
+    path('scolarite/bourses/', views_bourses.bourses_liste, name='bourses_liste'),
+    path('scolarite/bourses/importer/', views_bourses.bourses_importer, name='bourses_importer'),
     path('scolarite/inscriptions/<int:pk>/exclure/', views_exclusions.exclusion_enregistrer, name='exclusion_enregistrer'),
     path('scolarite/exclusions/<int:pk>/reintegrer/', views_exclusions.exclusion_reintegrer,
          name='exclusion_reintegrer'),

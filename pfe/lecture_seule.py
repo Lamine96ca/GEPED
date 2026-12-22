@@ -14,7 +14,7 @@ from .roles import get_profil
 
 METHODES_SURES = {'GET', 'HEAD', 'OPTIONS', 'TRACE'}
 PERMISES = {'logout', 'login', 'connexion_code', 'connexion_recommencer', 'mon_compte', 'mon_compte_photo',
-            'diplome_verifier', 'plan_confirmer', 'etu_creer_compte', 'releve_brouillon'}    # pages publiques
+            'diplome_verifier', 'bourse_signaler', 'plan_confirmer', 'etu_creer_compte', 'releve_brouillon'}    # pages publiques
 # Exceptions à la consultation : la Direction Générale des Études gère les salles, les bâtiments, les emplois du
 # temps, les dates des semestres et les cours dispensés ; la CIAQ, les paramètres des heures
 GESTION_COURS = {'dates_semestres', 'cours_dispenses', 'cours_dispense'}

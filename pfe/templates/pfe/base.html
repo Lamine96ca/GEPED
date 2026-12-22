@@ -245,6 +245,10 @@
       {% if profil.est_enseignant %}
         <a class="nav-link lien-enseignant" href="{% url 'espace_enseignant' %}" target="_blank" rel="noopener" title="S'ouvre dans un nouvel onglet"><i class="bi bi-person-video3"></i> Espace enseignant <i class="bi bi-box-arrow-up-right ms-auto" style="background:none;width:auto;height:auto;font-size:.75rem"></i></a>
       {% endif %}
+      <!-- Problèmes de bourses signalés par les étudiants (scolarité) -->
+      {% if profil.voit_bourses %}
+        <a class="nav-link {% if actif == 'bourses' %}active{% endif %}" href="{% url 'bourses_liste' %}"><i class="bi bi-cash-coin"></i> Problème de bourse</a>
+      {% endif %}
       <!-- Registre des références (scolarité), juste avant Mon compte -->
       {% if profil.voit_registre %}
         <a class="nav-link {% if actif == 'registre' %}active{% endif %}" href="{% url 'registre' %}"><i class="bi bi-journal-text"></i> Registre des références</a>

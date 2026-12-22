@@ -216,6 +216,11 @@ class Profil:
         return self.est_scolarite
 
     @property
+    def voit_bourses(self):
+        """Problèmes de bourses signalés par les étudiants (page publique) : la scolarité."""
+        return self.est_scolarite
+
+    @property
     def gere_registre(self):
         """Réserver, enregistrer, joindre un scan : la scolarité ; annuler un numéro : son chef (voir la vue)."""
         return self.est_scolarite
@@ -706,6 +711,16 @@ def registre_lecture_requise(vue):
     def wrapper(request, *args, **kwargs):
         if not get_profil(request).voit_registre:
             raise PermissionDenied("Registre des références réservé à la scolarité.")
+        return vue(request, *args, **kwargs)
+    return wrapper
+
+
+def bourses_requises(vue):
+    """Problèmes de bourses : la scolarité seulement."""
+    @wraps(vue)
+    def wrapper(request, *args, **kwargs):
+        if not get_profil(request).voit_bourses:
+            raise PermissionDenied("Problèmes de bourses : réservé à la scolarité.")
         return vue(request, *args, **kwargs)
     return wrapper
 

@@ -2023,3 +2023,49 @@ class MessageCollegue(models.Model):
     @property
     def extension(self):
         return self.nom_fichier.rsplit('.', 1)[-1].lower() if '.' in self.nom_fichier else ''
+
+
+class SignalementBourse(models.Model):
+    """Problème de bourse signalé par un étudiant sur la page publique (sans compte : INE + matricule)."""
+    PROBLEMES = [
+        ('non_admissible', 'Message « Non admissible » reçu'),
+        ('a_payer', 'Message « À payer » reçu, mais rien reçu'),
+        ('rien_recu', 'Aucun lien ni SMS reçu'),
+        ('erreur_telephone', 'Erreur sur le numéro de téléphone'),
+        ('changement_telephone', 'Changement de numéro de téléphone'),
+        ('activation', "Problème d'activation du compte"),
+        ('inscription', 'Inscription non validée'),
+        ('redoublant', 'Redoublant'),
+        ('biometrie', 'Biométrie (enrôlement) non faite ou non prise en compte'),
+        ('identite', "Erreur sur l'identité (nom, prénom, INE)"),
+        ('reorientation', 'Réorientation ou changement de programme'),
+        ('mobile_money', 'Compte Mobile Money inactif ou au nom d’une autre personne'),
+        ('montant', 'Montant reçu incomplet'),
+        ('autre', 'Autre problème'),
+    ]
+    PROBLEMES_TELEPHONE = ('erreur_telephone', 'changement_telephone')
+    NOUVEAU, EN_COURS, REGLE = 'nouveau', 'en_cours', 'regle'
+    STATUTS = [(NOUVEAU, 'Nouveau'), (EN_COURS, 'En cours'), (REGLE, 'Réglé')]
+
+    etudiant = models.ForeignKey(Etudiant, on_delete=models.CASCADE, related_name='signalements_bourse',
+                                 verbose_name="Étudiant")
+    probleme = models.CharField('Problème', max_length=30, choices=PROBLEMES)
+    telephone = models.CharField('Téléphone', max_length=25)
+    nouveau_telephone = models.CharField('Nouveau numéro', max_length=25, blank=True, default='')
+    biometrie = models.BooleanField('Biométrie faite', default=False)
+    message_recu = models.BooleanField('Message reçu', default=False)
+    message_texte = models.TextField('Message reçu (texte)', blank=True, default='')
+    description = models.TextField('Description', blank=True, default='')
+    statut = models.CharField('Suivi', max_length=10, choices=STATUTS, default=NOUVEAU)
+    note_scolarite = models.CharField('Note de la scolarité', max_length=255, blank=True, default='')
+    traite_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    cree_le = models.DateTimeField('Signalé le', auto_now_add=True)
+    modifie_le = models.DateTimeField('Mis à jour le', auto_now=True)
+
+    class Meta:
+        ordering = ['-modifie_le']
+        verbose_name = 'Signalement de bourse'
+        verbose_name_plural = 'Signalements de bourse'
+
+    def __str__(self):
+        return f"{self.etudiant} · {self.get_probleme_display()}"

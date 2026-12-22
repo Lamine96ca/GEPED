@@ -1,0 +1,129 @@
+{% extends 'pfe/verification_base.html' %}
+{% block titre %}Problème de bourse{% endblock %}
+{% block sous_marque %}Bourses{% endblock %}
+{% block surtitre %}Bourses d'études{% endblock %}
+{% block titre_page %}Vous n'avez pas reçu votre bourse ?{% endblock %}
+{% block chapeau %}Signalez votre situation au Service de la Scolarité de l'IST de Mamou. Il vous suffit de votre INE et de votre matricule : aucun compte n'est nécessaire.{% endblock %}
+{% block pied_date %}Page consultée le {% now "j F Y à H:i" %}{% endblock %}
+{% block contenu %}
+  {% if envoye %}
+    <section class="verif-carte">
+      <div class="verif-statut ok">
+        <span class="icone"><i class="bi bi-check-lg"></i></span>
+        <div><h2>Demande enregistrée</h2>
+          <p>Merci {{ envoye.etudiant.prenom }}. Le Service de la Scolarité a bien reçu votre demande : « {{ envoye.get_probleme_display }} ».</p></div>
+      </div>
+      <div class="verif-infos">
+        <h3>Et maintenant ?</h3>
+        <ul class="verif-etapes">
+          <li>La scolarité examine votre situation et vous contactera au {{ envoye.nouveau_telephone|default:envoye.telephone }} si nécessaire.</li>
+          <li>Gardez votre téléphone allumé et vérifiez vos SMS.</li>
+          <li>Inutile de refaire une demande : une seule demande est traitée à la fois.</li>
+        </ul>
+      </div>
+    </section>
+  {% elif deja %}
+    <section class="verif-carte">
+      <div class="verif-statut attente">
+        <span class="icone"><i class="bi bi-hourglass-split"></i></span>
+        <div><h2>Votre demande est prise en compte</h2>
+          <p>Bonjour {{ deja.etudiant.prenom }}. Votre demande a bien été reçue le {{ deja.cree_le|date:"j F Y" }} et elle est <strong>en cours de traitement</strong> par le Service de la Scolarité de l'IST de Mamou.</p></div>
+      </div>
+      <div class="verif-infos">
+        <h3>Votre demande</h3>
+        <dl>
+          <div class="ligne"><dt>Problème signalé</dt><dd>{{ deja.get_probleme_display }}</dd></div>
+          <div class="ligne"><dt>Reçue le</dt><dd>{{ deja.cree_le|date:"j F Y" }}</dd></div>
+          <div class="ligne"><dt>État</dt><dd>En cours de traitement</dd></div>
+        </dl>
+        <h3 class="mt-3">Ce que vous devez savoir</h3>
+        <ul class="verif-etapes">
+          <li>Vous n'avez pas besoin de refaire une demande : une seule demande est traitée à la fois, et la vôtre est déjà dans la liste de la scolarité.</li>
+          <li>Le traitement dépend aussi des services du ministère chargés des bourses : il peut prendre plusieurs jours.</li>
+          <li>Gardez votre téléphone allumé et vérifiez vos SMS : c'est par ce moyen que vous serez informé.</li>
+          <li>Si votre situation a changé (nouveau numéro de téléphone, nouveau message reçu…), présentez-vous au Service de la Scolarité ou contactez-le avec les coordonnées ci-dessous.</li>
+        </ul>
+      </div>
+    </section>
+  {% endif %}
+
+  {% if not envoye and not deja %}
+  <section class="verif-carte">
+    <div class="verif-document">
+      <div class="type"><i class="bi bi-cash-coin"></i> Signaler un problème de bourse</div>
+      <h2>Votre situation</h2>
+      <p class="small text-secondary mb-0">Les champs marqués <span class="text-danger">*</span> sont obligatoires. Votre INE et votre matricule figurent sur votre carte d'étudiant et sur votre fiche d'inscription.</p>
+    </div>
+    <form method="post" class="p-4 pt-3" novalidate id="form-bourse">
+      {% csrf_token %}
+      {% if erreurs %}
+        <div class="alert alert-danger py-2 small"><i class="bi bi-exclamation-circle"></i>
+          {% if erreurs|length == 1 %}{{ erreurs.0 }}{% else %}<ul class="mb-0 ps-3">{% for e in erreurs %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        </div>
+      {% endif %}
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label" for="b-ine">INE <span class="text-danger">*</span></label>
+          <div class="champ-icone"><i class="bi bi-person-vcard"></i><input id="b-ine" name="ine" class="form-control" maxlength="25" required value="{{ valeurs.ine }}" placeholder="Ex. XYZA0101990001" autocomplete="off"></div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="b-matricule">Matricule <span class="text-danger">*</span></label>
+          <div class="champ-icone"><i class="bi bi-hash"></i><input id="b-matricule" name="matricule" class="form-control" maxlength="25" required value="{{ valeurs.matricule }}" placeholder="Ex. 2699000017" inputmode="numeric" autocomplete="off"></div>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="b-probleme">Votre problème <span class="text-danger">*</span></label>
+          <select id="b-probleme" name="probleme" class="form-select" required>
+            <option value="">Choisissez dans la liste…</option>
+            {% for code, libelle in problemes %}<option value="{{ code }}"{% if valeurs.probleme == code %} selected{% endif %}>{{ libelle }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="b-telephone">Votre numéro de téléphone <span class="text-danger">*</span></label>
+          <div class="champ-icone"><i class="bi bi-telephone"></i><input id="b-telephone" name="telephone" class="form-control" maxlength="20" required value="{{ valeurs.telephone }}" placeholder="Ex. 620 00 00 00" inputmode="tel"></div>
+          <div class="form-text">Le numéro enregistré pour votre bourse.</div>
+        </div>
+        <div class="col-md-6" id="bloc-nouveau">
+          <label class="form-label" for="b-nouveau">Bon numéro ou nouveau numéro <span class="text-danger">*</span></label>
+          <div class="champ-icone"><i class="bi bi-telephone-forward"></i><input id="b-nouveau" name="nouveau_telephone" class="form-control" maxlength="20" value="{{ valeurs.nouveau_telephone }}" placeholder="Ex. 660 00 00 00" inputmode="tel"></div>
+          <div class="form-text">Le numéro sur lequel vous devez recevoir la bourse.</div>
+        </div>
+        <div class="col-md-6">
+          <span class="form-label d-block">Avez-vous fait la biométrie (enrôlement) ? <span class="text-danger">*</span></span>
+          <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="biometrie" id="bio-oui" value="oui"{% if valeurs.biometrie == 'oui' %} checked{% endif %}><label class="form-check-label" for="bio-oui">Oui</label></div>
+          <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="biometrie" id="bio-non" value="non"{% if valeurs.biometrie == 'non' %} checked{% endif %}><label class="form-check-label" for="bio-non">Non</label></div>
+        </div>
+        <div class="col-md-6">
+          <span class="form-label d-block">Avez-vous reçu un message (SMS) ? <span class="text-danger">*</span></span>
+          <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="message_recu" id="msg-oui" value="oui"{% if valeurs.message_recu == 'oui' %} checked{% endif %}><label class="form-check-label" for="msg-oui">Oui</label></div>
+          <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="message_recu" id="msg-non" value="non"{% if valeurs.message_recu == 'non' %} checked{% endif %}><label class="form-check-label" for="msg-non">Non</label></div>
+        </div>
+        <div class="col-12" id="bloc-message">
+          <label class="form-label" for="b-message">Le message que vous avez reçu <span class="text-danger">*</span></label>
+          <textarea id="b-message" name="message_texte" class="form-control" rows="2" maxlength="{{ longueur }}" placeholder="Recopiez le message tel que vous l'avez reçu, par exemple « Non admissible ».">{{ valeurs.message_texte }}</textarea>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="b-description">Décrivez votre situation <span class="text-secondary small">(obligatoire pour « Autre problème »)</span></label>
+          <textarea id="b-description" name="description" class="form-control" rows="4" maxlength="{{ longueur }}" placeholder="Donnez toute information utile : depuis quand, démarches déjà faites, redoublement, changement de programme…">{{ valeurs.description }}</textarea>
+        </div>
+        <div class="col-12"><button class="btn btn-primary"><i class="bi bi-send"></i> Envoyer mon signalement</button></div>
+      </div>
+      <div class="small text-secondary mt-3"><i class="bi bi-lock"></i> Vos informations ne sont transmises qu'au Service de la Scolarité de l'IST de Mamou, pour traiter votre dossier de bourse.</div>
+    </form>
+  </section>
+  <script>
+  (function () {
+    var probleme = document.getElementById('b-probleme');
+    function majour() {
+      var tel = ['erreur_telephone', 'changement_telephone'].indexOf(probleme.value) >= 0;
+      document.getElementById('bloc-nouveau').style.display = tel || document.getElementById('b-nouveau').value ? '' : 'none';
+      var oui = document.getElementById('msg-oui').checked;
+      document.getElementById('bloc-message').style.display = oui ? '' : 'none';
+    }
+    probleme.addEventListener('change', majour);
+    document.getElementById('msg-oui').addEventListener('change', majour);
+    document.getElementById('msg-non').addEventListener('change', majour);
+    majour();
+  })();
+  </script>
+  {% endif %}
+{% endblock %}
