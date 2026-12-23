@@ -26,6 +26,26 @@
         </ul>
       </div>
     </section>
+  {% elif repete %}
+    <section class="verif-carte">
+      <div class="verif-statut ko">
+        <span class="icone"><i class="bi bi-exclamation-lg"></i></span>
+        <div><h2>Vous ne pouvez pas bénéficier de la bourse</h2>
+          <p>Bonjour {{ repete.etudiant.prenom }}. GePed indique que vous êtes {% if repete.etudiant.sexe == 'F' %}inscrite{% else %}inscrit{% endif %} <strong>{{ repete.annees|length }} fois au même niveau ({{ repete.niveau.nom }})</strong>. Un étudiant qui reprend un niveau (redoublement) ne peut pas bénéficier de la bourse : votre demande n'a donc pas été enregistrée.</p></div>
+      </div>
+      <div class="verif-infos">
+        <h3>Vos inscriptions en {{ repete.niveau.nom }}</h3>
+        <dl>
+          {% for annee in repete.annees %}<div class="ligne"><dt>Inscription {{ forloop.counter }}</dt><dd>{{ annee }}</dd></div>{% endfor %}
+        </dl>
+        <h3 class="mt-3">Ce que vous devez savoir</h3>
+        <ul class="verif-etapes">
+          <li>Les bourses ne sont pas accordées pour une année reprise au même niveau.</li>
+          <li>Inutile de refaire une demande sur cette page : elle ne sera pas enregistrée.</li>
+          <li>Si vous pensez que ces inscriptions sont une erreur (vous n'avez pas repris ce niveau), présentez-vous au Service de la Scolarité avec vos fiches d'inscription, ou contactez-le avec les coordonnées ci-dessous.</li>
+        </ul>
+      </div>
+    </section>
   {% elif deja %}
     <section class="verif-carte">
       <div class="verif-statut attente">
@@ -51,7 +71,7 @@
     </section>
   {% endif %}
 
-  {% if not envoye and not deja %}
+  {% if not envoye and not deja and not repete %}
   <section class="verif-carte">
     <div class="verif-document">
       <div class="type"><i class="bi bi-cash-coin"></i> Signaler un problème de bourse</div>

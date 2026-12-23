@@ -32,8 +32,14 @@ def bourse_signaler(request):
             erreurs = [f"Trop d'essais : réessayez dans {attente // 60 + 1} minute(s)."]
         else:
             etudiant = bourses.identifier(valeurs['ine'], valeurs['matricule'])
-            deja = bourses.en_cours(etudiant) if etudiant else None
-            if deja:                      # une seule demande à la fois : celle-ci est déjà en traitement
+            repete = bourses.niveau_repete(etudiant) if etudiant else None
+            deja = bourses.en_cours(etudiant) if etudiant and not repete else None
+            if repete:                    # inscrit deux fois au même niveau : pas de bourse, rien n'est enregistré
+                bourses.compter(request)
+                erreurs = []
+                contexte.update({'repete': {'etudiant': etudiant, 'niveau': repete[0], 'annees': repete[1]},
+                                 'valeurs': {}})
+            elif deja:                      # une seule demande à la fois : celle-ci est déjà en traitement
                 bourses.compter(request)
                 erreurs = []
                 contexte.update({'deja': deja, 'valeurs': {}})

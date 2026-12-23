@@ -76,6 +76,19 @@ class BoursesTests(TestCase):
         self.envoyer()
         self.assertEqual(SignalementBourse.objects.count(), 2)       # réglé : un nouvel envoi en ouvre un autre
 
+    def test_inscrit_deux_fois_au_meme_niveau(self):
+        avant = Session.objects.create(annee='2025-2026')
+        Inscription.objects.create(etudiant=self.etu, session=avant, licence=Licence.objects.get(nom='1ère Année'),
+                                   filiere=Service.objects.get(code='TC'), cycle='Licence')
+        r = self.envoyer()
+        self.assertContains(r, 'Vous ne pouvez pas bénéficier de la bourse')
+        self.assertContains(r, 'inscrite <strong>2 fois au même niveau (1ère Année)')
+        self.assertContains(r, '2025-2026')
+        self.assertNotContains(r, 'Envoyer mon signalement')
+        self.assertFalse(SignalementBourse.objects.exists())          # rien n'est enregistré
+        r = self.envoyer(telephone='12345')                           # même avec un formulaire incomplet
+        self.assertContains(r, 'Vous ne pouvez pas bénéficier de la bourse')
+
     def test_matricule_avec_lettres(self):
         e = Etudiant.objects.create(matricule='27L05', ine='EXMA0202070002', prenom='Mamadou', nom='EXEMPLE',
                                     email='m@t.local')

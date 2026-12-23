@@ -109,6 +109,19 @@ def lire(post):
     return v, erreurs
 
 
+def niveau_repete(etudiant):
+    """Le niveau où l'étudiant a au moins deux inscriptions (redoublement), le plus récent d'abord.
+
+    Renvoie (niveau, [années]) ou None. Un étudiant inscrit deux fois au même niveau ne peut pas
+    bénéficier de la bourse : la page publique le lui dit au lieu d'enregistrer sa demande.
+    """
+    par_niveau = {}
+    for i in etudiant.etudiant_inscription.select_related('licence', 'session').order_by('-session__annee'):
+        par_niveau.setdefault(i.licence_id, (i.licence, []))[1].append(i.session.annee)
+    repetes = [(niveau, sorted(annees)) for niveau, annees in par_niveau.values() if len(annees) > 1]
+    return max(repetes, key=lambda x: x[1][-1]) if repetes else None
+
+
 def en_cours(etudiant):
     """Le signalement de l'étudiant qui n'est pas encore réglé (un seul à la fois), sinon None."""
     return etudiant.signalements_bourse.exclude(statut=SignalementBourse.REGLE).order_by('cree_le').first()
