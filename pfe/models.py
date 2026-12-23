@@ -2072,3 +2072,22 @@ class SignalementBourse(models.Model):
 
     def __str__(self):
         return f"{self.etudiant} · {self.get_probleme_display()}"
+
+
+class ReglageBourses(models.Model):
+    """Ouverture du lien public de signalement des problèmes de bourse (une seule ligne)."""
+    lien_ouvert = models.BooleanField('Lien public ouvert', default=True)
+    modifie_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                    verbose_name='Modifié par')
+    modifie_le = models.DateTimeField('Modifié le', auto_now=True)
+
+    class Meta:
+        verbose_name = 'Réglage des bourses'
+        verbose_name_plural = 'Réglages des bourses'
+
+    def __str__(self):
+        return 'Lien des bourses ouvert' if self.lien_ouvert else 'Lien des bourses fermé'
+
+    @classmethod
+    def actuel(cls):
+        return cls.objects.get_or_create(pk=1)[0]

@@ -8,7 +8,7 @@ from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Etudiant, Inscription, Licence, Personnel, Service, Session, SignalementBourse
+from .models import Etudiant, Inscription, Licence, Personnel, ReglageBourses, Service, Session, SignalementBourse
 
 
 class BoursesTests(TestCase):
@@ -103,6 +103,31 @@ class BoursesTests(TestCase):
         r = self.envoyer()
         self.assertContains(r, 'réessayez dans')
         self.assertFalse(SignalementBourse.objects.exists())
+
+    def test_fermer_et_rouvrir_le_lien(self):
+        self.client.force_login(self.autre)                           # hors scolarité : refusé
+        self.client.post(reverse('bourses_liste'), {'lien': 'fermer'})
+        self.assertTrue(ReglageBourses.actuel().lien_ouvert)
+
+        self.client.force_login(self.agent)
+        r = self.client.post(reverse('bourses_liste'), {'lien': 'fermer'}, follow=True)
+        self.assertContains(r, 'Le lien public est fermé')
+        self.assertContains(r, 'Ouvrir le lien')
+        self.assertFalse(ReglageBourses.actuel().lien_ouvert)
+        self.client.logout()
+
+        r = self.client.get(reverse('bourse_signaler'))
+        self.assertContains(r, 'Les demandes sont fermées')
+        self.assertNotContains(r, 'Envoyer mon signalement')
+        r = self.envoyer()                                            # un envoi direct est ignoré
+        self.assertContains(r, 'Les demandes sont fermées')
+        self.assertFalse(SignalementBourse.objects.exists())
+
+        self.client.force_login(self.agent)
+        r = self.client.post(reverse('bourses_liste'), {'lien': 'ouvrir'}, follow=True)
+        self.assertContains(r, 'Fermer le lien')
+        self.client.logout()
+        self.assertContains(self.envoyer(), 'Demande enregistrée')
 
     def test_liste_suivi_et_export(self):
         self.envoyer(probleme='a_payer', message_texte='A PAYER', description='Rien reçu sur Orange Money.')

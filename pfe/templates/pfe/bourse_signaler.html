@@ -7,10 +7,26 @@
 {% block texte_pied %}Les étudiants qui n'ont pas reçu leur bourse signalent ici leur situation au Service de la Scolarité.{% endblock %}
 {% block surtitre %}Bourses d'études{% endblock %}
 {% block titre_page %}Vous n'avez pas reçu votre bourse ?{% endblock %}
-{% block chapeau %}Signalez votre situation au Service de la Scolarité de l'IST de Mamou. Il vous suffit de votre INE et de votre matricule : aucun compte n'est nécessaire.{% endblock %}
+{% block chapeau %}{% if ferme %}Le signalement des problèmes de bourse est fermé pour le moment.{% else %}Signalez votre situation au Service de la Scolarité de l'IST de Mamou. Il vous suffit de votre INE et de votre matricule : aucun compte n'est nécessaire.{% endif %}{% endblock %}
 {% block pied_date %}Page consultée le {% now "j F Y à H:i" %}{% endblock %}
 {% block contenu %}
-  {% if envoye %}
+  {% if ferme %}
+    <section class="verif-carte">
+      <div class="verif-statut attente">
+        <span class="icone"><i class="bi bi-lock"></i></span>
+        <div><h2>Les demandes sont fermées</h2>
+          <p>Le Service de la Scolarité de l'IST de Mamou ne reçoit plus de demandes sur cette page pour le moment.</p></div>
+      </div>
+      <div class="verif-infos">
+        <h3>Ce que vous devez savoir</h3>
+        <ul class="verif-etapes">
+          <li>Si vous avez déjà envoyé une demande, elle est conservée et sera traitée : inutile de la refaire.</li>
+          <li>Gardez votre téléphone allumé et vérifiez vos SMS : c'est par ce moyen que vous serez informé.</li>
+          <li>Pour toute question, présentez-vous au Service de la Scolarité ou contactez-le avec les coordonnées ci-dessous.</li>
+        </ul>
+      </div>
+    </section>
+  {% elif envoye %}
     <section class="verif-carte">
       <div class="verif-statut ok">
         <span class="icone"><i class="bi bi-check-lg"></i></span>
@@ -71,7 +87,7 @@
     </section>
   {% endif %}
 
-  {% if not envoye and not deja and not repete %}
+  {% if not ferme and not envoye and not deja and not repete %}
   <section class="verif-carte">
     <div class="verif-document">
       <div class="type"><i class="bi bi-cash-coin"></i> Signaler un problème de bourse</div>

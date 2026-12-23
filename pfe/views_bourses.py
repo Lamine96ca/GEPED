@@ -13,7 +13,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
 from . import bourses
-from .models import SignalementBourse
+from .models import ReglageBourses, SignalementBourse
 from .roles import bourses_requises
 
 XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -24,7 +24,9 @@ def bourse_signaler(request):
     contexte = {'valeurs': {}, 'erreurs': [], 'problemes': SignalementBourse.PROBLEMES,
                 'problemes_telephone': SignalementBourse.PROBLEMES_TELEPHONE, 'contact': settings.GPED_ATTESTATION,
                 'longueur': bourses.LONGUEUR_TEXTE}
-    if request.method == 'POST':
+    if not ReglageBourses.actuel().lien_ouvert:   # lien fermé par la scolarité : aucune demande acceptée
+        contexte['ferme'] = True
+    elif request.method == 'POST':
         valeurs, erreurs = bourses.lire(request.POST)
         contexte['valeurs'] = valeurs
         attente = bourses.bloque(request)
@@ -76,6 +78,16 @@ def _filtres(request):
 @login_required
 @bourses_requises
 def bourses_liste(request):
+    reglage = ReglageBourses.actuel()
+    if request.method == 'POST' and request.POST.get('lien') in ('ouvrir', 'fermer'):
+        reglage.lien_ouvert = request.POST['lien'] == 'ouvrir'
+        reglage.modifie_par = request.user
+        reglage.save()
+        if reglage.lien_ouvert:
+            messages.success(request, "Le lien public est ouvert : les étudiants peuvent de nouveau signaler leur problème.")
+        else:
+            messages.success(request, "Le lien public est fermé : les étudiants ne peuvent plus envoyer de demande.")
+        return redirect(request.get_full_path())
     if request.method == 'POST':
         s = get_object_or_404(SignalementBourse, pk=request.POST.get('signalement'))
         if request.POST.get('statut') in dict(SignalementBourse.STATUTS):
@@ -119,7 +131,7 @@ def bourses_liste(request):
     comptes = dict(SignalementBourse.objects.values_list('statut').annotate(n=Count('id')))
     jours = list(SignalementBourse.objects.values_list('date_demande').annotate(n=Count('id'))
                  .order_by('-date_demande'))
-    return render(request, 'pfe/bourses_liste.html', {
+    return render(request, 'pfe/bourses_liste.html', {'reglage': reglage,
         'actif': 'bourses', 'page': page, 'f': f, 'problemes': SignalementBourse.PROBLEMES,
         'statuts': SignalementBourse.STATUTS, 'jours': jours, 'autres_filtres': _sans(request, 'jour'),
         'statuts_comptes': [(c, lib, comptes.get(c, 0)) for c, lib in SignalementBourse.STATUTS],

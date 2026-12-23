@@ -27,13 +27,22 @@
   <div class="card-body d-flex flex-wrap align-items-center gap-3">
     <span class="icone-carte"><i class="bi bi-link-45deg"></i></span>
     <div class="me-auto" style="min-width:0">
-      <div class="fw-semibold" style="color:var(--encre)">Lien public pour les étudiants</div>
+      <div class="fw-semibold" style="color:var(--encre)">Lien public pour les étudiants
+        {% if reglage.lien_ouvert %}<span class="badge text-bg-success ms-1">Ouvert</span>{% else %}<span class="badge text-bg-danger ms-1">Fermé</span>{% endif %}</div>
       <div class="small text-secondary">À partager aux étudiants qui n'ont pas reçu leur bourse : ils indiquent leur INE, leur matricule, leur problème et le message reçu.</div>
       <code id="lien-bourses" class="small">{{ request.scheme }}://{{ request.get_host }}{% url 'bourse_signaler' %}</code>
     </div>
     <button type="button" class="btn btn-sm btn-light" onclick="navigator.clipboard && navigator.clipboard.writeText(document.getElementById('lien-bourses').textContent).then(function(){ this.innerHTML='<i class=\'bi bi-check2\'></i> Copié'; }.bind(this))"><i class="bi bi-clipboard"></i> Copier le lien</button>
-    <a class="btn btn-sm btn-light" href="{% url 'bourse_signaler' %}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Ouvrir</a>
+    <a class="btn btn-sm btn-light" href="{% url 'bourse_signaler' %}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Voir la page</a>
+    <form method="post" class="m-0">{% csrf_token %}
+      {% if reglage.lien_ouvert %}
+        <button type="submit" name="lien" value="fermer" class="btn btn-sm btn-outline-danger" onclick="return confirm('Fermer le lien ? Les étudiants ne pourront plus envoyer de demande.')"><i class="bi bi-lock"></i> Fermer le lien</button>
+      {% else %}
+        <button type="submit" name="lien" value="ouvrir" class="btn btn-sm btn-success"><i class="bi bi-unlock"></i> Ouvrir le lien</button>
+      {% endif %}
+    </form>
   </div>
+  {% if not reglage.lien_ouvert %}<div class="card-footer small text-secondary">Lien fermé{% if reglage.modifie_par %} par {{ reglage.modifie_par.get_full_name|default:reglage.modifie_par.username }}{% endif %} le {{ reglage.modifie_le|date:"j F Y à H:i" }}. Les demandes déjà reçues restent dans la liste.</div>{% endif %}
 </div>
 
 <div class="card carte-gped liste">
